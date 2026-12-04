@@ -6,7 +6,7 @@ import type {
     Opened,
     ProjectList,
     TilesLayout,
-} from '../model/project.types';
+} from '../domain/project.types';
 
 /** The projects' runtime boundary: the native backend, or a fixture in browser dev mode. */
 export interface ProjectsPort {

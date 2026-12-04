@@ -31,7 +31,7 @@
     "error.notesUnreadable": "Queste note non si leggono: un loro file è danneggiato o l'ha scritto una versione più recente di Sidekyk. Sidekyk le lascia come sono; il log indica il file.",
     "error.pathOutsideRepository": "Quel percorso è fuori dalla cartella del progetto.",
     "error.projectNotFound": "Quel progetto non è più in Sidekyk.",
-    "error.repositoryMissing": "La cartella di questo progetto è stata spostata o eliminata. Individua la nuova cartella dall'avviso nella barra in alto, oppure rimuovi il progetto.",
+    "error.folderMissing": "La cartella di questo progetto è stata spostata o eliminata. Individua la nuova cartella dall'avviso nella barra in alto, oppure rimuovi il progetto.",
     "error.repositoryBusy": "Un altro comando git è in corso in questo repository (esiste il suo index.lock). Riprova quando finisce.",
     "error.repositoryUnsafeOwner": "Git si rifiuta di leggere questo repository: la sua cartella appartiene a un altro utente. Se ti fidi, esegui git config --global --add safe.directory seguito dal percorso della cartella.",
     "error.shortcutInUse": "L'altra scorciatoia globale di Sidekyk usa già quella scorciatoia. Scegline un'altra.",

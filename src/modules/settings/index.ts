@@ -5,13 +5,13 @@ export {
     useSettingsWhenRead,
 } from './application/settings.queries';
 export { useUpdateNotice } from './application/updates';
-export { SHORTCUT_ACTIONS, SHORTCUT_SETTING } from './model/global-shortcuts';
+export { SHORTCUT_ACTIONS, SHORTCUT_SETTING } from './domain/global-shortcuts';
 export type {
     GlobalShortcutStatuses,
     Settings,
-} from './model/settings.types';
-export { DEFAULT_VIEW_SETTINGS } from './model/settings-defaults';
-export { shortcutProblem } from './model/shortcut-problem';
+} from './domain/settings.types';
+export { DEFAULT_VIEW_SETTINGS } from './domain/settings-defaults';
+export { shortcutProblem } from './domain/shortcut-problem';
 
 /** The settings dialog, loaded once the window is idle after the first paint, or on first use. */
-export const loadSettingsDialog = () => import('./ui/SettingsDialog');
+export const loadSettingsDialog = () => import('./interfaces/SettingsDialog');

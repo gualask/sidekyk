@@ -26,9 +26,9 @@ describe('errorMessage', () => {
 
 describe('hasErrorCode', () => {
     it('matches the code of a native error only', () => {
-        const missing = { code: 'repository_missing', message: 'repository_missing' };
-        expect(hasErrorCode(missing, 'repository_missing')).toBe(true);
+        const missing = { code: 'folder_missing', message: 'folder_missing' };
+        expect(hasErrorCode(missing, 'folder_missing')).toBe(true);
         expect(hasErrorCode(missing, 'file_missing')).toBe(false);
-        expect(hasErrorCode(new Error('repository_missing'), 'repository_missing')).toBe(false);
+        expect(hasErrorCode(new Error('folder_missing'), 'folder_missing')).toBe(false);
     });
 });

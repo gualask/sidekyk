@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Translator } from '@/shared/i18n';
 import { errorToast, type ToastRequest } from '@/shared/ui/toasts';
-import type { ProjectNotes } from '../../model/notes.types';
+import type { ProjectNotes } from '../../domain/notes.types';
 import { changeQueue } from '../change-queue';
 import type { NotesPort } from '../notes.port';
 import { notesKey, openKey } from '../notes.queries';

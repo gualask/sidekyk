@@ -38,16 +38,16 @@ Markdown file or their own: `diagrams.md`.
 
 ## How it is built
 
-- `modules/preview/` (core, pure): `parse_markdown` turns pulldown-cmark's events and byte ranges
+- `project_folder/domain/preview/` (core, pure): `parse_markdown` turns pulldown-cmark's events and byte ranges
   into blocks with their file line (`contracts.rs`; a ` ```mermaid ` block is a `diagram`,
   `diagrams.md`), nested at most 48 deep (deeper tags left out,
   their text kept). Targets resolved there (`targets.rs`): anchors, files of the tree, missing
   paths, web, `data:image/`; never above the root. Code lines carry the file's whole line and
   where the code starts, so `lineCheck` and the colors are the file's.
-- Read where the tree is: `Repositories::markdown_preview` (the helper parses for a WSL project);
+- Read where the tree is: `Folders::markdown_preview` (the helper parses for a WSL project);
   `get_markdown_preview`, null when the file is not text.
 - Images: `project-file://localhost/<folderId>/<path>` (`http://project-file.localhost/…` on
-  Windows; `interfaces/tauri/projects/file_scheme.rs`), an asynchronous URI scheme off the main
+  Windows; `project_folder/interfaces/file_scheme.rs`), an asynchronous URI scheme off the main
   thread: the tree, an image's extension, `MAX_IMAGE_BYTES`; answered with its type, `nosniff`, a
   policy allowing no script, a year's cache. The URL carries the file's stamp (`get_file_stamp`: size,
   mtime), so a changed file is another URL. CSP: `img-src 'self' data: project-file:
@@ -59,9 +59,9 @@ Markdown file or their own: `diagrams.md`.
   (`cat-file -s`). The ids come with the changed files, `oldBlob`/`newBlob`: status's `hH`/`hI`
   for the working tree, `diff-tree --raw` for a commit, no git call of their own; the snapshot's
   time unchanged (`.local/snapshot-cost`, 2026-11-01). `ImageDiff` shows the sides
-  (`imageSides` in `model/diff/sides.ts`: the diff's sides, as for syntax colors, with their objects),
+  (`imageSides` in `domain/diff/sides.ts`: the diff's sides, as for syntax colors, with their objects),
   each an `ImageView`.
-- Links outside: `open_url` (`interfaces/tauri/links.rs`) allows `http`, `https`, `mailto` only,
+- Links outside: `open_url` (`project_folder/interfaces/links.rs`) allows `http`, `https`, `mailto` only,
   through `tauri-plugin-opener`. The window never navigates away from the app's page
   (`on_navigation`) nor opens another (`on_new_window` denies).
 - Frontend: `PreviewPane` (lazy `MarkdownPreview` or `DiagramPane`, or `ImageView`), one component with a switch on

@@ -35,15 +35,15 @@ An area of the screen captured from any app, the crop for a note in the capture 
 
 ## How it is built
 
-- Core `modules/capture/`: the area and how a drag changes it (`Selection`: what a press does
+- Core `notes/domain/capture/`: the area and how a drag changes it (`Selection`: what a press does
   where, draw, move, resize, a click undone, a remembered area that fits), its pixels at the
   display's scale, its label and where it goes; how a capture ends (`Outcome`, the area `Taken`
   on its display), here so a system without capture builds no outcome it never makes, which
   would be dead code there; the event (`capture`: `taken`, `refused`, `failed`). Tested; each
   system's overlay only forwards the pointer and draws. The crop's pixels become an image in
-  `notes::prepare_capture`: PNG and thumbnail encoded once, never decoded again. `CaptureInto`:
+  `notes::domain::prepare_capture`: PNG and thumbnail encoded once, never decoded again. `CaptureInto`:
   where a capture goes, as its entry says (`Last`, or a book and an `ImageTarget`).
-- macOS, `infrastructure/capture/macos/` (`mod.rs` the reading, `panel.rs`, `view.rs`,
+- macOS, `desktop/infrastructure/capture/macos/` (`mod.rs` the reading, `panel.rs`, `view.rs`,
   `layers.rs`, `image.rs` the crop): ScreenCaptureKit
   (`SCShareableContent`, a filter of the display without our process, `SCScreenshotManager`); a
   non-activating `NSPanel` at the screen saver level (`CanJoinAllSpaces`, `FullScreenAuxiliary`),
@@ -52,10 +52,10 @@ An area of the screen captured from any app, the crop for a note in the capture 
   pointer's shape. Nothing redrawn but those layers. The crop is drawn into an sRGB RGBA bitmap
   and encoded off the main thread. The area last taken, given at the start, shows picked on its
   display.
-- `infrastructure/capture/`: whether capture is built here (`CAPTURE_BUILT`, which the frontend
+- `desktop/infrastructure/capture/`: whether capture is built here (`CAPTURE_BUILT`, which the frontend
   reads through `can_capture`), the system's settings for the permission, `start` on every system
   (elsewhere it ends at once, never reached).
-- `desktop/capture.rs`: one capture at a time, with its `CaptureInto`, from its start until its
+- `desktop/application/capture.rs`: one capture at a time, with its `CaptureInto`, from its start until its
   outcome, another start ignored and logged at `info`, so a capture that never ends
   (ScreenCaptureKit silent) shows in the release log; the area last taken, by display, for the
   session. Each crop is held by an id until a note takes it or its draft drops it (`drop_crops`,

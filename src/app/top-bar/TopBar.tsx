@@ -1,6 +1,6 @@
 import { IconHelp, IconSearch, IconSettings } from '@tabler/icons-react';
 import { lazy, Suspense } from 'react';
-import { ProjectFacts } from '@/modules/repository';
+import { ProjectFacts } from '@/modules/project-folder';
 import { useTranslation } from '@/shared/i18n';
 import type { PanelDefinition } from '@/shared/panels/panel';
 import { withKeys } from '@/shared/platform/keys';

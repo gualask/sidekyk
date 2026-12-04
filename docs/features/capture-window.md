@@ -41,7 +41,7 @@ is built.
 
 ## How it is built
 
-- The compact window's capture view (`quick-note.md`, How it is built): `desktop/compact_window.rs`
+- The compact window's capture view (`quick-note.md`, How it is built): `desktop/application/compact_window.rs`
   opens it on `taken`, its frame from `compact_frame::capture_frame`, the layout kept mounted
   under it; the page tells it painted, as the quick note's.
 - Crops reach the webview at `capture-image://localhost/<crop>.png` (and
@@ -51,17 +51,17 @@ is built.
   lengths in the JSON; `NotesStore::write_capture` writes the crops, the PNGs, the images marked
   anew and the text in one change, files first, so a failure leaves the book as it was. The crops
   go only once written.
-- Frontend: the draft lives in the page (`model/capture-draft.ts`, pure: where it starts, the
+- Frontend: the draft lives in the page (`domain/capture-draft.ts`, pure: where it starts, the
   images, the letters across them, what `↵` does, what is written), held apart from any view
   (`application/captures.ts`, with the session's last place: only the page knows the project on
-  screen, and a hidden page still gets the event). `ui/capture-window/`, the marks' stage shared
+  screen, and a hidden page still gets the event). `interfaces/capture-window/`, the marks' stage shared
   with the viewer's Annotate (`MarkStage`).
 
 ## Decisions
 
 - A compact window, not the full layout (the maintainer): the main window's WebView, as the quick
   note, over the app the capture was of. One owner for the window's views
-  (`desktop/compact_window.rs`): one `NSWindow` and one frame to go back to.
+  (`desktop/application/compact_window.rs`): one `NSWindow` and one frame to go back to.
 - Nothing written before `↵`, the draft not kept for the session: a capture is a short task, and
   the crops of one bug go into one note, marked together.
 - Where it starts: the last place chosen this session, else the project last on screen, hidden

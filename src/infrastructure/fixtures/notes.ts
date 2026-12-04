@@ -39,7 +39,7 @@ export type FixtureNotes = NotesPort & {
 };
 
 /**
- * Notes in memory, as the backend keeps them (`src-tauri/crates/core/src/modules/notes/store/`):
+ * Notes in memory, as the backend keeps them (`src-tauri/crates/core/src/notes/domain/store/`):
  * each book starts with the scenario's notes (`initialNotes`). As the backend, a book is the Inbox
  * or a project in the list, not its repository: a moved one's notes stay. `onTaken` opens the
  * capture window on an area taken.

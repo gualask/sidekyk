@@ -1,5 +1,5 @@
 import { notesPanel } from '@/modules/notes';
-import { changesPanel, type FolderKind, filesPanel, startPanel } from '@/modules/repository';
+import { changesPanel, type FolderKind, filesPanel, startPanel } from '@/modules/project-folder';
 import type { PanelDefinition, PanelNeed } from '@/shared/panels/panel';
 
 /**

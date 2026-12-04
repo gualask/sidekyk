@@ -51,10 +51,10 @@ hashes): `../../ROADMAP.md`, Notes.
   as `MoveTargets`: notes import neither search nor repository. `filesOf(book)` is the folder on
   screen's files for its project's notes, null for any other book.
 - `search_files(folderId, query)`: the palette's ranking of the folder's files
-  (`search::search_files`), the best 20; nothing for an empty query, nor while the distro is
+  (`project_folder::domain::search::search_files`), the best 20; nothing for an empty query, nor while the distro is
   stopped. Asked at each key while a list shows (`['note-files', folder, query]`, the previous
   list kept while the next comes, nothing cached once closed).
-- `folders_holding(projectId, first, path)` (`app::note_references::folders_holding`), only on a click:
+- `folders_holding(projectId, first, path)` (`notes::application::note_references::folders_holding`), only on a click:
   `first`, the folder on screen, alone when its tree holds the path (`file_stamp`, its cached
   tree, which its watcher keeps fresh); else the other folders side by side (scoped threads),
   their trees read again and not kept (`tree_holds_now`, also through the WSL helper): no watcher

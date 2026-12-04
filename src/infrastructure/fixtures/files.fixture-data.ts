@@ -4,7 +4,7 @@ import type {
     FileContent,
     RecentFiles,
     TreeEntry,
-} from '@/modules/repository';
+} from '@/modules/project-folder';
 import { splitPath } from '@/shared/projects/file-path';
 import { FILE_TEXTS, VAULT_PATHS } from './fixture-files';
 
@@ -66,7 +66,7 @@ function largePaths(): string[] {
 
 /**
  * The folder entries a list of paths makes, as
- * `src-tauri/crates/core/src/modules/folder/tree/`.
+ * `src-tauri/crates/core/src/project_folder/domain/tree/`.
  */
 class FixtureTree {
     private readonly folders = new Map<string, { folders: Set<string>; files: string[] }>();

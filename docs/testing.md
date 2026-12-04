@@ -12,7 +12,7 @@ Commands: `AGENTS.md`, Commands. This file says what each covers.
   transitions) are checked on the browser fixtures.
 - Backend: `cargo test`, clippy, rustfmt. End-to-end tests run a real git on scratch repositories,
   the watched ones a real watcher too. Unit tests fake the machine through `FakeBackend`
-  (`modules/folder/fake.rs`): a fake writes only the `RepositoryBackend` methods it uses, the
+  (`project_folder/domain/fake.rs`): a fake writes only the `FolderBackend` methods it uses, the
   others panic.
 - Helper (`crates/agent/tests`): the `sidekyk-agent` binary started as the app starts it, its
   answers compared with direct reads; failures keep their code; changes, and one missed while
@@ -83,8 +83,9 @@ in-memory ports. UI changes are checked there, light and dark.
   follows, the scenario's repository (already a project), a folder without git; adding a folder,
   a repository no project follows, another project's folder (to merge), the parent of
   repositories (refused when one of the project's folders is inside it).
+- `&platform=macos|windows|linux` is the system the backend would tell (macOS when absent).
 - `&open=<name>` starts as `sidekyk <folder>`. In the console: `sidekykDev.openFolder('<name>')`
-  (the project, else one made), `gitInit('<name>')` and `gitRemove('<name>')` (told as the
+  (the project, else one made; `Missing` fails as a folder gone), `gitInit('<name>')` and `gitRemove('<name>')` (told as the
   watcher would), `stopDistro('<name>')` (`wsl --shutdown`; the next read starts it),
   `writeFile('<name>', '<path>', '<text>')` (an agent writing a file, told as the watcher would;
   without a text, its later version in `fixture-files/edits/`, whose preview is generated too),

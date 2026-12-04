@@ -1,12 +1,12 @@
 import { Suspense } from 'react';
 import { InboxColumn } from '@/modules/notes';
+import { useProjectKind } from '@/modules/project-folder';
 import {
     type FolderChoice,
     type ProjectList,
     ProjectsOverview,
     type TilesLayout,
 } from '@/modules/projects';
-import { useProjectKind } from '@/modules/repository';
 import { useTranslation } from '@/shared/i18n';
 import type { PanelDefinition, PanelProps, SummaryPart } from '@/shared/panels/panel';
 import { onlyFolder, type ProjectFolder, type ProjectInfo } from '@/shared/projects/project-info';

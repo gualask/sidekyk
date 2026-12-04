@@ -1,7 +1,7 @@
 import { type ComponentProps, useCallback, useMemo } from 'react';
 import { INBOX_BOOK, notesPanel, notesTarget } from '@/modules/notes';
+import { changesPanel, filesPanel, fileTarget, useShownFile } from '@/modules/project-folder';
 import type { ProjectList } from '@/modules/projects';
-import { changesPanel, filesPanel, fileTarget, useShownFile } from '@/modules/repository';
 import type { loadCommandPalette, PaletteActions, PaletteBook } from '@/modules/search';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import type { PanelDefinition } from '@/shared/panels/panel';

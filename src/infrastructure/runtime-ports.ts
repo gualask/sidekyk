@@ -1,6 +1,6 @@
 import type { NotesPort } from '@/modules/notes';
+import type { ProjectFolderPort } from '@/modules/project-folder';
 import type { ProjectsPort } from '@/modules/projects';
-import type { RepositoryPort } from '@/modules/repository';
 import type { SearchPort } from '@/modules/search';
 import type { SettingsPort } from '@/modules/settings';
 import type { CompactWindowPort } from '@/shared/platform/compact-window';
@@ -13,7 +13,7 @@ import type { TitleBarPort } from '@/shared/platform/title-bar';
 export type RuntimePorts = {
     notes: NotesPort;
     projects: ProjectsPort;
-    repository: RepositoryPort;
+    projectFolder: ProjectFolderPort;
     search: SearchPort;
     settings: SettingsPort;
     titleBar: TitleBarPort;

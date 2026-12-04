@@ -18,11 +18,11 @@ The app updates itself from GitHub Releases; a tag builds and publishes a releas
 
 ## How it is built
 
-- `desktop/update.rs`: the check, the update it found (installed from there, one install at a
+- `desktop/application/update.rs`: the check, the update it found (installed from there, one install at a
   time), the download's whole percents. Rust only: no JS package, no `tauri-plugin-process`
   (`AppHandle::restart`). Commands `check_update`, `install_update` and the `update-progress`
-  event in `interfaces/tauri/update.rs`; the page's side in `modules/settings`
-  (`application/updates.ts`, `ui/UpdateSetting.tsx`).
+  event in `desktop/interfaces/update.rs`; the page's side in `modules/settings`
+  (`application/updates.ts`, `interfaces/UpdateSetting.tsx`).
 - One version, `[workspace.package]` in `src-tauri/Cargo.toml`: `tauri.conf.json` and
   `package.json` have none, so the bundle, the updater and the log read the same.
 - Each installed copy looks in `latest.json` for `{os}-{arch}-{installer}` (the bundle type the

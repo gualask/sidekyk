@@ -24,7 +24,8 @@ shows them: `overview.md`.
   Remove from the row's ⋯: the folder is untouched, the notes are exported or deleted first
   (`notes.md`).
 - `sidekyk <folder>` opens the project of that folder, showing it, adding one named after it if
-  none; a folder above repositories opens New project on it instead.
+  none; a folder above repositories opens New project on it instead; one that cannot be opened is
+  told in a toast ("Could not open shop"), with why, as the New project dialog tells it.
 - What a folder is: a repository when a `.git` (folder, or file for worktrees and
   submodules) is at its root, else a folder without git. Never stored: `git init` or `.git`
   removed changes the panels while the app runs (`workspace.md`). A linked worktree's watch sees
@@ -32,7 +33,7 @@ shows them: `overview.md`.
   shows at its next change.
 - Top bar facts: branch, ahead/behind, changed files and lines against HEAD (`1.2k changed +1.2k
   −340`), or "clean".
-- A folder moved or deleted: problem `repository_missing` with Locate… (the project follows the
+- A folder moved or deleted: problem `folder_missing` with Locate… (the project follows the
   folder, which keeps its id; the project its name, notes and layout) and Remove. Another project's folder is refused with
   a toast and Open.
 
@@ -52,13 +53,13 @@ shows them: `overview.md`.
   mutation scope, in order.
 - A folder is one project's: `ProjectList::at` finds a project by place (`Location::same_place`:
   roots by component, case ignored on macOS and Windows, the distro too). Places are compared only
-  in `modules/projects/place.rs`, also for an export inside a project (`holds`).
-- Opening a folder (`resolve_folder`, `modules/folder/open.rs`): its real path (links resolved on
+  in `projects/domain/place.rs`, also for an export inside a project (`holds`).
+- Opening a folder (`resolve_folder`, `project_folder/domain/open.rs`): its real path (links resolved on
   Unix, as the watcher reports; as given on Windows); the nearest folder at or above it with a
   `.git` is a repository, its root from `git rev-parse --show-toplevel`, or that folder when git
   fails; no `.git`, the folder itself and no git runs (on macOS without the Command Line Tools
   `/usr/bin/git` asks to install them).
-- Kind (`get_folder_kind`, `folder::folder_kind`, no git): `repository_missing` for a folder gone,
+- Kind (`get_folder_kind`, `project_folder::domain::folder_kind`, no git): `folder_missing` for a folder gone,
   else whether `.git` is at the root. One query for the rows and level 1 (`useFolderKind`); a kind that
   cannot be read counts as a repository, its panels and problems telling why. A change of kind
   comes from the watcher (`kind_changed`) and resets the folder's queries.

@@ -1,7 +1,7 @@
 import type { RuntimePorts } from '@/infrastructure/runtime-ports';
 import { fixtureNotes } from './notes';
+import { fixtureProjectFolder } from './project-folder';
 import { fixtureProjectList, fixtureProjectsPort } from './projects';
-import { fixtureRepository } from './repository';
 import type { Scenario } from './scenario';
 import { fixtureSearchPort } from './search';
 import { fixtureSettings } from './settings';
@@ -37,21 +37,21 @@ export function createBrowserRuntime(scenario: Scenario): BrowserRuntime {
     const shownWindow = fixtureWindow();
     const notes = fixtureNotes(scenario, projects, shownWindow.openCapture);
     const projectsPort = fixtureProjectsPort(projects, notes);
-    const repository = fixtureRepository(scenario, projects);
+    const projectFolder = fixtureProjectFolder(scenario, projects);
     return {
         ports: {
             notes,
             projects: projectsPort.port,
-            repository: repository.port,
-            search: fixtureSearchPort(projects, repository.folders, notes),
+            projectFolder: projectFolder.port,
+            search: fixtureSearchPort(projects, projectFolder.folders, notes),
             settings: fixtureSettings(scenario),
             ...shownWindow.ports,
         },
         openFolder: projectsPort.openFolder,
-        gitInit: (name) => repository.setKind(name, 'repository'),
-        gitRemove: (name) => repository.setKind(name, 'plain'),
-        stopDistro: repository.stopDistro,
-        writeFile: repository.writeFile,
+        gitInit: (name) => projectFolder.setKind(name, 'repository'),
+        gitRemove: (name) => projectFolder.setKind(name, 'plain'),
+        stopDistro: projectFolder.stopDistro,
+        writeFile: projectFolder.writeFile,
         quickNote: shownWindow.toggleQuickNote,
     };
 }

@@ -1,4 +1,4 @@
-import type { ChangedFile, FolderKind } from '@/modules/repository';
+import type { ChangedFile, FolderKind } from '@/modules/project-folder';
 import { projectFolder } from '@/shared/projects/project-info';
 import { fixtureFolderTree, fixtureTree } from './files.fixture-data';
 import { REPOSITORY_IMAGES, VAULT_IMAGES } from './fixture-files';
@@ -50,7 +50,7 @@ export function fixtureFolders(scenario: Scenario, projects: FixtureProjects) {
     const present = (folderId: string) => {
         // missing where it was, not where Locate… finds it
         if (rootOf(folderId) === projectFolder(MISSING_PROJECT)?.root) {
-            throw failure('repository_missing');
+            throw failure('folder_missing');
         }
         if (folderId === GONE_PROJECT.id) throw failure('distro_missing');
     };

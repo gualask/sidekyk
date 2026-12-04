@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu';
 import { IconCheck, IconChevronDown, IconFolderCog } from '@tabler/icons-react';
-import { FOLDER_COLUMNS, FolderFacts } from '@/modules/repository';
+import { FOLDER_COLUMNS, FolderFacts } from '@/modules/project-folder';
 import { useTranslation } from '@/shared/i18n';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { folderName, placeName } from '@/shared/projects/project-place';

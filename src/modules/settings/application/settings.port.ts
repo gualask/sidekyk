@@ -1,5 +1,5 @@
 import { createContext, createElement, type ReactNode, useContext } from 'react';
-import type { GlobalShortcutStatuses, Settings } from '../model/settings.types';
+import type { GlobalShortcutStatuses, Settings } from '../domain/settings.types';
 
 /** The settings' runtime boundary: the native backend, or a fixture in browser dev mode. */
 export interface SettingsPort {

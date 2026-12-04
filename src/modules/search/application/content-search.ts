@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ContentEnd, ContentFile } from '../model/search.types';
+import type { ContentEnd, ContentFile } from '../domain/search.types';
 import { type SearchPort, useSearchPort } from './search.port';
 
 /** Shorter texts match nearly every line of a project, as the backend's `MIN_QUERY_CHARS`. */

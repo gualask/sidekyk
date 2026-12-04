@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use sidekyk_core::infrastructure::machines::linux_helper::{is_helper_file, SERVER_DIR};
+use sidekyk_core::projects::infrastructure::machines::linux_helper::{is_helper_file, SERVER_DIR};
 
 /// Run by the helper as it starts: in the folder the app installs it in, every other helper (an
 /// older build) and any copy left halfway goes. Elsewhere, such as beside a dev build, nothing.

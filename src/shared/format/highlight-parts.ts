@@ -1,6 +1,6 @@
 /**
  * Where a query matched a text: UTF-16 offsets `[start, end)`. A text's highlights come in order,
- * apart. The backend's search sends them (`src-tauri/crates/core/src/modules/search/contracts.rs`).
+ * apart. The backend's search sends them (`src-tauri/crates/core/src/project_folder/domain/search/contracts.rs`).
  */
 export type Highlight = [start: number, end: number];
 

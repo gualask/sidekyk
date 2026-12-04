@@ -3,7 +3,7 @@ import type {
     ChangesIgnoringWhitespace,
     RepositorySnapshot,
     UnifiedDiff,
-} from '@/modules/repository';
+} from '@/modules/project-folder';
 import type { ProjectInfo } from '@/shared/projects/project-info';
 import { HERO_BLOB, LOGO_BLOB } from './fixture-files';
 import { fixtureSummary } from './fixture-summary';

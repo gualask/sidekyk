@@ -14,7 +14,7 @@ Both sides of a diff, and any file shown, colored from their whole versions.
 
 ## How it is built
 
-- `get_syntax_colors` (`modules/syntax/`): `{ path, version, first, count ≤ 2,048 }`, version
+- `get_syntax_colors` (`project_folder/domain/syntax/`): `{ path, version, first, count ≤ 2,048 }`, version
   `worktree` (`read_entry`, links never followed), `index`, `head` or `commit` (`git cat-file blob
   <rev>:<path>`, ids must be hashes). A diff's old side is the index (unstaged), HEAD (staged, the
   path before a rename) or the parent commit; its new side the worktree, index or commit.
@@ -27,7 +27,7 @@ Both sides of a diff, and any file shown, colored from their whole versions.
   was colored meanwhile is answered from the table; a newer text of a file stops the older run and
   its caller reads again (3 times, then gets the last colors, which `lineCheck` filters). A panic
   loses that text's colors, not the thread.
-- A changed version is colored from the last (`coloring/incremental.rs`, as VS Code): the state
+- A changed version is colored from the last (`syntax/coloring/incremental.rs`, as VS Code): the state
   kept every 64 lines; from the last one at or before the first changed line until, in the
   unchanged tail, the state equals one kept there, whose lines are reused, shifted.
 - Frontend: `DiffList` asks for the 256-line blocks on screen (`useSyntaxColors`); a line takes its

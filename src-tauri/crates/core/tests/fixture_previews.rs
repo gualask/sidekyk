@@ -10,7 +10,7 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::{files, fixture_files};
-use sidekyk_core::modules::preview::{parse_markdown, MarkdownDocument};
+use sidekyk_core::project_folder::domain::preview::{parse_markdown, MarkdownDocument};
 
 const PREVIEWS: &str = "previews.json";
 

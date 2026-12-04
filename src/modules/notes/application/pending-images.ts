@@ -1,4 +1,4 @@
-import type { ImageTarget, Note } from '../model/notes.types';
+import type { ImageTarget, Note } from '../domain/notes.types';
 import type { NotesPort } from './notes.port';
 
 /**

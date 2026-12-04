@@ -1,5 +1,5 @@
-import type { Move } from '../../model/destination';
-import type { NoteList } from '../../model/notes.types';
+import type { Move } from '../../domain/destination';
+import type { NoteList } from '../../domain/notes.types';
 import { notesKey } from '../notes.queries';
 import type { BookChanges } from './book-changes';
 

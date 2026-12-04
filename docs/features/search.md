@@ -27,7 +27,7 @@ The palette is the only search; panels have no filter.
 
 ## How it is built
 
-- `search` (`app/palette.rs`, over the project list and the notes) runs at every key: panel
+- `search` (`search/application/`, over the project list and the notes) runs at every key: panel
   titles (sent by the frontend) and, once something is typed, the files of the project named (its
   folder on screen's, none while its distro is stopped), or the projects when none is. Files: the cached tree plus
   deleted files, marked from the last snapshot. Words match independently, case ignored; matched
@@ -35,7 +35,7 @@ The palette is the only search; panels have no filter.
   20,000 paths on up to 8 threads (a real repository's 4,366 paths 0.37 ms; 200,000 synthetic 80 → 14 ms).
   Names score fuzzy (`nucleo` default), paths and notes in path mode; for one word a list or
   panel ranks over a file over a note (`rank.rs` test). `palette-rows.ts` mixes kinds by score.
-- Notes (`modules/search/notes.rs`): ranked where `NotesStore` keeps them, no copy. Lists by name
+- Notes (`search/domain/notes.rs`): ranked where `NotesStore` keeps them, no copy. Lists by name
   (fuzzy); notes holding every word (substring atoms, case and accents ignored, 2 characters at
   least), shown by their first line when it holds them all, else by the part around the first
   word; at most 50. At level 0, `with_every_book` and `search_every_book`: each book's best 50
@@ -48,7 +48,7 @@ The palette is the only search; panels have no filter.
   the previous ranking while the next comes (the list does not jump), names compared by content;
   until the ranking of what is typed comes (`pending`), `↵` in the picker does nothing
   (`PickerField`), so it never acts on rows about to change.
-- `search_contents` (`modules/search/contents.rs`, `grep-searcher`): the tree's files through
+- `search_contents` (`project_folder/domain/search/contents.rs`, `grep-searcher`): the tree's files through
   `open_file` (no links, no git), up to 8 threads, binary skipped at the first NUL, UTF-16 by BOM,
   the first 2 MiB per file. Literal, smart case, 2 characters at least, 2,000 lines at most, long
   lines cut to 300 characters around the match (`content_line.rs`). Batches every 50 ms through a `Channel`; a newer

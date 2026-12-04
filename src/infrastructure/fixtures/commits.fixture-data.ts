@@ -8,7 +8,7 @@ import type {
     FileChange,
     RecentCommits,
     UnifiedDiff,
-} from '@/modules/repository';
+} from '@/modules/project-folder';
 import { LOGO_BLOB } from './fixture-files';
 import { LARGE_BRANCH } from './large.fixture-data';
 import { REVIEW_BRANCH, REVIEW_UPSTREAM } from './review.fixture-data';

@@ -7,10 +7,10 @@ export const notesPanel = definePanel({
     icon: IconNotes,
     // cards need the room: a few words a line at least
     tileMinWidth: 320,
-    load: () => import('./ui/NotesWorkspace'),
+    load: () => import('./interfaces/NotesWorkspace'),
     pick: (module) => module.NotesWorkspace,
     summary: {
-        load: () => import('./ui/NotesSummary'),
+        load: () => import('./interfaces/NotesSummary'),
         pick: (module) => module.NotesSummary,
     },
 });

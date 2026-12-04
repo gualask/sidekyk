@@ -31,7 +31,7 @@
     "error.notesUnreadable": "These notes cannot be read: one of their files is damaged or was written by a newer version of Sidekyk. Sidekyk leaves them as they are; the log names the file.",
     "error.pathOutsideRepository": "That path is outside the project's folder.",
     "error.projectNotFound": "That project is no longer in Sidekyk.",
-    "error.repositoryMissing": "This project's folder was moved or deleted. Locate its new folder from the top bar's warning, or remove the project.",
+    "error.folderMissing": "This project's folder was moved or deleted. Locate its new folder from the top bar's warning, or remove the project.",
     "error.repositoryBusy": "Another git command is running in this repository (its index.lock exists). Try again when it ends.",
     "error.repositoryUnsafeOwner": "Git refuses to read this repository: its folder belongs to another user. If you trust it, run git config --global --add safe.directory followed by the folder's path.",
     "error.shortcutInUse": "Sidekyk's other global shortcut already uses that shortcut. Pick another.",

@@ -42,7 +42,7 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
 
 - Folder ids: `ProjectFolder { id, …Location }`, made once (`new_id`), kept when the
   folder moves (Locate…) or its project merges. Every repository command, the
-  `project-file:` URL and `repository-changed` (its `folderId`) name the folder, so each
+  `project-file:` URL and `folder-changed` (its `folderId`) name the folder, so each
   repository has its own cache: back to a folder is instant. A folder stored without id was its
   project's only one and takes the project's id; nothing is migrated.
 - `ProjectList::folder(id)` finds a folder of a project of the list, any other id refused;
@@ -58,7 +58,7 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
   the folder watched (`watch_on_screen` compares its id and place) and the one `⌘K` searches.
   Others are read when their menu, row or hint shows, as level 0 reads the projects not on
   screen. A project of several folders none picked (its folder removed) shows level 0.
-- Repositories inside (`folder::repositories_inside`, through the helper too,
+- Folders inside (`project_folder::domain::repositories_inside`, through the helper too,
   `RepositoriesInside`): a folder without git's subfolders with a `.git` at their root, links not
   followed, by name; one `readdir` and one `lstat` each, only when a folder is picked or given.
   `FolderChoice::Usable.repositories` says each one's path, place and project.

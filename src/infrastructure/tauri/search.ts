@@ -2,7 +2,7 @@ import { Channel, invoke } from '@tauri-apps/api/core';
 
 import type { ContentFile, SearchPort } from '@/modules/search';
 
-/** Native search adapter: the commands in `src-tauri/src/interfaces/tauri/search.rs`. */
+/** Native search adapter: the commands in `src-tauri/src/search/interfaces/mod.rs`. */
 export const tauriSearch: SearchPort = {
     search: (request) => invoke('search', { request }),
     searchContents: (folderId, query, onFiles) => {

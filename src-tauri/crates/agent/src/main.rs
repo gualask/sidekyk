@@ -9,10 +9,11 @@ mod older;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use sidekyk_core::infrastructure::agent::{serve, SERVE_COMMAND, VERSION_COMMAND};
-use sidekyk_core::infrastructure::git_cli::LocalRepositoryBackend;
-use sidekyk_core::infrastructure::watcher::LocalRepositoryWatcher;
-use sidekyk_core::modules::reader::LocalRepositories;
+use sidekyk_core::project_folder::application::reader::LocalFolders;
+use sidekyk_core::project_folder::infrastructure::git_cli::LocalFolderBackend;
+use sidekyk_core::project_folder::infrastructure::helper::{SERVE_COMMAND, VERSION_COMMAND};
+use sidekyk_core::project_folder::infrastructure::watcher::LocalFolderWatcher;
+use sidekyk_core::project_folder::interfaces::helper_server::serve;
 
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
@@ -35,9 +36,9 @@ fn serve_app() -> ExitCode {
     {
         tracing::warn!(%error, "could not remove older helpers");
     }
-    let repositories = LocalRepositories::new(
-        Arc::new(LocalRepositoryBackend::default()),
-        Arc::new(LocalRepositoryWatcher::default()),
+    let repositories = LocalFolders::new(
+        Arc::new(LocalFolderBackend::default()),
+        Arc::new(LocalFolderWatcher::default()),
     );
     match serve(repositories, std::io::stdin(), std::io::stdout()) {
         Ok(()) => ExitCode::SUCCESS,

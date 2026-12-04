@@ -1,6 +1,6 @@
 /**
  * A project: a name, its notes, and the folders it follows. Wire contract with the Rust backend
- * (`Project` in `src-tauri/crates/core/src/modules/projects/contracts.rs`).
+ * (`Project` in `src-tauri/crates/core/src/projects/domain/contracts.rs`).
  */
 export interface ProjectInfo {
     /**

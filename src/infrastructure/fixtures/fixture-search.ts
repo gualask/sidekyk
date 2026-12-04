@@ -1,5 +1,5 @@
 import { doneNotes, INBOX_BOOK, noteTitle, openNotes, type ProjectNotes } from '@/modules/notes';
-import { type ChangedFile, changeMarkOf } from '@/modules/repository';
+import { type ChangedFile, changeMarkOf } from '@/modules/project-folder';
 import type {
     ContentEnd,
     ContentFile,
@@ -12,7 +12,7 @@ import type { ChangeMark } from '@/shared/git/change-mark';
 import type { ProjectInfo } from '@/shared/projects/project-info';
 
 /**
- * A stand-in for the backend's ranking (`src-tauri/crates/core/src/modules/search`): the query's
+ * A stand-in for the backend's ranking (`src-tauri/crates/core/src/search/domain`): the query's
  * letters in order, case ignored, the earliest ones taken; letters together score more. Enough to
  * check the palette's UI on fixtures.
  */
@@ -215,7 +215,7 @@ const CONTENT_LINE_LIMIT = 2_000;
 
 /**
  * A stand-in for the backend's search in contents
- * (`src-tauri/crates/core/src/modules/search/contents.rs`): literal, case ignored unless the text
+ * (`src-tauri/crates/core/src/project_folder/domain/search/contents.rs`): literal, case ignored unless the text
  * has a capital, line by line, stopping at the same limit. Long lines are not cut. `read` gives a
  * file's text, or null for one with none.
  */

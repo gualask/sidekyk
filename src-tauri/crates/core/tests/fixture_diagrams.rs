@@ -12,8 +12,10 @@ mod common;
 use std::collections::{BTreeMap, HashMap};
 
 use common::{files, fixture_files, src};
-use sidekyk_core::modules::diagram::{render_diagram, Diagram, DiagramColors, DiagramRequest};
-use sidekyk_core::modules::preview::{parse_markdown, Block};
+use sidekyk_core::project_folder::domain::diagram::{
+    render_diagram, Diagram, DiagramColors, DiagramRequest,
+};
+use sidekyk_core::project_folder::domain::preview::{parse_markdown, Block};
 
 const DIAGRAMS: &str = "diagrams.json";
 
@@ -60,7 +62,7 @@ fn colors(dark: bool) -> DiagramColors {
     }
     let names: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(
-            src().join("modules/repository/model/preview/diagram-tokens.json"),
+            src().join("modules/project-folder/domain/preview/diagram-tokens.json"),
         )
         .unwrap(),
     )

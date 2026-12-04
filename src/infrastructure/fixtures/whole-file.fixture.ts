@@ -1,4 +1,4 @@
-import type { UnifiedDiff } from '@/modules/repository';
+import type { UnifiedDiff } from '@/modules/project-folder';
 import { splitLines } from '@/shared/format/text-lines';
 
 /** Unchanged lines the fixtures' files have after their last change. */

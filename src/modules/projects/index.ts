@@ -15,9 +15,9 @@ export {
     type ProjectList,
     type ProjectsChangedEvent,
     type TilesLayout,
-} from './model/project.types';
-export { activeProject, neighbourProject } from './model/project-list';
-export { ProjectsOverview } from './ui/ProjectsOverview';
+} from './domain/project.types';
+export { activeProject, neighbourProject } from './domain/project-list';
+export { ProjectsOverview } from './interfaces/ProjectsOverview';
 
 /** A project's name and folders, to change; loaded with its first opening. */
-export const loadEditProjectDialog = () => import('./ui/EditProjectDialog');
+export const loadEditProjectDialog = () => import('./interfaces/EditProjectDialog');

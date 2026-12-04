@@ -47,6 +47,14 @@ function moduleOwner(specifier) {
     return specifier.slice('@/modules/'.length).split('/')[0] ?? null;
 }
 
+/** A module's layers, inward first: one imports only those before it. */
+const MODULE_LAYERS = ['domain', 'application', 'interfaces'];
+
+/** The layer of a module's file, by its index in `MODULE_LAYERS`; -1 for a file beside them. */
+function moduleLayer(specifier) {
+    return MODULE_LAYERS.indexOf(specifier.slice('@/modules/'.length).split('/')[1]);
+}
+
 /** Outside a module, only its public API (`@/modules/<name>`, its `index.ts`) may be imported. */
 function reachesIntoModule(fromFile, specifier) {
     const owner = moduleOwner(specifier);
@@ -82,8 +90,11 @@ function isAllowedImport(fromLayer, fromFile, specifier) {
         if (targetLayer === 'app' || targetLayer === 'infrastructure') return false;
         if (targetLayer !== 'modules') return true;
 
-        const sourceOwner = moduleOwner(`@/${relativePath(fromFile).slice('src/'.length)}`);
-        return sourceOwner === moduleOwner(specifier);
+        const source = `@/${relativePath(fromFile).slice('src/'.length)}`;
+        if (moduleOwner(source) !== moduleOwner(specifier)) return false;
+        // within a module, layers point inward
+        const from = moduleLayer(source);
+        return from < 0 || moduleLayer(specifier) <= from;
     }
 
     if (fromLayer === 'infrastructure') {

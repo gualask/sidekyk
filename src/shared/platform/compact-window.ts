@@ -15,7 +15,7 @@ export type CompactPhase =
  * The compact window: the window shrunk to one view over any app (the quick note, the capture
  * window), opened by a global shortcut, the tray or a capture, then back as it was. The window stays transparent until the page
  * says it painted what it shows, since a hidden page never paints and a window shown before would
- * show the frame before (`src-tauri/src/desktop/compact_window.rs`).
+ * show the frame before (`src-tauri/src/desktop/application/compact_window.rs`).
  */
 export interface CompactWindowPort {
     /** Called at each phase the backend asks for. Returns a synchronous disposer. */

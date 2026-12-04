@@ -41,7 +41,7 @@ Sidekyk makes.
   repository in 10-20 ms with git's commit-graph file, ~0.5 s without. A commit's files `git
   diff-tree -r -z --raw --numstat -M` against its first parent (`--root` for a root), at most
   10,000; ids must be hashes (`invalid_commit`).
-- Graph (`model/history/graph.ts`): one pass over the commits read; each lane holds the commit it
+- Graph (`domain/history/graph.ts`): one pass over the commits read; each lane holds the commit it
   goes down to; a first parent keeps its child's lane, another parent joins the lane going to it
   or takes the first free one. One SVG per virtual row, in a column as wide as the lanes, at most
   a third of the row (CSS, no measuring). An infinite query: a change of HEAD or refs reads again

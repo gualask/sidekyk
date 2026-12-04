@@ -14,7 +14,7 @@ export {
     openNotes,
     positionAt,
     sourceImage,
-} from './model/notes';
+} from './domain/notes';
 export {
     type CaptureEvent,
     type DeletedList,
@@ -26,12 +26,12 @@ export {
     type NoteImage,
     type NoteList,
     type ProjectNotes,
-} from './model/notes.types';
-export { newNoteTarget, notesTarget } from './model/targets';
+} from './domain/notes.types';
+export { newNoteTarget, notesTarget } from './domain/targets';
+export { CaptureWindow } from './interfaces/capture-window/CaptureWindow';
+export { InboxColumn } from './interfaces/InboxColumn';
+export { QuickNote } from './interfaces/QuickNote';
 export { notesPanel } from './panel';
-export { CaptureWindow } from './ui/capture-window/CaptureWindow';
-export { InboxColumn } from './ui/InboxColumn';
-export { QuickNote } from './ui/QuickNote';
 
 /** Asks about a project's notes before it is removed; loaded with the first removal. */
-export const loadRemoveProjectDialog = () => import('./ui/RemoveProjectDialog');
+export const loadRemoveProjectDialog = () => import('./interfaces/RemoveProjectDialog');

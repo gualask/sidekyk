@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import type { NoteReferences } from '@/modules/notes';
-import { fileTarget, useFoldersHolding, useOpenUrl } from '@/modules/repository';
+import { fileTarget, useFoldersHolding, useOpenUrl } from '@/modules/project-folder';
 import { useFileSearch } from '@/modules/search';
 import { useTranslation } from '@/shared/i18n';
 import type { PanelTarget } from '@/shared/panels/panel';

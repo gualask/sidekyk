@@ -1,4 +1,4 @@
-import { FILES_TREE_SIDEBAR, FILES_TREE_WIDTH } from '@/modules/repository';
+import { FILES_TREE_SIDEBAR, FILES_TREE_WIDTH } from '@/modules/project-folder';
 import type { PanelDefinition } from '@/shared/panels/panel';
 
 /** The room between tiles, in pixels, where the splitter of the side column sits. */

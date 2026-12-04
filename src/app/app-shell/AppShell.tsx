@@ -1,18 +1,18 @@
 import { useEffect, useMemo } from 'react';
 import { NoteReferencesProvider, newNoteTarget, notesPanel, useCaptures } from '@/modules/notes';
 import {
-    activeProject,
-    useProjectLayout,
-    useProjects,
-    useRelocateFolder,
-} from '@/modules/projects';
-import {
     changesPanel,
     filesPanel,
     useFolderKind,
     useReadFolderAgain,
     useRepositoryChangeSubscription,
-} from '@/modules/repository';
+} from '@/modules/project-folder';
+import {
+    activeProject,
+    useProjectLayout,
+    useProjects,
+    useRelocateFolder,
+} from '@/modules/projects';
 import { useSettingsWhenRead, useUpdateNotice } from '@/modules/settings';
 import { errorMessage } from '@/shared/errors/app-error';
 import { useTranslation } from '@/shared/i18n';

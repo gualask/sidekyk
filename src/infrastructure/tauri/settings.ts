@@ -4,7 +4,7 @@ import type { SettingsPort } from '@/modules/settings';
 import { onTauriEvent } from './events';
 
 /**
- * Native settings adapter: commands in `src-tauri/src/interfaces/tauri/settings.rs`, the version
+ * Native settings adapter: commands in `src-tauri/src/desktop/interfaces/settings.rs`, the version
  * and the log in `diagnostics.rs`, the app's updates in `update.rs`.
  */
 export const tauriSettings: SettingsPort = {

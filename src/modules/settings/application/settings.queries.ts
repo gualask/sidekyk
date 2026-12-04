@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import type { Settings } from '../model/settings.types';
+import type { Settings } from '../domain/settings.types';
 import { type SettingsPort, useSettingsPort } from './settings.port';
 
 const settingsKey = ['settings'] as const;

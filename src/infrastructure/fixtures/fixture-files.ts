@@ -1,4 +1,4 @@
-import type { Diagram, DiagramRequest, MarkdownDocument } from '@/modules/repository';
+import type { Diagram, DiagramRequest, MarkdownDocument } from '@/modules/project-folder';
 import drawn from './fixture-files/diagrams.json';
 import made from './fixture-files/previews.json';
 

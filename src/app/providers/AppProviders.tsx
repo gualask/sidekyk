@@ -9,8 +9,8 @@ import {
     NotesProvider,
     NotesSettingsProvider,
 } from '@/modules/notes';
+import { ProjectFolderProvider, ProjectFolderSettingsProvider } from '@/modules/project-folder';
 import { ProjectsProvider, useProjects } from '@/modules/projects';
-import { RepositoryProvider, RepositorySettingsProvider } from '@/modules/repository';
 import { SearchProvider } from '@/modules/search';
 import {
     DEFAULT_VIEW_SETTINGS,
@@ -48,8 +48,8 @@ export function AppProviders({
                         <SettingsProvider value={runtime.settings}>
                             <TranslationBridge>
                                 <ProjectsProvider value={runtime.projects}>
-                                    <RepositoryProvider value={runtime.repository}>
-                                        <RepositorySettingsBridge>
+                                    <ProjectFolderProvider value={runtime.projectFolder}>
+                                        <ProjectFolderSettingsBridge>
                                             <SidebarWidthsBridge>
                                                 <SearchProvider value={runtime.search}>
                                                     <NotesProvider value={runtime.notes}>
@@ -63,8 +63,8 @@ export function AppProviders({
                                                     </NotesProvider>
                                                 </SearchProvider>
                                             </SidebarWidthsBridge>
-                                        </RepositorySettingsBridge>
-                                    </RepositoryProvider>
+                                        </ProjectFolderSettingsBridge>
+                                    </ProjectFolderProvider>
                                 </ProjectsProvider>
                             </TranslationBridge>
                         </SettingsProvider>
@@ -107,7 +107,7 @@ function TranslationBridge({ children }: { children: ReactNode }) {
  * Read at startup alongside the projects, from the backend's memory, so the first diff asks for
  * the right view.
  */
-function RepositorySettingsBridge({ children }: { children: ReactNode }) {
+function ProjectFolderSettingsBridge({ children }: { children: ReactNode }) {
     const settings = useSettingsWhenRead();
     const { change } = useChangeSettings();
     const value = useMemo(
@@ -123,7 +123,7 @@ function RepositorySettingsBridge({ children }: { children: ReactNode }) {
         }),
         [settings, change],
     );
-    return <RepositorySettingsProvider value={value}>{children}</RepositorySettingsProvider>;
+    return <ProjectFolderSettingsProvider value={value}>{children}</ProjectFolderSettingsProvider>;
 }
 
 /** How Notes shows long lines, from the settings, and how it switches them (`⌥Z`). */

@@ -1,4 +1,4 @@
-import { type FileVersion, lineCheck, type SyntaxColors } from '@/modules/repository';
+import { type FileVersion, lineCheck, type SyntaxColors } from '@/modules/project-folder';
 import { splitLines } from '@/shared/format/text-lines';
 
 /** What the fixtures serve, to find a version's text in. */

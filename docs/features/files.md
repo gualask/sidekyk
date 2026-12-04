@@ -39,13 +39,13 @@ change.
 - List: `git ls-files -z --cached --others --exclude-standard` minus `--deleted`, and the ignored
   entries, `--others --ignored --exclude-standard --directory` (an ignored folder as one entry),
   the three in parallel. Without git,
-  `RepositoryBackend::walk` (`infrastructure/folder_walk.rs`, `ignore`'s parallel `WalkBuilder`,
+  `FolderBackend::walk` (`project_folder/infrastructure/folder_walk.rs`, `ignore`'s parallel `WalkBuilder`,
   8 threads at most), links listed, not followed; each folder entered is also read, and what it
   holds that the walk left out is ignored (`ignore`'s matcher is not meant for a walk), none past
   the limit. At most 200,000 files; past that a walk may keep different files each time.
   The kind is read at each tree read.
-- An ignored folder (`FileTree::in_ignored_folder`): `RepositoryBackend::entries` read at each
-  `get_directory`, never kept, not through a link (`folder/tree/ignored.rs`); recorded as opened
+- An ignored folder (`FileTree::in_ignored_folder`): `FolderBackend::entries` read at each
+  `get_directory`, never kept, not through a link (`project_folder/domain/tree/ignored.rs`); recorded as opened
   while the tree is kept, and on Linux watched (`WatchedFolders::add_opened`).
 - `FileTree` (Rust) sorts as VS Code (folders first, case ignored, numbers by value) and resolves
   compact folders; `get_directory` serves one folder from memory, at most 10,000 entries plus a
@@ -59,7 +59,7 @@ change.
   too. Changes to ignored paths alone go as `ignored: true` (`architecture.md`, Data flow). A read
   racing a change is not kept. Without git the same: walked again, not patched from batches.
 - `get_recent_files`: the tree's files (the cached list) timed by
-  `RepositoryBackend::modified_times`: `lstat` in parallel (8 threads, one below 1,024 files), each
+  `FolderBackend::modified_times`: `lstat` in parallel (8 threads, one below 1,024 files), each
   folder on the way checked once against links (a link's own time, never followed), sorted newest
   first, path order within a time; at most 10,000 plus a count. Read only while Recent shows,
   again at any change on disk and when the window shows after one; grouped as of the read, no
@@ -69,7 +69,7 @@ change.
 - `get_file_content`: files of the tree, ignored ones included (`FileTree::shows_file`).
   `read_entry` refuses a path through a linked folder, gives a link's target unfollowed, a
   submodule as a folder, a file's first 2 MiB cut at a whole line (binary by NUL).
-- Shared selection (`model/selection.ts`, one per project): a changed file by key, or a tree path
+- Shared selection (`domain/selection.ts`, one per project): a changed file by key, or a tree path
   shown as a change while it is one.
 
 ## Decisions
@@ -93,6 +93,6 @@ change.
   time, which changes only when an entry comes or goes, and touched files stay in closed folders.
   Computed whole at each read: a batch patching the times is left until the cost shows (in the
   worst case it is below the walk a folder without git already does again on a file added).
-- Rules as Zed (every `.gitignore` it meets); never shown (`folder::ALWAYS_HIDDEN`): version
+- Rules as Zed (every `.gitignore` it meets); never shown (`project_folder::domain::ALWAYS_HIDDEN`): version
   control's own folders (`.git`, `.hg`, `.svn`, `.jj`, `.sl`, `.repo`, `CVS`) and the files the
   OS leaves (`.DS_Store`, `Thumbs.db`).

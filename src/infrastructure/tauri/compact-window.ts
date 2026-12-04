@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { CompactPhase, CompactWindowPort } from '@/shared/platform/compact-window';
 import { onTauriEvent } from './events';
 
-/** `src-tauri/src/desktop/compact_window.rs`. */
+/** `src-tauri/src/desktop/application/compact_window.rs`. */
 const EVENT = 'compact-window';
 
 /** Tells the backend without waiting: the window is its, and a failure there is logged there. */

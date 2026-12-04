@@ -1,4 +1,3 @@
-use serde::ser::SerializeStruct;
 use std::fmt;
 
 /// Top-level error type returned by Tauri commands.
@@ -63,7 +62,7 @@ user_facing_codes! {
     NotesUnreadable => "notes_unreadable",
     PathOutsideRepository => "path_outside_repository",
     ProjectNotFound => "project_not_found",
-    RepositoryMissing => "repository_missing",
+    FolderMissing => "folder_missing",
     /// Another git (the agent's) holds the repository's index: a switch waits for it to end.
     RepositoryBusy => "repository_busy",
     /// Git refuses the repository: another user owns it, and it is not in `safe.directory`.
@@ -141,15 +140,27 @@ pub fn unshare(err: std::sync::Arc<anyhow::Error>) -> anyhow::Error {
         .unwrap_or_else(|shared| rebuilt(user_facing_code(&shared), &format!("{shared:#}")))
 }
 
+/// A failure as the frontend reads it: its code (`wire_code`) and its message. What a command
+/// returns (`AppError`), or a failure kept to tell later.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct ErrorPayload {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl ErrorPayload {
+    pub fn of(err: &anyhow::Error) -> Self {
+        Self {
+            code: wire_code(err),
+            message: format!("{err:#}"),
+        }
+    }
+}
+
 impl serde::Serialize for AppError {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let AppError::Anyhow(err) = self;
-        let code = wire_code(err);
-
-        let mut st = s.serialize_struct("AppError", 2)?;
-        st.serialize_field("code", code)?;
-        st.serialize_field("message", &format!("{err:#}"))?;
-        st.end()
+        ErrorPayload::of(err).serialize(s)
     }
 }
 
@@ -159,10 +170,10 @@ mod tests {
 
     #[test]
     fn serializes_user_facing_codes_and_unknown_errors() {
-        let known = AppError::from(user_facing(UserFacingErrorCode::RepositoryMissing));
+        let known = AppError::from(user_facing(UserFacingErrorCode::FolderMissing));
         assert_eq!(
             serde_json::to_value(known).unwrap(),
-            serde_json::json!({ "code": "repository_missing", "message": "repository_missing" })
+            serde_json::json!({ "code": "folder_missing", "message": "folder_missing" })
         );
 
         let unknown = AppError::from(anyhow::anyhow!("git exploded"));
@@ -238,7 +249,7 @@ mod tests {
                 "path_outside_repository",
             ),
             (UserFacingErrorCode::ProjectNotFound, "project_not_found"),
-            (UserFacingErrorCode::RepositoryMissing, "repository_missing"),
+            (UserFacingErrorCode::FolderMissing, "folder_missing"),
             (UserFacingErrorCode::RepositoryBusy, "repository_busy"),
             (
                 UserFacingErrorCode::RepositoryUnsafeOwner,

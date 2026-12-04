@@ -47,7 +47,7 @@ paths for an agent, marked with letters and arrows. The notes themselves:
   `<image>.thumb.png` its thumbnail; the note's JSON holds only `images: [{ id, kind, width,
   height, bytes }]` (none before images, `serde(default)`), so the books in memory hold no pixels.
   Ids are 16 hex digits, as notes'.
-- `modules/notes/images.rs` (core, `image` crate): the kind from the bytes, a decode bounded by
+- `notes/domain/images.rs` (core, `image` crate): the kind from the bytes, a decode bounded by
   `Limits` (the declared size checked before any pixel), the orientation the file states applied,
   a thumbnail of 480 px on its longest side (Triangle), 8 bits, alpha kept, PNG. Runs in the
   command's blocking thread, outside the store's lock; the store then writes the files, then the
@@ -81,7 +81,7 @@ paths for an agent, marked with letters and arrows. The notes themselves:
   themes.
 - Frontend: `NoteImages` (thumbnails), `ImageViewer` (the image large), `MarkEditor` (Annotate: header, Done,
   Cancel) over `MarkStage` (marks over the image fitted, a canvas at its size on screen, shared
-  with the capture window; geometry in `model/marks.ts`), `Composer` (the waiting images, their object URLs
+  with the capture window; geometry in `domain/marks.ts`), `Composer` (the waiting images, their object URLs
   revoked when added or left out), `useColumnImages` (drops, the target lit up). Thumbnails have
   their box before they load (`thumbBox`): a card's measured height never moves.
 

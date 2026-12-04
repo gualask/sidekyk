@@ -1,6 +1,6 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { useMemo, useRef, useState } from 'react';
-import { FOLDER_COLUMNS, FolderFacts } from '@/modules/repository';
+import { FOLDER_COLUMNS, FolderFacts } from '@/modules/project-folder';
 import { useNameRanking } from '@/modules/search';
 import { useTranslation } from '@/shared/i18n';
 import { FolderPath } from '@/shared/projects/FolderPath';

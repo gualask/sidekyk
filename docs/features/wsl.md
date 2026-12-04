@@ -27,15 +27,16 @@ Windows yet, `ROADMAP.md`). Containers will reuse the helper
 - Identity: `{ distro, root }`, `root` a Linux path, the distro's default user. `wsl_path` reads
   `\\wsl.localhost\`, `\\wsl$\` and `\\?\UNC\` once, where a folder is chosen; the notes export
   refuses a path in a distro.
-- Routing: `Machines` (`app/machines.rs`, the core) sends a folder to the `Machine` adapter that
-  holds its `Location` (`infrastructure/machines/`): `LocalMachine` (`LocalRepositories`) or
-  `WslRepositories` (an `AgentRepositories` per distro, one helper each). Every reader made is
+- Routing: `Machines` (`projects/application/machines.rs`, the core) sends a folder to the `Machine` adapter that
+  holds its `Location` (`projects/infrastructure/machines/`): `LocalMachine` (`LocalFolders`) or
+  `WslFolders` (an `AgentFolders` per distro, one helper each). Every reader made is
   told the window's visibility and the folders it keeps; one with nothing on screen is told to
   watch nothing, which starts no helper. A container is one more adapter.
 - "Nothing starts a distro unasked": one gate, `Machines::of` and `host_path`, each call naming
   `Start::May` or `Start::Never`; `Never` asks the adapter's `readable_without_starting` first.
-  Never: the kind without `start`, the summary, images, both searches, the palette's files, the
-  folders holding a file. The kind's query asks with `start` only from the Start button
+  Each read by a folder's id decides it once (`project_folder/application/reads.rs`). Never: the
+  kind without `start`, the rows' summary and week of commits, images, both searches, the
+  palette's files, the folders holding a file. The kind's query asks with `start` only from the Start button
   (`useStartFolder`). A note's copy may start the distro (`host_path`, below).
 - Distro state: `wsl.exe --list --running --quiet` and `--list --quiet`, names only (the columns of
   `--list --verbose` are in Windows' language); `WSL_UTF8=1`, UTF-16LE read too. Checked before a
@@ -50,10 +51,10 @@ Windows yet, `ROADMAP.md`). Containers will reuse the helper
   `build.yml`). Installed on first use as `~/.sidekyk-server/sidekyk-agent-<version>-<hash>`
   (`wslpath -u` + `cp` from `/mnt/…`, stdin as fallback; a temp name, `chmod 755`, `mv`); `version`
   checked at each start; the helper removes older ones. Started as `wsl.exe --distribution <d> --cd
-  ~ --exec .sidekyk-server/<name> serve`, no shell (`infrastructure/machines/wsl_exe.rs`, `linux_helper.rs` over
+  ~ --exec .sidekyk-server/<name> serve`, no shell (`projects/infrastructure/machines/wsl_exe.rs`, `linux_helper.rs` over
   a `LinuxMachine`, which the container fixture also implements).
-- Protocol (`infrastructure/agent/`): frames of a u32 LE length and a JSON envelope `{ id, … }`,
-  several in flight; one request per method of the `Repositories` port, and `linuxPath` (a
+- Protocol (`project_folder/infrastructure/helper/`): frames of a u32 LE length and a JSON envelope `{ id, … }`,
+  several in flight; one request per method of the `Folders` port, and `linuxPath` (a
   Windows path as the distro names it, `wslpath -u` run by the helper); a reply's value is raw
   JSON, read once as the caller's type; an image's bytes follow a `Bytes` message as a raw frame,
   not base64; a search in contents streams its files, then its reply;
@@ -89,7 +90,7 @@ Windows yet, `ROADMAP.md`). Containers will reuse the helper
   Syncthing), Microsoft advises against working across the two file systems, and Windows git
   refuses a repository the Linux user owns until `safe.directory`. Not `wsl.exe git` per call: a
   start each time and no watcher.
-- Split by module, not by `RepositoryBackend` call: content search and syntax read
+- Split by module, not by `FolderBackend` call: content search and syntax read
   whole files, which would cross the pipe.
 - Identity typed, not the `\\wsl.localhost` path: two forms to parse, two distros with
   one path collide, and code treating it as a folder starts the distro (Zed drops such workspaces

@@ -1,9 +1,11 @@
-//! Sidekyk without Tauri: the modules, the application service over them (`app`), the primitives
-//! they build on, and the infrastructure of the machine holding the folder (git, the watcher), the
-//! helper's protocol and the machines' adapters. The app runs all of it; the helper runs what
-//! reads a folder (`reader`, `repository`, `search`, `syntax`).
+//! Sidekyk without Tauri: its capabilities as modules, each with the layers it needs (`domain`,
+//! `application`, `infrastructure`, `interfaces`), and what more than one of them uses (`shared`).
+//! The app runs all of it; the helper runs `project_folder`, which reads a project's folder on the
+//! machine holding it.
 
-pub mod app;
-pub mod infrastructure;
-pub mod modules;
+pub mod notes;
+pub mod project_folder;
+pub mod projects;
+pub mod search;
+pub mod settings;
 pub mod shared;

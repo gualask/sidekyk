@@ -19,7 +19,7 @@ machine. The other previews: `previews.md`.
   again at each size, so sharp.
 - The file written while shown: drawn again. A source that no longer reads keeps the last diagram
   drawn, the reason under it: an agent halfway through writing it.
-- Colors: the app's tokens in the theme on screen (`model/preview/diagram-tokens.json`): the preview's
+- Colors: the app's tokens in the theme on screen (`domain/preview/diagram-tokens.json`): the preview's
   background, nodes as code blocks, notes as warnings, a series (mind map branches, pie slices,
   git branches) six colors in turn (`--ui-series-*`). A change of theme draws them again. The
   file's own `style`, `classDef` and `%%{init}%%` win.
@@ -30,7 +30,7 @@ machine. The other previews: `previews.md`.
 
 ## How it is built
 
-- `modules/diagram/` (core, pure): merman on Mermaid's `base` theme, its variables from the tokens
+- `project_folder/domain/diagram/` (core, pure): merman on Mermaid's `base` theme, its variables from the tokens
   the frontend sends, each made opaque over the background (Mermaid derives shades from them).
   `render_diagram`, off the async runtime; a source past 200,000 bytes fails, one past 5 s is
   given up. Drawn on the host for a WSL project too: the source is already the frontend's.
@@ -49,7 +49,7 @@ machine. The other previews: `previews.md`.
   so a source that never drew shows as that text, in a code block's frame.
 - Frontend: `useShownDiagram` (keyed by colors and source, never drawn again; the last diagram
   drawn kept while the source does not read), `useDiagramColors` (tokens read once per theme,
-  `matchMedia`), `ui/viewer/preview/diagram/` (`DiagramBlock`, `DiagramView` placed by `useDiagramPlacement`,
+  `matchMedia`), `interfaces/viewer/preview/diagram/` (`DiagramBlock`, `DiagramView` placed by `useDiagramPlacement`,
   `DiagramPane`, which loads with the first diagram file); shown as `<img src="data:image/svg+xml,…">` (CSP `img-src
   data:`). The diagram open over a Markdown preview is its place among the file's diagrams
   (`diagramBlocks`), its source read from the document as the file changes: closed when the file

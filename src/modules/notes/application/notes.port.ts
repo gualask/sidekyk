@@ -14,7 +14,7 @@ import type {
     NoteList,
     NotesCount,
     ProjectNotes,
-} from '../model/notes.types';
+} from '../domain/notes.types';
 
 /**
  * Files dragged over the window, in CSS pixels of the page: where they are, then dropped (`add`

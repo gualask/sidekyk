@@ -2,7 +2,7 @@ import type { ProjectInfo } from './project-info';
 
 /**
  * How many avatar colors there are: `--ui-avatar-1` to `--ui-avatar-10` in the theme
- * (`AVATAR_COLORS` in `src-tauri/crates/core/src/modules/projects/avatar.rs`).
+ * (`AVATAR_COLORS` in `src-tauri/crates/core/src/projects/domain/avatar.rs`).
  */
 export const AVATAR_COLORS = 10;
 

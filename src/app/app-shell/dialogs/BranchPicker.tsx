@@ -2,7 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import { IconCloud, IconGitBranch } from '@tabler/icons-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState } from 'react';
-import { type Branch, useBranches, useSwitchBranch } from '@/modules/repository';
+import { type Branch, useBranches, useSwitchBranch } from '@/modules/project-folder';
 import { useNameRanking } from '@/modules/search';
 import { errorMessage } from '@/shared/errors/app-error';
 import { useTranslation } from '@/shared/i18n';

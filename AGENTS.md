@@ -28,17 +28,17 @@ Instant when shown, near-zero CPU, memory and battery in the background. This ou
 - Use a web API or CSS feature only if WKWebView, WebKitGTK and WebView2 all support it.
 - Shortcuts: `⌘` on macOS, `Ctrl` elsewhere.
 - Never assume `/` as separator or a Unix layout; paths exchanged with git and the frontend use `/`.
-- Platform-specific code and child processes live in `infrastructure/` (the core's or the app's), behind `#[cfg]` and a port or a callback; never a `target_os` in the core's `modules/`, `app/`, `shared/`, nor a system `#[cfg]` in the app's `interfaces/`, `desktop/`. Type-check `#[cfg(windows)]` code for `x86_64-pc-windows-msvc`; the Mac cannot (`onig_sys` builds C), so it is `ci.yml`'s job, run on demand (`docs/testing.md`, CI).
+- Platform-specific code and child processes live in a module's `infrastructure/` layer (the core's or the app's), behind `#[cfg]` and a port or a callback; never a system `#[cfg]` in a `domain/`, `application/` or `interfaces/` layer. The platform is decided once, in the backend, and told to the page before its scripts (`desktop/infrastructure/window`, `PLATFORM`). Type-check `#[cfg(windows)]` code for `x86_64-pc-windows-msvc`; the Mac cannot (`onig_sys` builds C), so it is `ci.yml`'s job, run on demand (`docs/testing.md`, CI).
 
 ## Code
 
 - Biome and rustfmt own formatting. Conditional JSX uses `cond ? (…) : null`, not `&&`. No `biome-ignore` or other suppressions: fix the root cause, or ask.
-- Layers (`pnpm boundaries:check`): `@tauri-apps/*` only in `src/infrastructure/tauri/`; modules reach the backend through ports from React context; `modules` never import `app`, `infrastructure` or another module; outside a module only its `index.ts` is imported; `shared` imports only `shared`. In Rust (`docs/architecture.md`, Backend): `src-tauri/crates/core` has no Tauri; `app -> modules -> shared`, `infrastructure` implements their ports, `modules/` reach git and the disk only through them (`RepositoryBackend`, `RepositoryWatcher`). In the app crate, `interfaces/tauri/` holds entry points only (no state, importing no other entry point; shared code in its helpers, `blocking.rs` and `raw.rs`), `desktop/` the window's session, `infrastructure/` the system's code, `bootstrap/` alone names adapters and entry points both.
+- Layers (`pnpm boundaries:check`): `@tauri-apps/*` only in `src/infrastructure/tauri/`; modules reach the backend through ports from React context; `modules` never import `app`, `infrastructure` or another module; outside a module only its `index.ts` is imported; inside one, `domain` <- `application` <- `interfaces`; `shared` imports only `shared`. In Rust (`docs/architecture.md`, Backend): the same modules in both crates, a module spanning them, each using only those below it (`src-tauri/tests/module_direction.rs`), each with the layers it needs: `domain`, `application`, `infrastructure`, `interfaces`. `src-tauri/crates/core` has no Tauri; the domain reaches git and the disk only through its ports (`FolderBackend`, `FolderWatcher`). In the app crate, `<module>/interfaces/` holds entry points only (no state, importing no other entry point; shared code in helpers that are none), `desktop/` the window's session, `bootstrap/` alone names adapters and entry points both. "repository" names only what needs git; what any project folder has takes the module's name.
 - Colors only from the `--ui-*` tokens (`*-ui-*` in Tailwind).
 - UI text only from the catalogs (`src/shared/i18n/messages/`), English and Italian together;
   keys written whole, never built (`docs/features/languages.md`). Rust text for the user:
-  `src-tauri/src/desktop/texts.rs`.
-- A contract change (`contracts.rs`, `repository.types.ts`) also updates the Tauri adapter, the fixtures and the serialization tests; a new error code needs its key in `app-error.ts` and its message in both catalogs.
+  `src-tauri/src/shared/texts.rs`.
+- A contract change (`contracts.rs`, `project-folder.types.ts`) also updates the Tauri adapter, the fixtures and the serialization tests; a new error code needs its key in `app-error.ts` and its message in both catalogs.
 - Hot-path logs are `debug`; `info` and above only for rare events and problems.
 - Code comments in English.
 
@@ -53,7 +53,7 @@ Instant when shown, near-zero CPU, memory and battery in the background. This ou
 
 ## Invariants
 
-- Read-only but one write: the branch switch the user asks for (`git switch`, `RepositoryBackend::git_write`); never stage, commit, revert, stash, fetch or write files in a repository.
+- Read-only but one write: the branch switch the user asks for (`git switch`, `FolderBackend::git_write`); never stage, commit, revert, stash, fetch or write files in a repository.
 - Git runs with `GIT_OPTIONAL_LOCKS=0`, `-c core.fsmonitor=false` and `-c diff.autoRefreshIndex=false`; its reads with `GIT_NO_LAZY_FETCH=1`.
 - Paths from the frontend pass `checked_path` before reaching git.
 - Only relevant changes refresh the app: never `*.lock`; git-ignored paths only where Files shows them (an ignored folder open, an ignored entry coming or going), and never git's status.

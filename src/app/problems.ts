@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
+import { type FolderFailure, useFolderFailures } from '@/modules/project-folder';
 import type { ProjectList } from '@/modules/projects';
-import { type FolderFailure, useFolderFailures } from '@/modules/repository';
 import { SHORTCUT_ACTIONS, shortcutProblem, useGlobalShortcutStatus } from '@/modules/settings';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import { MACOS } from '@/shared/platform/macos';
@@ -79,7 +79,7 @@ function folderProblem(
     const remove = { label: t('common.remove'), run: () => fixes.remove(project) };
     const retry = { label: t('problem.retry'), run: () => fixes.retry(folder) };
     const name = project.name;
-    if (failure === 'repository_missing') {
+    if (failure === 'folder_missing') {
         return {
             id,
             title: t('problem.moved.title', { name }),

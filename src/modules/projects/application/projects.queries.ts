@@ -3,7 +3,7 @@ import { useCallback, useEffect, useEffectEvent } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import type { ProjectAvatar } from '@/shared/projects/project-info';
 import { errorToast, useShowToast } from '@/shared/ui/toasts';
-import type { Opened, ProjectList } from '../model/project.types';
+import type { Opened, ProjectList } from '../domain/project.types';
 import { type ProjectsPort, useProjectsPort } from './projects.port';
 
 export const projectsKey = ['projects'] as const;

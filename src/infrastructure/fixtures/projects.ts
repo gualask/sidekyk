@@ -94,7 +94,7 @@ export function fixtureProjectsPort(
     const projectAt = (root: string) =>
         list().projects.find((p) => p.folders.some((f) => f.root === root));
     const followed = (root: string) => projectAt(root) !== undefined;
-    // as in `src-tauri/crates/core/src/modules/projects/list.rs`: a project removed takes its
+    // as in `src-tauri/crates/core/src/projects/domain/list.rs`: a project removed takes its
     // notes; when on screen, the next project shows, else the previous
     const removeProject = (projectId: string) => {
         const current = list();
@@ -121,6 +121,12 @@ export function fixtureProjectsPort(
     let addedFolders = 0;
 
     const openFolder = (name: string) => {
+        // a folder that is not there: the page tells why, as the New project dialog does
+        if (name === 'Missing') {
+            opened = { kind: 'failed', name, error: failure('folder_missing') };
+            tellProjectsChanged();
+            return;
+        }
         // above repositories of no project: nothing changes, the dialog asks
         if (name === 'Projects' && !list().projects.some((p) => p.name === name)) {
             const choice = pickedParent(list());
@@ -159,7 +165,7 @@ export function fixtureProjectsPort(
         createProject: async (name, paths) => {
             const locations = paths.map((path) => {
                 const location = pickedLocation(path);
-                if (!location) throw failure('repository_missing');
+                if (!location) throw failure('folder_missing');
                 return location;
             });
             if (locations.some((location) => followed(location.root))) {

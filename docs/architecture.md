@@ -15,7 +15,7 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
                            Files shows them (an ignored folder opened, an ignored entry
                            coming or going)
                        └─▶ `.git` come or gone at the root: watched again as the other kind
-                       └─▶ "repository-changed" { version: 6, folderId, gitDir, paths,
+                       └─▶ "folder-changed" { version: 6, folderId, gitDir, paths,
                                                   kindChanged, ignored }
                              └─▶ frontend invalidates ['repository', folderId, …]
                                  (kindChanged: reset; commits and staged diffs only when
@@ -45,12 +45,13 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
 - `app/`: composition root: providers, shell (`app-shell/`: levels, dialogs), top bar
   (`top-bar/`), tiles with their keys and zoom gestures (`workspace-view/`), panels
   (`panels.ts`), problems.
-- `modules/`: `projects` (list, level 0 rows, dialogs), `repository` (Changes and Files, the
-  folder's kind; `model/` wire types and parsers, `application/` port and queries, `ui/`: the
-  viewer both panels share in `viewer/`, each panel's own in `changes/` and `files/`, the tiles'
-  summaries in `summary/`), `notes`, `search` (the palette; ranking and reading are the
-  backend's), `settings`. Each panel module one lazy chunk. Inside a module, a folder groups what
-  one owner uses; a file two of them use stays in the folder above.
+- `modules/`: `projects` (list, level 0 rows, dialogs), `project-folder` (Changes and Files, the
+  folder's kind; the viewer both panels share in `interfaces/viewer/`, each panel's own in
+  `changes/` and `files/`, the tiles' summaries in `summary/`), `notes`, `search` (the palette;
+  ranking and reading are the backend's), `settings`. Inside each, layers pointing inward:
+  `domain/` (wire types, parsers, rules), `application/` (the port, queries, hooks), `interfaces/`
+  (components). Each panel module one lazy chunk. Inside a layer, a folder groups what one owner
+  uses; a file two of them use stays in the folder above.
 - `infrastructure/`: the two implementations of `RuntimePorts` (`runtime-ports.ts`), `tauri/` (the
   backend) and `fixtures/` (in memory, for the browser), a file per port in each but the fixtures'
   window ports, in one (`window.ts`: the compact window's state is also the quick note's and the
@@ -58,7 +59,8 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
   fixtures in a chunk loaded only in dev builds. `shared/`: tokens, primitives, session state (`useSessionState`),
   keys, errors, i18n, the panel contract, the project type.
 - Rules (`pnpm boundaries:check`): `app` composes and owns no workflow state; `modules` never import
-  `app`, `infrastructure` or another module; outside a module only its `index.ts`;
+  `app`, `infrastructure` or another module; outside a module only its `index.ts`; inside one,
+  `domain` imports neither `application` nor `interfaces`, `application` not `interfaces`;
   `infrastructure` never imports `app`; `shared` imports only `shared`; `@tauri-apps/*` only in
   `infrastructure/tauri/`; `infrastructure/fixtures/` only from `app/DevModePage.tsx`; only
   `shared/projects/` reads a location's variant (`project-place.ts`), the fixtures aside. A
@@ -85,90 +87,99 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
 A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands cover every crate
 (`default-members`) except `cargo fmt`, which needs `--all`.
 
-- `src-tauri/` (`sidekyk`), the desktop app:
-  - `bootstrap/`: the composition root, the only place that names both adapters and entry points:
-    plugins, managed state, the commands; the machines' adapters, `Projects` over `SettingsFile`,
-    this machine's reader (through the helper with `SIDEKYK_AGENT=local`); the core's ports the
-    commands reach (`Ports`: notes storage, files given to a note, files an export writes); what
-    the tray's items, the shortcuts' presses and the app's events call.
-  - `interfaces/tauri/`: entry points only, each translating and delegating to the core's `app`,
-    `desktop/` or a Tauri plugin (dialog, opener): the commands and URI schemes (a capability's
-    together: `notes/`, `projects/`, each scheme beside its commands), `tray.rs` and
-    `shortcuts.rs` (what an item or a press does), `cli.rs` (a folder, `--toggle`, else show),
-    `lifecycle.rs` (page load, close, run events). No entry point imports another; they share the
-    layer's helpers, none an entry point: `blocking.rs` (work off the async runtime, logged; a
-    folder by its id; a book's notes; the `Ports`) and `raw.rs` (what crosses without being JSON:
-    the URI schemes' images, a body of a line of JSON then raw bytes).
-  - `desktop/`: the window's session: the first show, showing and hiding it, closing into the tray
-    (`window.rs`), the compact window's views and stages, the quick note and the capture window
-    (`compact_window.rs`), and their frames (`compact_frame.rs`), one capture at a time and its
-    crops (`capture.rs`), the settings in effect
-    (`settings.rs`), the backend's texts (`texts.rs`), what a launch opened (`launch.rs`). Never
-    imports `interfaces/`; inside it, `window -> compact_window -> compact_frame`,
-    `capture -> compact_window, window, texts`, `settings -> texts, window`.
-  - `infrastructure/`: every system `#[cfg]` of the crate: `settings_store.rs`, `stored_json.rs`,
-    `notes_files.rs`, `files.rs`, `logging.rs`, `tray.rs` (icon, menu, whether it is up),
-    `global_shortcuts/` (the plugin's registrar, Linux's command, macOS's own shortcuts),
-    `capture/`, `window/` (hiding and bringing back the window, a Dock reopen, the window as a
-    quick note). Never imports `desktop/` nor `interfaces/`: what a tray item, a click or a press
-    does comes as a callback from `bootstrap/`, the tray's labels as values. The `#[cfg]` left
-    elsewhere decide no system: `main.rs`'s console, `lib.rs`'s mobile entry, `bootstrap/`'s
-    desktop-only single instance and dev-only helper.
-- Files the app writes (notes, settings and projects, an export) go through `files.rs`'s
-  `write_whole`: beside the file, `sync_all`, renamed over, so a crash or a full disk leaves the
-  previous file, never half of one. Reads are bounded (`read_within`, the notes' too).
-- Settings and projects: one `settings.json` in app data (`settings`, `projects`), read at startup
-  for what reads (`stored_json.rs`): a value that does not (a typo, another version's) takes its
-  default, the values beside it still read; a project that does not is left out. Each change
-  writes the file whole under one lock, storing only what changed since it was read: a value or a
-  project not read, or one this version does not know, stays as stored, so an older version run
-  on the same data (a development build, a downgrade) loses nothing of a newer one's. A file whose
-  text does not read is set aside as `settings.unreadable.json` (one, replaced) and the app starts
-  from the defaults; one the disk does not give (a lock, a permission) or that cannot be set aside
-  is never written over that session. No store plugin: tauri-plugin-store 2.5.0 saves with a plain
-  `fs::write` and starts empty on a file it cannot read, written over at the next save.
+- Modules by capability, the same in both crates, a module spanning them: `project_folder` (a
+  project's folder read: tree, files, git's review, watch, previews, its search), `projects` (the
+  list, the machines), `notes`, `search` (the palette), `settings`; `shared` below them, `desktop`
+  (the app's window session) above. Each uses only those below it: `shared < project_folder <
+  projects < notes < search`, `settings` only `shared`, `desktop` above `notes`, `projects` and
+  `settings`, the app's `bootstrap` above all (`src-tauri/tests/module_direction.rs`, product code
+  only, in both crates and across them).
+- Inside a module, the layers it needs, pointing inward: `domain` (rules, wire contracts, the ports
+  to the disk and git: `FolderBackend`, `FolderWatcher`), `application` (what a client asks, over
+  the domain), `infrastructure` (adapters: git, the watcher, the helper's client, the machines,
+  the app's files and system code), `interfaces` (entry points: Tauri commands and URI schemes,
+  the helper's server). Every system `#[cfg]` sits in an `infrastructure` layer; the ones left
+  elsewhere decide no system (`main.rs`'s console, `lib.rs`'s mobile entry, `bootstrap/`'s
+  desktop-only single instance and dev-only helper).
 - `src-tauri/crates/core/` (`sidekyk-core`): no Tauri, which the compiler keeps out; the app runs
   all of it, the helper what reads a folder. Its items are `pub` for the app, so one the app stops
   using no longer warns.
-  - `modules/folder/`: a project's folder, with or without git: the `RepositoryBackend` port (git,
-    reads, `walk`, `folder_rules`, `real_path`) and the `RepositoryWatcher` port to the machine
-    that holds it, its kind and root (`resolve_folder`), the tree and the recent files (`tree/`),
-    a file's content, path checks and read limits (`reading.rs`), what the watcher's changes mean
-    (`watch/`: which changes matter, the ignored-paths filter, `FolderChanges`, which folders to
-    watch), its wire contracts. No disk of its own.
-  - `modules/repository/`: git's review over `folder`: parsers, the snapshot (`snapshot/`), diffs,
-    commits, versions. `repository` imports `folder`, never the other way.
-  - `modules/reader/`: one machine's folders as the app reads them, repositories or not: the
-    `Repositories` port, one method per read, and `LocalRepositories` (coalesced reads, the
-    cached tree, the last content search, `ColorCache`, the watched folder: `watch.rs`, its
-    batches `batch.rs`, what is kept while hidden `visibility.rs`).
-  - `modules/projects`, `settings`, `search` (pure ranking), `notes` (`NotesStore` over
-    `NotesStorage`), `syntax`, `preview` (Markdown to the preview's tree, pure), `diagram`
-    (Mermaid to an SVG with merman, pure).
-  - Rules: `app -> modules -> shared`; `infrastructure` implements the ports of `app` and
-    `modules`. Modules import each other without a cycle (`repository -> folder`; `syntax ->
-    repository, folder`; `search -> folder, repository, notes, projects`; `projects -> folder`;
-    `capture -> notes`; `reader -> folder, repository, preview, search, syntax`). No `target_os`
-    in `modules/`, `app/`, `shared/`.
-  - `app/`: the application service, over the modules, which never import it; it never imports
-    `infrastructure`. `machines.rs`: the `Machine` port, one adapter per kind of `Location`, and
-    the policy over them: which reads a folder, what each watches and keeps, the window's
-    visibility, how this machine compares names (`NameCase`), whether a call may start a machine
-    (`Start`) (`features/wsl.md`). `projects.rs`: the list (ids outside it refused, stored in
-    order after each change through the `ProjectsStorage` port; a change that cannot be stored
-    fails and changes nothing, so the list never says what the next start would not find), the
-    folder on screen and its watch, the window's visibility, a folder opened, a
-    folder's reader by id (`FolderReader`). `notes.rs`: the list's books, a project removed or
-    merged with its notes, a note's copy, the export (`ExportFiles` port). `palette.rs`: the
-    palette's search across projects, files and notes. `note_references.rs`: the folders holding a
-    file a note names.
-  - `infrastructure/`: `git_cli.rs` (the disk read in `worktree_files.rs`), `folder_walk.rs`
-    (`ignore`), `process.rs` (a child within an output size and a time), `watcher.rs` (notify; its
-    throttled reports in `watch_reports.rs`), `agent/`, `machines/` (`local.rs`, `wsl.rs`,
-    `linux_helper.rs`: the adapters of `Machine`; `wsl_exe.rs`: the distros through `wsl.exe`).
-  - `shared/`: `AppError` (`{ code, message }`; a new code needs its key in `app-error.ts` and both
-    catalogs), `coalesce.rs` (one run in flight, later callers share the next), `threads.rs` (8 at
-    most).
+  - `project_folder/domain/`: a folder, with or without git: the ports above, its kind and root
+    (`resolve_folder`), the tree and recent files (`tree/`), a file's content, path checks and
+    read limits (`reading.rs`), what the watcher's changes mean (`watch/`), its contracts; git's
+    review (`repository/`: parsers, the snapshot, diffs, commits, versions), `syntax/`, `preview/`
+    (Markdown to the preview's tree), `diagram/` (Mermaid to an SVG with merman), `search/` (a
+    folder's files and contents ranked; `rank.rs`, which the palette uses too). No disk of its own.
+  - `project_folder/application/`: `reader/`: one machine's folders as a client reads them, the
+    `Folders` port, one method per read, and `LocalFolders` (coalesced reads, the cached tree,
+    the last content search, `ColorCache`, the watched folder); `ports.rs`: `FolderLookup` (a
+    folder by its id, which `projects` implements) and `Start`, whether a read may start the
+    machine holding the folder; `reads.rs`: each read by a folder's id, deciding its `Start` once
+    (a distro starts when its repository is opened: the rows, the searches and the images never
+    start one, `features/wsl.md`).
+  - `project_folder/infrastructure/`: `git_cli.rs` (the disk read in `worktree_files.rs`),
+    `folder_walk.rs` (`ignore`), `watcher.rs` (notify; its throttled reports in
+    `watch_reports.rs`), `helper/` (the helper's client and protocol); `interfaces/helper_server/`:
+    what the helper serves.
+  - `projects/`: `domain/` (the list, places, avatars, contracts); `application/`: `machines.rs`
+    (the `Machine` port, one adapter per kind of `Location`, and the policy over them: which reads
+    a folder, what each watches and keeps, the window's visibility, `NameCase`) and `Projects`
+    (ids outside the list refused, stored in order after each change through `ProjectsStorage`; a
+    change that cannot be stored fails and changes nothing; the folder on screen and its watch, a
+    folder opened); `projects/infrastructure/machines/` (`local.rs`, `wsl.rs`, `linux_helper.rs`;
+    `wsl_exe.rs`: the distros through `wsl.exe`).
+  - `notes/`: `domain/` (`NotesStore` over `NotesStorage`, Markdown export, images, `capture/`);
+    `application/` (`Notes`: the list's books, a note's copy, the export through `ExportFiles`;
+    `project_removal.rs`: a project removed or merged with its notes, the notes first;
+    `note_references.rs`: the folders holding a file a note names).
+  - `search/`: `domain/` (the palette's ranking across projects, panels, files and notes),
+    `application/` (the palette's search). `settings/domain/`.
+  - `shared/`: `AppError` and `ErrorPayload` (`{ code, message }`; a new code needs its key in
+    `app-error.ts` and both catalogs), `coalesce.rs` (one run in flight, later callers share the
+    next), `threads.rs` (8 at most); `infrastructure/process.rs` (a child within an output size and
+    a time, no console window).
+- `src-tauri/` (`sidekyk`), the desktop app, the same modules over Tauri:
+  - `bootstrap/`: the composition root, the only place that names both adapters and entry points:
+    plugins, managed state, the commands; the machines' adapters, `Projects` over `ProjectsStore`,
+    this machine's reader (through the helper with `SIDEKYK_AGENT=local`), `FolderLookup` over the
+    list; the notes' ports (`Ports`: notes storage, files given to a note, files an export
+    writes); what the tray's items, the shortcuts' presses and the app's events call.
+  - `<module>/interfaces/`: entry points only, each translating and delegating to the core, to
+    `desktop/application` or a Tauri plugin (dialog, opener); a URI scheme beside its commands. No
+    entry point imports another; a module's helpers are none (`project_folder/interfaces/reading.rs`:
+    a folder by its id; `notes/interfaces/access.rs`: a book's notes, the `Ports`).
+    `notes/interfaces/projects.rs`: removing or merging a project, which reaches its notes.
+  - `<module>/infrastructure/`: `projects_store.rs` and `settings_store.rs` over one settings file;
+    `notes_files.rs`, `host_files.rs` (files given to a note, an export).
+  - `desktop/`: the window's session. `application/`: the first show, showing and hiding it,
+    closing into the tray (`window.rs`), the compact window's views and stages (`compact_window.rs`)
+    and frames (`compact_frame.rs`), one capture at a time (`capture.rs`), the settings in effect
+    (`settings.rs`), what a launch opened or why it failed (`launch.rs`), the update; inside it,
+    `window -> compact_window -> compact_frame`, `capture -> compact_window, window`,
+    `settings -> window`. `infrastructure/`: `tray.rs`, `global_shortcuts/`, `capture/`,
+    `window/` (hiding and bringing back the window, a Dock reopen, the platform the page is told);
+    it never imports `application` nor `interfaces`: what a tray item, a click or a press does
+    comes as a callback from `bootstrap/`. `interfaces/`: the window's, the compact window's,
+    capture's and the settings' commands, the tray, the shortcuts, the command line (`cli.rs`),
+    page load and close (`lifecycle.rs`), the update, diagnostics, what a launch opened.
+  - `shared/`: `texts.rs` (the backend's texts, its own types), `interfaces/blocking.rs` (work off
+    the async runtime, logged) and `raw.rs` (what crosses without being JSON: the URI schemes'
+    images, a body of a line of JSON then raw bytes), `infrastructure/` (`files.rs`,
+    `settings_file.rs`, `stored_json.rs`, `logging.rs`).
+- Files the app writes (notes, settings and projects, an export) go through `files.rs`'s
+  `write_whole`: beside the file, `sync_all`, renamed over, so a crash or a full disk leaves the
+  previous file, never half of one. Reads are bounded (`read_within`, the notes' too).
+- Settings and projects: one `settings.json` in app data (`settings`, `projects`;
+  `settings_file.rs`), read at startup for what reads (`stored_json.rs`): a value that does not (a
+  typo, another version's) takes its default, the values beside it still read; a project that does
+  not is left out. Each change writes the file whole under one lock, storing only what changed
+  since it was read: a value or a project not read, or one this version does not know, stays as
+  stored, so an older version run on the same data (a development build, a downgrade) loses
+  nothing of a newer one's. A file whose text does not read is set aside as
+  `settings.unreadable.json` (one, replaced) and the app starts from the defaults; one the disk
+  does not give (a lock, a permission) or that cannot be set aside is never written over that
+  session. No store plugin: tauri-plugin-store 2.5.0 saves with a plain `fs::write` and starts
+  empty on a file it cannot read, written over at the next save.
 - `src-tauri/crates/agent/` (`sidekyk-agent`): the helper's binary, `version` and `serve`.
 
 ### Git

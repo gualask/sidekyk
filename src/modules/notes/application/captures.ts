@@ -12,8 +12,8 @@ import {
     initialDestination,
     newDraft,
     withCrop,
-} from '../model/capture-draft';
-import { sourceImage, withNotes } from '../model/notes';
+} from '../domain/capture-draft';
+import { sourceImage, withNotes } from '../domain/notes';
 import type {
     CaptureEvent,
     CaptureImage,
@@ -22,7 +22,7 @@ import type {
     Mark,
     Note,
     ProjectNotes,
-} from '../model/notes.types';
+} from '../domain/notes.types';
 import { bookChanges } from './note-actions/book-changes';
 import { type NotesPort, useNotesPort } from './notes.port';
 import { notesKey, notesQuery } from './notes.queries';

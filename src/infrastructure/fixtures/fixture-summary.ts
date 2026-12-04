@@ -1,10 +1,10 @@
-import type { ChangedFile, RepositorySummary } from '@/modules/repository';
+import type { ChangedFile, RepositorySummary } from '@/modules/project-folder';
 
 type Branch = RepositorySummary['branch'];
 
 /**
  * The summary the backend would build from these files (`summarize` in
- * `src-tauri/crates/core/src/modules/repository/snapshot/`): every path counted once, line
+ * `src-tauri/crates/core/src/project_folder/domain/repository/snapshot/`): every path counted once, line
  * counts only for tracked files.
  */
 export function fixtureSummary(branch: Branch, files: readonly ChangedFile[]): RepositorySummary {

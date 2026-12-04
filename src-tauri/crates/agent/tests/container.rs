@@ -9,11 +9,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
-use sidekyk_core::infrastructure::agent::AgentRepositories;
-use sidekyk_core::infrastructure::machines::linux_helper::{LinuxHelper, LinuxMachine, SERVER_DIR};
-use sidekyk_core::infrastructure::watcher::REPORT_INTERVAL;
-use sidekyk_core::modules::folder::{FolderKind, RepositoryChange, RepositoryInfo};
-use sidekyk_core::modules::reader::Repositories;
+use sidekyk_core::project_folder::application::reader::Folders;
+use sidekyk_core::project_folder::domain::{DiskChange, FolderInfo, FolderKind};
+use sidekyk_core::project_folder::infrastructure::helper::AgentFolders;
+use sidekyk_core::project_folder::infrastructure::watcher::REPORT_INTERVAL;
+use sidekyk_core::projects::infrastructure::machines::linux_helper::{
+    LinuxHelper, LinuxMachine, SERVER_DIR,
+};
 
 const PROJECT: &str = "/home/ubuntu/project";
 /// A folder without git, made by the test and removed after.
@@ -59,7 +61,7 @@ impl Container {
 }
 
 /// Watches `info` through the helper: what it tells comes out of the receiver.
-fn watched(agent: &AgentRepositories, info: &RepositoryInfo) -> mpsc::Receiver<RepositoryChange> {
+fn watched(agent: &AgentFolders, info: &FolderInfo) -> mpsc::Receiver<DiskChange> {
     let (sent, received) = mpsc::channel();
     agent.watch(
         Some(info),
@@ -71,7 +73,7 @@ fn watched(agent: &AgentRepositories, info: &RepositoryInfo) -> mpsc::Receiver<R
 }
 
 /// Waits for the watcher to go quiet: events still on their way are dropped.
-fn settle(received: &mpsc::Receiver<RepositoryChange>) {
+fn settle(received: &mpsc::Receiver<DiskChange>) {
     let started = Instant::now();
     while received.recv_timeout(QUIET).is_ok() {
         assert!(started.elapsed() < DEADLINE, "the watcher never went quiet");
@@ -97,7 +99,7 @@ fn the_linux_helper_installs_reads_watches_and_closes_in_the_fixture() {
     let starts = Arc::new(AtomicUsize::new(0));
     let agent = {
         let (container, helper, starts) = (container.clone(), helper.clone(), starts.clone());
-        AgentRepositories::closing_after(IDLE, move || {
+        AgentFolders::closing_after(IDLE, move || {
             starts.fetch_add(1, Ordering::Relaxed);
             helper.serve(&*container)
         })

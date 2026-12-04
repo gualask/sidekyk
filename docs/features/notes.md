@@ -77,12 +77,12 @@ in notes: `note-images.md`; files and addresses in their text: `note-references.
   every command's.
 - Move dialog (`MoveDialog`, lazy, through `MoveHost`): the destination field (`DestinationField`
   on Base UI's Autocomplete, `useDestination`), shared with the quick note; its logic is pure
-  functions (`model/destination.ts`, unit tested). The projects and the ranking (`rank_names`)
+  functions (`domain/destination.ts`, unit tested). The projects and the ranking (`rank_names`)
   come from the app through `MoveTargets`, so notes import neither projects nor search.
 - Limits and failures: a note at most 1 MiB (`note_too_long`); `note_missing`, `note_list_missing`;
   a broken file is skipped and logged, never removed; a change that changes nothing writes
   nothing. A new folder never takes one in use (two projects of one name).
-- Over the list (`app/notes.rs`, `Notes`): a book is the Inbox or a project of the list, any
+- Over the list (`notes/application/`, `Notes`): a book is the Inbox or a project of the list, any
   other id refused. Export (`export_notes`): two calls, what the dialog needs (`export_target`:
   the name, a folder when there are images), then the export to the path chosen, written through
   the `ExportFiles` port; a section per list, notes between `---`, done ones under `### Done`;

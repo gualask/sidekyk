@@ -3,14 +3,14 @@
 
 use std::sync::Arc;
 
-use sidekyk_core::app::machines::Machines;
-use sidekyk_core::app::note_references::folders_holding;
-use sidekyk_core::app::projects::{Projects, ProjectsStorage};
-use sidekyk_core::infrastructure::git_cli::LocalRepositoryBackend;
-use sidekyk_core::infrastructure::machines::local::LocalMachine;
-use sidekyk_core::infrastructure::watcher::LocalRepositoryWatcher;
-use sidekyk_core::modules::projects::{AvatarColor, Location, Project, ProjectList};
-use sidekyk_core::modules::reader::LocalRepositories;
+use sidekyk_core::notes::application::note_references::folders_holding;
+use sidekyk_core::project_folder::application::reader::LocalFolders;
+use sidekyk_core::project_folder::infrastructure::git_cli::LocalFolderBackend;
+use sidekyk_core::project_folder::infrastructure::watcher::LocalFolderWatcher;
+use sidekyk_core::projects::application::machines::Machines;
+use sidekyk_core::projects::application::{Projects, ProjectsStorage};
+use sidekyk_core::projects::domain::{AvatarColor, Location, Project, ProjectList};
+use sidekyk_core::projects::infrastructure::machines::local::LocalMachine;
 
 /// A list kept in memory.
 struct Kept(ProjectList);
@@ -26,9 +26,9 @@ impl ProjectsStorage for Kept {
 
 /// `list`'s projects, read on this machine.
 fn this_machine(list: ProjectList) -> Projects {
-    let reader = LocalRepositories::new(
-        Arc::new(LocalRepositoryBackend::default()),
-        Arc::new(LocalRepositoryWatcher::default()),
+    let reader = LocalFolders::new(
+        Arc::new(LocalFolderBackend::default()),
+        Arc::new(LocalFolderWatcher::default()),
     );
     let machines = Machines::new(
         Arc::new(LocalMachine::new(reader)),

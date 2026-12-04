@@ -2,7 +2,7 @@ import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-q
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { errorToast, useShowToast } from '@/shared/ui/toasts';
-import type { ProjectList } from '../model/project.types';
+import type { ProjectList } from '../domain/project.types';
 import { useProjectsPort } from './projects.port';
 import { projectsChange, projectsKey, showList } from './projects.queries';
 

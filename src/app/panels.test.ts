@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { notesPanel } from '@/modules/notes';
-import { changesPanel, filesPanel, startPanel } from '@/modules/repository';
+import { changesPanel, filesPanel, startPanel } from '@/modules/project-folder';
 import { deepestLevel, panelShortcut, projectTiles, tileBeside } from './panels';
 
 describe('projectTiles', () => {

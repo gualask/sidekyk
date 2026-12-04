@@ -1,4 +1,4 @@
-import type { UnifiedDiff } from '@/modules/repository';
+import type { UnifiedDiff } from '@/modules/project-folder';
 
 /** Lines of context around a change, as git's default. */
 const CONTEXT = 3;

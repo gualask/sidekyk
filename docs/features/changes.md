@@ -56,7 +56,7 @@ What changed in the working tree against HEAD, and the viewer every panel uses f
   marks follow scrolls and resizes without a render; the content's height is the one scale.
   `trackMarks` gives click rooms and joins overlaps. `Pane` owns the layout and the hunk gone to,
   shared by the list and the map.
-- Wrapping (`model/text/soft-wrap/`, `ui/viewer/text/code-wrap.ts`): breaks chosen in JS, so every line's height
+- Wrapping (`domain/text/soft-wrap/`, `interfaces/viewer/text/code-wrap.ts`): breaks chosen in JS, so every line's height
   is known before it renders and the list keeps fixed-height rows (`diffLayout`). Columns: the
   width less the gutter over the width of `0` (canvas); other characters measured once each per
   session (CJK ~1.5 columns, emoji 2.3 in SF Mono). One `LineWrapper` per column count gives rows

@@ -8,43 +8,50 @@ use std::sync::Arc;
 use ::tauri::path::BaseDirectory;
 use ::tauri::{Emitter, Manager};
 
-use crate::desktop::capture::CaptureSession;
-use crate::desktop::compact_window::CompactWindow;
-use crate::desktop::launch::Launch;
-use crate::desktop::settings::{apply_language, AppliedSettings};
-use crate::desktop::update::Updates;
-use crate::desktop::window::{self, FirstShow};
-use crate::infrastructure::files::HostFiles;
-use crate::infrastructure::notes_files::NotesFiles;
-use crate::infrastructure::settings_store::{self, SettingsFile};
-use crate::infrastructure::tray::TrayActions;
-use crate::infrastructure::{global_shortcuts, logging, tray};
-use crate::interfaces::tauri as tauri_commands;
-use crate::interfaces::tauri::blocking::Ports;
-use crate::interfaces::tauri::cli::{self, TOGGLE_FLAG};
-use crate::interfaces::tauri::{lifecycle, shortcuts};
-use sidekyk_core::app::machines::Machines;
-use sidekyk_core::app::projects::Projects;
-use sidekyk_core::infrastructure::git_cli::LocalRepositoryBackend;
-use sidekyk_core::infrastructure::machines::local::LocalMachine;
-use sidekyk_core::infrastructure::machines::wsl::WslRepositories;
-use sidekyk_core::infrastructure::watcher::LocalRepositoryWatcher;
-use sidekyk_core::modules::folder::{RepositoryChangedEvent, REPOSITORY_CHANGED_EVENT};
-use sidekyk_core::modules::notes::NotesStore;
-use sidekyk_core::modules::reader::{LocalRepositories, Repositories};
+use crate::desktop::application::capture::CaptureSession;
+use crate::desktop::application::compact_window::CompactWindow;
+use crate::desktop::application::launch::Launch;
+use crate::desktop::application::settings::{apply_language, AppliedSettings};
+use crate::desktop::application::update::Updates;
+use crate::desktop::application::window::{self, FirstShow};
+use crate::desktop::infrastructure::global_shortcuts;
+use crate::desktop::infrastructure::tray;
+use crate::desktop::infrastructure::tray::{TrayActions, TrayLabels};
+use crate::desktop::interfaces::cli::{self, TOGGLE_FLAG};
+use crate::desktop::interfaces::lifecycle;
+use crate::desktop::interfaces::shortcuts;
+use crate::notes::infrastructure::host_files::HostFiles;
+use crate::notes::infrastructure::notes_files::NotesFiles;
+use crate::notes::interfaces::access::Ports;
+use crate::projects::infrastructure::projects_store::ProjectsStore;
+use crate::settings::infrastructure::settings_store;
+use crate::shared::infrastructure::logging;
+use crate::shared::infrastructure::settings_file::SettingsFile;
+use sidekyk_core::notes::domain::NotesStore;
+use sidekyk_core::project_folder::application::ports::{FolderLookup, FolderReader, Start};
+use sidekyk_core::project_folder::application::reader::{Folders, LocalFolders};
+use sidekyk_core::project_folder::domain::{FolderChangedEvent, FOLDER_CHANGED_EVENT};
+use sidekyk_core::project_folder::infrastructure::git_cli::LocalFolderBackend;
+use sidekyk_core::project_folder::infrastructure::watcher::LocalFolderWatcher;
+use sidekyk_core::projects::application::machines::Machines;
+use sidekyk_core::projects::application::Projects;
+use sidekyk_core::projects::infrastructure::machines::local::LocalMachine;
+use sidekyk_core::projects::infrastructure::machines::wsl::WslFolders;
 
 /// This machine's folders, read here. A dev build started with `SIDEKYK_AGENT=local` reads them
 /// through the helper instead, a child process beside the app's binary, as it reads a WSL
 /// distro's (`docs/features/wsl.md`).
-fn local_reader() -> Arc<dyn Repositories> {
+fn local_reader() -> Arc<dyn Folders> {
     #[cfg(debug_assertions)]
     if std::env::var_os("SIDEKYK_AGENT").is_some_and(|agent| agent == "local") {
-        use sidekyk_core::infrastructure::agent::{helper_beside_this_binary, AgentRepositories};
-        return Arc::new(AgentRepositories::new(|| Ok(helper_beside_this_binary())));
+        use sidekyk_core::project_folder::infrastructure::helper::{
+            helper_beside_this_binary, AgentFolders,
+        };
+        return Arc::new(AgentFolders::new(|| Ok(helper_beside_this_binary())));
     }
-    LocalRepositories::new(
-        Arc::new(LocalRepositoryBackend::default()),
-        Arc::new(LocalRepositoryWatcher::default()),
+    LocalFolders::new(
+        Arc::new(LocalFolderBackend::default()),
+        Arc::new(LocalFolderWatcher::default()),
     )
 }
 
@@ -55,15 +62,15 @@ fn projects(app: &::tauri::AppHandle, settings: Arc<SettingsFile>, helper: PathB
     let machines = Machines::new(
         Arc::new(LocalMachine::new(local_reader())),
         LocalMachine::NAME_CASE,
-        vec![Arc::new(WslRepositories::new(helper))],
+        vec![Arc::new(WslFolders::new(helper))],
     );
     let page = app.clone();
     Projects::new(
         machines,
-        settings,
+        Arc::new(ProjectsStore(settings)),
         Arc::new(move |folder_id, change| {
-            let event = RepositoryChangedEvent::new(folder_id, change);
-            let _ = page.emit(REPOSITORY_CHANGED_EVENT, event);
+            let event = FolderChangedEvent::new(folder_id, change);
+            let _ = page.emit(FOLDER_CHANGED_EVENT, event);
         }),
     )
 }
@@ -82,9 +89,9 @@ pub(crate) fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol(
-            tauri_commands::projects::file_scheme::SCHEME,
+            crate::project_folder::interfaces::file_scheme::SCHEME,
             |context, request, responder| {
-                tauri_commands::projects::file_scheme::respond(
+                crate::project_folder::interfaces::file_scheme::respond(
                     context.app_handle(),
                     request.uri().path(),
                     request.uri().query(),
@@ -93,9 +100,9 @@ pub(crate) fn run() {
             },
         )
         .register_asynchronous_uri_scheme_protocol(
-            tauri_commands::capture::image_scheme::SCHEME,
+            crate::desktop::interfaces::capture::image_scheme::SCHEME,
             |context, request, responder| {
-                tauri_commands::capture::image_scheme::respond(
+                crate::desktop::interfaces::capture::image_scheme::respond(
                     context.app_handle(),
                     request.uri().path(),
                     responder,
@@ -103,9 +110,9 @@ pub(crate) fn run() {
             },
         )
         .register_asynchronous_uri_scheme_protocol(
-            tauri_commands::notes::image_scheme::SCHEME,
+            crate::notes::interfaces::image_scheme::SCHEME,
             |context, request, responder| {
-                tauri_commands::notes::image_scheme::respond(
+                crate::notes::interfaces::image_scheme::respond(
                     context.app_handle(),
                     request.uri().path(),
                     responder,
@@ -143,6 +150,7 @@ fn setup(app: &mut ::tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         export: Box::new(HostFiles),
     });
     app.manage(projects(app.handle(), settings_file, linux_helper(app)));
+    app.manage::<Box<dyn FolderLookup>>(Box::new(ListedFolders(app.handle().clone())));
     let settings = settings_store::load_settings(app.handle());
     // before the windows, whose pages may change the settings as they load; applied below
     app.manage(AppliedSettings::new(settings.clone()));
@@ -152,19 +160,28 @@ fn setup(app: &mut ::tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // before the tray, which starts in the language returned
     let texts = apply_language(app.handle(), settings.language);
     let actions = TrayActions {
-        show: tauri_commands::tray::show,
-        capture: tauri_commands::tray::capture,
-        note: tauri_commands::tray::note,
-        quit: tauri_commands::tray::quit,
-        click: tauri_commands::tray::show,
+        show: crate::desktop::interfaces::tray::show,
+        capture: crate::desktop::interfaces::tray::capture,
+        note: crate::desktop::interfaces::tray::note,
+        quit: crate::desktop::interfaces::tray::quit,
+        click: crate::desktop::interfaces::tray::show,
     };
-    tray::start(app.handle(), texts.tray(), actions);
+    tray::start(app.handle(), TrayLabels::of_texts(texts), actions);
     cli::launched(app.handle());
     Ok(())
 }
 
 /// The Linux helper WSL distros run, among the installer's resources on Windows
 /// (`tauri.helper.conf.json`, the installer build only); none without the resources.
+/// The folders of the project list, by their ids, for the reads of the folders' commands.
+struct ListedFolders(::tauri::AppHandle);
+
+impl FolderLookup for ListedFolders {
+    fn folder(&self, folder_id: &str, start: Start) -> anyhow::Result<FolderReader> {
+        FolderLookup::folder(self.0.state::<Projects>().inner(), folder_id, start)
+    }
+}
+
 fn linux_helper(app: &::tauri::App) -> PathBuf {
     app.path()
         .resolve("linux/sidekyk-agent", BaseDirectory::Resource)
@@ -177,88 +194,88 @@ fn linux_helper(app: &::tauri::App) -> PathBuf {
 /// The commands the page calls.
 fn commands() -> impl Fn(::tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
     ::tauri::generate_handler![
-        tauri_commands::projects::get_projects,
-        tauri_commands::projects::take_opened,
-        tauri_commands::projects::choose_project_folder,
-        tauri_commands::projects::create_project,
-        tauri_commands::projects::edit_project,
-        tauri_commands::projects::activate_project,
-        tauri_commands::projects::remove_project,
-        tauri_commands::projects::set_project_layout,
-        tauri_commands::projects::relocate_folder,
-        tauri_commands::projects::show_project_folder,
-        tauri_commands::projects::add_project_folder,
-        tauri_commands::projects::remove_project_folder,
-        tauri_commands::projects::merge_projects,
-        tauri_commands::repository::get_folder_kind,
-        tauri_commands::repository::get_repository_snapshot,
-        tauri_commands::repository::get_repository_summary,
-        tauri_commands::repository::get_file_diff,
-        tauri_commands::repository::get_changes_ignoring_whitespace,
-        tauri_commands::repository::get_recent_commits,
-        tauri_commands::repository::get_branches,
-        tauri_commands::repository::switch_branch,
-        tauri_commands::repository::get_commit_activity,
-        tauri_commands::repository::get_commit_files,
-        tauri_commands::repository::get_commit_file_diff,
-        tauri_commands::repository::get_directory,
-        tauri_commands::repository::get_recent_files,
-        tauri_commands::repository::get_file_content,
-        tauri_commands::repository::get_markdown_preview,
-        tauri_commands::repository::folders_holding,
-        tauri_commands::repository::get_file_stamp,
-        tauri_commands::repository::get_blob_size,
-        tauri_commands::links::open_url,
-        tauri_commands::diagram::render_diagram,
-        tauri_commands::repository::get_syntax_colors,
-        tauri_commands::notes::get_notes,
-        tauri_commands::notes::add_note,
-        tauri_commands::notes::set_note_text,
-        tauri_commands::notes::set_note_done,
-        tauri_commands::notes::images::add_note_image_files,
-        tauri_commands::notes::images::add_note_image,
-        tauri_commands::notes::images::mark_note_image,
-        tauri_commands::notes::images::remove_note_image,
-        tauri_commands::notes::copy_note,
-        tauri_commands::compact_window::compact_shown,
-        tauri_commands::compact_window::close_compact,
-        tauri_commands::compact_window::compact_restored,
-        tauri_commands::capture::can_capture,
-        tauri_commands::capture::start_capture,
-        tauri_commands::capture::write_capture,
-        tauri_commands::capture::drop_crops,
-        tauri_commands::capture::crop_png,
-        tauri_commands::capture::open_capture_settings,
-        tauri_commands::notes::images::note_image_png,
-        tauri_commands::notes::place_note,
-        tauri_commands::notes::restore_note,
-        tauri_commands::notes::delete_note,
-        tauri_commands::notes::move_note,
-        tauri_commands::notes::unmove_note,
-        tauri_commands::notes::lists::move_list,
-        tauri_commands::notes::lists::unmove_list,
-        tauri_commands::notes::lists::add_note_list,
-        tauri_commands::notes::lists::rename_note_list,
-        tauri_commands::notes::lists::delete_note_list,
-        tauri_commands::notes::lists::restore_note_list,
-        tauri_commands::notes::lists::open_note_list,
-        tauri_commands::notes::count_notes,
-        tauri_commands::notes::export_notes,
-        tauri_commands::search::search,
-        tauri_commands::search::search_contents,
-        tauri_commands::search::stop_content_search,
-        tauri_commands::search::rank_names,
-        tauri_commands::search::search_files,
-        tauri_commands::settings::get_settings,
-        tauri_commands::settings::set_settings,
-        tauri_commands::shortcuts::get_global_shortcut_status,
-        tauri_commands::shortcuts::set_shortcut_recording,
-        tauri_commands::window::set_window_visible,
-        tauri_commands::window::show_window,
-        tauri_commands::diagnostics::log_frontend_error,
-        tauri_commands::diagnostics::get_version,
-        tauri_commands::diagnostics::reveal_log,
-        tauri_commands::update::check_update,
-        tauri_commands::update::install_update,
+        crate::projects::interfaces::get_projects,
+        crate::desktop::interfaces::launch::take_opened,
+        crate::projects::interfaces::choose_project_folder,
+        crate::projects::interfaces::create_project,
+        crate::projects::interfaces::edit_project,
+        crate::projects::interfaces::activate_project,
+        crate::notes::interfaces::projects::remove_project,
+        crate::projects::interfaces::set_project_layout,
+        crate::projects::interfaces::relocate_folder,
+        crate::projects::interfaces::show_project_folder,
+        crate::projects::interfaces::add_project_folder,
+        crate::projects::interfaces::remove_project_folder,
+        crate::notes::interfaces::projects::merge_projects,
+        crate::project_folder::interfaces::reads::get_folder_kind,
+        crate::project_folder::interfaces::reads::get_repository_snapshot,
+        crate::project_folder::interfaces::reads::get_repository_summary,
+        crate::project_folder::interfaces::reads::get_file_diff,
+        crate::project_folder::interfaces::reads::get_changes_ignoring_whitespace,
+        crate::project_folder::interfaces::reads::get_recent_commits,
+        crate::project_folder::interfaces::reads::get_branches,
+        crate::project_folder::interfaces::reads::switch_branch,
+        crate::project_folder::interfaces::reads::get_commit_activity,
+        crate::project_folder::interfaces::reads::get_commit_files,
+        crate::project_folder::interfaces::reads::get_commit_file_diff,
+        crate::project_folder::interfaces::reads::get_directory,
+        crate::project_folder::interfaces::reads::get_recent_files,
+        crate::project_folder::interfaces::reads::get_file_content,
+        crate::project_folder::interfaces::reads::get_markdown_preview,
+        crate::notes::interfaces::projects::folders_holding,
+        crate::project_folder::interfaces::reads::get_file_stamp,
+        crate::project_folder::interfaces::reads::get_blob_size,
+        crate::project_folder::interfaces::links::open_url,
+        crate::project_folder::interfaces::diagram::render_diagram,
+        crate::project_folder::interfaces::reads::get_syntax_colors,
+        crate::notes::interfaces::get_notes,
+        crate::notes::interfaces::add_note,
+        crate::notes::interfaces::set_note_text,
+        crate::notes::interfaces::set_note_done,
+        crate::notes::interfaces::images::add_note_image_files,
+        crate::notes::interfaces::images::add_note_image,
+        crate::notes::interfaces::images::mark_note_image,
+        crate::notes::interfaces::images::remove_note_image,
+        crate::notes::interfaces::copy_note,
+        crate::desktop::interfaces::compact_window::compact_shown,
+        crate::desktop::interfaces::compact_window::close_compact,
+        crate::desktop::interfaces::compact_window::compact_restored,
+        crate::desktop::interfaces::capture::can_capture,
+        crate::desktop::interfaces::capture::start_capture,
+        crate::desktop::interfaces::capture::write_capture,
+        crate::desktop::interfaces::capture::drop_crops,
+        crate::desktop::interfaces::capture::crop_png,
+        crate::desktop::interfaces::capture::open_capture_settings,
+        crate::notes::interfaces::images::note_image_png,
+        crate::notes::interfaces::place_note,
+        crate::notes::interfaces::restore_note,
+        crate::notes::interfaces::delete_note,
+        crate::notes::interfaces::move_note,
+        crate::notes::interfaces::unmove_note,
+        crate::notes::interfaces::lists::move_list,
+        crate::notes::interfaces::lists::unmove_list,
+        crate::notes::interfaces::lists::add_note_list,
+        crate::notes::interfaces::lists::rename_note_list,
+        crate::notes::interfaces::lists::delete_note_list,
+        crate::notes::interfaces::lists::restore_note_list,
+        crate::notes::interfaces::lists::open_note_list,
+        crate::notes::interfaces::count_notes,
+        crate::notes::interfaces::export_notes,
+        crate::search::interfaces::search,
+        crate::search::interfaces::search_contents,
+        crate::search::interfaces::stop_content_search,
+        crate::search::interfaces::rank_names,
+        crate::search::interfaces::search_files,
+        crate::desktop::interfaces::settings::get_settings,
+        crate::desktop::interfaces::settings::set_settings,
+        crate::desktop::interfaces::shortcuts::get_global_shortcut_status,
+        crate::desktop::interfaces::shortcuts::set_shortcut_recording,
+        crate::desktop::interfaces::window::set_window_visible,
+        crate::desktop::interfaces::window::show_window,
+        crate::desktop::interfaces::diagnostics::log_frontend_error,
+        crate::desktop::interfaces::diagnostics::get_version,
+        crate::desktop::interfaces::diagnostics::reveal_log,
+        crate::desktop::interfaces::update::check_update,
+        crate::desktop::interfaces::update::install_update,
     ]
 }

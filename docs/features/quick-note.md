@@ -45,17 +45,17 @@ and the Move dialog: `notes.md`.
 - One window, one WebView: the main window's own page switches between a compact view (the note,
   or the capture window) and the layout, kept mounted and hidden (`CompactHost`,
   `notes/ui/QuickNote.tsx`). One owner for the window's views and their policies
-  (`desktop/compact_window.rs`: a stage `Off | Open { view, before, painted } | Restoring`): a way
+  (`desktop/application/compact_window.rs`: a stage `Off | Open { view, before, painted } | Restoring`): a way
   of showing the window closes the note but leaves the capture window in front; `⌘W` closes the
   note, and is the capture window's `Esc` (`closeAsked`). The note shares the Inbox
   field's logic (`useNoteDraft`) and drops (`useColumnImages`), and Move's destination field
-  (`DestinationField`, `useDestination`, `model/destination.ts`: subject `new`, `settled` when
+  (`DestinationField`, `useDestination`, `domain/destination.ts`: subject `new`, `settled` when
   the field is left).
 - A note goes into the Inbox, then where its chips say through the Inbox's `moveNote` with the
   `Move` they make (`moveOf`): a list to make, the images and the toast with Undo are Move's,
   the toast saying "Added to …". Undo and a failed move leave the note in the Inbox.
 - A hidden webview never paints, and a window shown before its page painted shows the frame
-  before it. So the backend (`desktop/compact_window.rs`) turns the window transparent
+  before it. So the backend (`desktop/application/compact_window.rs`) turns the window transparent
   (`NSWindow.alphaValue` 0), changes its frame (`compact_frame.rs`) and shows it, then tells the
   page (`compact-window`: `open`, the view and its size); the page, two animation frames later,
   says it painted (`compact_shown`) and the window turns opaque. Closing is the same the other
@@ -73,7 +73,7 @@ and the Move dialog: `notes.md`.
   a later one or the page's answer makes moot.
 - The window's getters run before the state's lock: off the main thread a getter waits for it,
   which a press holding the lock on the main thread would never answer.
-- System parts in `infrastructure/window/` (opacity, traffic lights, the app in front, the
+- System parts in `desktop/infrastructure/window/` (opacity, traffic lights, the app in front, the
   display under the pointer or a capture's); no new crate, five `objc2-app-kit` features.
 - The display is found by global points on macOS (`NSEvent.mouseLocation`, `CGDisplayBounds`):
   Tauri's `monitor_from_point` takes points there, its `cursor_position` gives physical pixels,

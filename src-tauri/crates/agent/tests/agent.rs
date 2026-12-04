@@ -8,12 +8,12 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use sidekyk_core::infrastructure::agent::AgentRepositories;
-use sidekyk_core::infrastructure::git_cli::LocalRepositoryBackend;
-use sidekyk_core::infrastructure::watcher::{LocalRepositoryWatcher, REPORT_INTERVAL};
-use sidekyk_core::modules::folder::{FileContent, FolderKind};
-use sidekyk_core::modules::reader::{LocalRepositories, Repositories};
-use sidekyk_core::modules::repository::{BranchSwitch, FileDiffRequest};
+use sidekyk_core::project_folder::application::reader::{Folders, LocalFolders};
+use sidekyk_core::project_folder::domain::repository::{BranchSwitch, FileDiffRequest};
+use sidekyk_core::project_folder::domain::{FileContent, FolderKind};
+use sidekyk_core::project_folder::infrastructure::git_cli::LocalFolderBackend;
+use sidekyk_core::project_folder::infrastructure::helper::AgentFolders;
+use sidekyk_core::project_folder::infrastructure::watcher::{LocalFolderWatcher, REPORT_INTERVAL};
 use sidekyk_core::shared::error::{user_facing_code, UserFacingErrorCode};
 
 /// Past a batch held by the watcher's report interval, its quiet period (250 ms) and the system's
@@ -21,8 +21,8 @@ use sidekyk_core::shared::error::{user_facing_code, UserFacingErrorCode};
 const QUIET: Duration = REPORT_INTERVAL.saturating_add(Duration::from_secs(1));
 const DEADLINE: Duration = Duration::from_secs(10);
 
-fn agent() -> AgentRepositories {
-    AgentRepositories::new(|| Ok(helper()))
+fn agent() -> AgentFolders {
+    AgentFolders::new(|| Ok(helper()))
 }
 
 /// This crate's binary, to serve.
@@ -32,10 +32,10 @@ fn helper() -> Command {
     command
 }
 
-fn local() -> Arc<LocalRepositories> {
-    LocalRepositories::new(
-        Arc::new(LocalRepositoryBackend::default()),
-        Arc::new(LocalRepositoryWatcher::default()),
+fn local() -> Arc<LocalFolders> {
+    LocalFolders::new(
+        Arc::new(LocalFolderBackend::default()),
+        Arc::new(LocalFolderWatcher::default()),
     )
 }
 
@@ -251,7 +251,7 @@ fn a_windows_path_is_named_by_the_helpers_wslpath() {
         bin.path().display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let agent = AgentRepositories::new(move || {
+    let agent = AgentFolders::new(move || {
         let mut command = helper();
         command.env("PATH", &path);
         Ok(command)
@@ -313,7 +313,7 @@ fn a_helper_that_stops_at_once_is_not_started_at_every_request() {
     let starts = Arc::new(AtomicUsize::new(0));
     let counted = starts.clone();
     // a helper that exits at once, or cannot start where `true` is missing
-    let agent = AgentRepositories::new(move || {
+    let agent = AgentFolders::new(move || {
         counted.fetch_add(1, Ordering::Relaxed);
         Ok(Command::new("true"))
     });
@@ -330,8 +330,8 @@ fn a_helper_that_stops_at_once_is_not_started_at_every_request() {
 fn a_request_long_without_a_reply_waits_on_while_the_helper_answers() {
     let dir = scratch_repo();
     // asked at once whether it answers: every request runs past this
-    let agent = AgentRepositories::new(|| Ok(helper()))
-        .probing(Duration::from_nanos(1), Duration::from_secs(5));
+    let agent =
+        AgentFolders::new(|| Ok(helper())).probing(Duration::from_nanos(1), Duration::from_secs(5));
     let info = agent.resolve(dir.path()).unwrap();
     agent.summary(&info).unwrap();
     assert!(agent.is_running());
@@ -340,9 +340,9 @@ fn a_request_long_without_a_reply_waits_on_while_the_helper_answers() {
 /// A client of a helper that never answers, `script` run by `sh`, which Windows lacks; asking
 /// whether it answers soon.
 #[cfg(unix)]
-fn silent(script: &'static str) -> AgentRepositories {
+fn silent(script: &'static str) -> AgentFolders {
     const PROBE: Duration = Duration::from_millis(300);
-    AgentRepositories::new(move || {
+    AgentFolders::new(move || {
         let mut command = Command::new("sh");
         command.args(["-c", script]);
         Ok(command)
@@ -393,7 +393,7 @@ fn what_is_told_to_a_helper_that_stopped_reading_never_waits_and_it_is_killed() 
 }
 
 /// Waits until the client's helper is seen stopped: closed, or killed.
-fn stopped(agent: &AgentRepositories) {
+fn stopped(agent: &AgentFolders) {
     let deadline = Instant::now() + DEADLINE;
     while agent.is_running() {
         assert!(Instant::now() < deadline, "the helper never stopped");
@@ -402,10 +402,10 @@ fn stopped(agent: &AgentRepositories) {
 }
 
 /// A client of this crate's binary closing it when idle for `after`, and how many it started.
-fn counting(after: Duration) -> (AgentRepositories, Arc<AtomicUsize>) {
+fn counting(after: Duration) -> (AgentFolders, Arc<AtomicUsize>) {
     let starts = Arc::new(AtomicUsize::new(0));
     let counted = starts.clone();
-    let agent = AgentRepositories::closing_after(after, move || {
+    let agent = AgentFolders::closing_after(after, move || {
         counted.fetch_add(1, Ordering::Relaxed);
         Ok(helper())
     });
@@ -486,7 +486,7 @@ fn agent_timings() {
             whole_file: false,
         });
     println!("{}: {} changed files", info.root, snapshot.files.len());
-    let both: [(&str, &dyn Repositories); 2] = [("direct", &*local), ("helper", &agent)];
+    let both: [(&str, &dyn Folders); 2] = [("direct", &*local), ("helper", &agent)];
     for (name, repositories) in both {
         let snapshot = median(10, || {
             repositories.snapshot(&info).unwrap();

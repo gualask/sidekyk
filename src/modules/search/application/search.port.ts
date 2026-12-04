@@ -5,7 +5,7 @@ import type {
     FileMatches,
     SearchRequest,
     SearchResults,
-} from '../model/search.types';
+} from '../domain/search.types';
 
 /** The search's runtime boundary: the native backend, or a fixture in browser dev mode. */
 export interface SearchPort {

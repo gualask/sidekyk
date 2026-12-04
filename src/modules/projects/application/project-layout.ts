@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { errorToast, useShowToast } from '@/shared/ui/toasts';
-import type { ProjectList, TilesLayout } from '../model/project.types';
+import type { ProjectList, TilesLayout } from '../domain/project.types';
 import { useProjectsPort } from './projects.port';
 import { projectsChange, projectsKey, projectsQuery, showList } from './projects.queries';
 
