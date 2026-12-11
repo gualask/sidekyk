@@ -6,7 +6,7 @@ default-members = [".", "crates/core", "crates/agent"]
 # The app and the crates it ships are versioned together: one commit, no compatibility matrix.
 # The one version: `tauri.conf.json` has none, so the bundle, the updater and the log read this.
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 authors = ["gualask"]
 license = "MIT"
 repository = "https://github.com/gualask/sidekyk"
