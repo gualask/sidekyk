@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { notesPanel } from '@/modules/notes';
-import { changesPanel, filesPanel, startPanel } from '@/modules/project-folder';
+import { filesPanel, startPanel } from '@/modules/project-folder';
 import { deepestLevel, panelShortcut, projectTiles, tileBeside } from './panels';
+import { sideWidth } from './workspace-view/tile-layout';
 
 describe('projectTiles', () => {
-    it('gives a repository every panel, Changes on the left', () => {
+    it('gives a repository every panel, Files on the left', () => {
         const tiles = projectTiles('repository');
-        expect(tiles.panels).toEqual([changesPanel, filesPanel, notesPanel]);
-        expect(tiles.main).toBe(changesPanel);
-        expect(tiles.side).toEqual([filesPanel, notesPanel]);
+        expect(tiles.panels).toEqual([filesPanel, notesPanel]);
+        expect(tiles.main).toBe(filesPanel);
+        expect(tiles.side).toEqual([notesPanel]);
         expect(tiles.fullScreen).toEqual(tiles.panels);
-        expect(tiles.summaries.map((summary) => summary.id)).toEqual(['changes', 'files', 'notes']);
+        expect(tiles.summaries.map((summary) => summary.id)).toEqual(['files', 'notes']);
         expect(deepestLevel(tiles)).toBe(2);
     });
 
@@ -42,7 +43,7 @@ describe('projectTiles', () => {
         expect(deepestLevel(tiles)).toBe(2);
         // no key opens it: it stands in for the folder's panels
         expect(panelShortcut(startPanel)).toBeNull();
-        expect(panelShortcut(notesPanel)).toBe('3');
+        expect(panelShortcut(notesPanel)).toBe('2');
     });
 
     it('keeps one value per kind of project', () => {
@@ -54,8 +55,8 @@ describe('projectTiles', () => {
 describe('tileBeside', () => {
     it('skips the tiles minimized', () => {
         const tiles = projectTiles('repository');
-        expect(tileBeside(tiles, changesPanel, 1, [])).toBe(filesPanel);
-        expect(tileBeside(tiles, changesPanel, 1, ['files'])).toBe(notesPanel);
+        expect(tileBeside(tiles, filesPanel, 1, [])).toBe(notesPanel);
+        expect(tileBeside(tiles, filesPanel, 1, ['notes'])).toBeUndefined();
         expect(tileBeside(tiles, notesPanel, 1, [])).toBeUndefined();
         expect(tileBeside(projectTiles(null), notesPanel, -1, [])).toBeUndefined();
     });
@@ -65,5 +66,12 @@ describe('tileBeside', () => {
         expect(tileBeside(tiles, notesPanel, 1, [])).toBe(filesPanel);
         expect(tileBeside(tiles, filesPanel, -1, [])).toBe(notesPanel);
         expect(tileBeside(tiles, notesPanel, 1, ['files'])).toBeUndefined();
+    });
+});
+
+describe('sideWidth', () => {
+    it("is the Files sidebar's while Files is in the column, else the column's own", () => {
+        expect(sideWidth(projectTiles('plain').side).sidebar).toBe('files');
+        expect(sideWidth(projectTiles('repository').side).sidebar).toBe('column');
     });
 });

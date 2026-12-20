@@ -164,7 +164,7 @@ function DiffNotices({
     );
 }
 
-/** A file changed in the working tree, in its area: in Changes, and in Files whole. */
+/** A file changed in the working tree, in its area. */
 export function ChangeDiffView({
     folderId,
     file,

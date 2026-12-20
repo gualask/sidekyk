@@ -11,16 +11,18 @@ export const RECENT_SMALL_FONT = 11;
 
 /**
  * The width that shows every row of Recent whole, from its fonts' widths, in `element`: the name,
- * its folder and its time, as `formats` writes it, its rows laid out in its `[data-rows]` list.
+ * its folder and its time, as `formats` writes it, its rows laid out in its `[data-rows]` list, in
+ * their fonts.
  */
 export function recentFittingWidth(
     rows: readonly RecentRow[],
     formats: TimeFormats,
     element: HTMLElement,
 ): number {
-    const style = getComputedStyle(element);
+    const list = element.querySelector<HTMLElement>('[data-rows]');
     const context = document.createElement('canvas').getContext('2d');
-    if (!context) return 0;
+    if (!list || !context) return 0;
+    const style = getComputedStyle(list);
     const files = rows.flatMap((row) => (row.kind === 'file' ? [row] : []));
     // one font at a time: setting it costs more than a measure
     context.font = `${style.fontSize} ${style.fontFamily}`;
@@ -37,8 +39,7 @@ export function recentFittingWidth(
             context.measureText(time).width;
         widest = Math.max(widest, width);
     });
-    const room = element.querySelector<HTMLElement>('[data-rows]')?.clientWidth ?? 0;
-    return fittedWidth(element, room, widest + 2 * RECENT_PADDING_X);
+    return fittedWidth(element, list.clientWidth, widest + 2 * RECENT_PADDING_X);
 }
 
 /**

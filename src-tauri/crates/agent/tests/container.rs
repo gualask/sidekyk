@@ -163,7 +163,7 @@ fn the_linux_helper_installs_reads_watches_and_closes_in_the_fixture() {
     assert_eq!(vault.root, VAULT);
     assert_eq!(agent.folder_kind(&vault).unwrap(), FolderKind::Plain);
     let names: Vec<String> = agent
-        .directory(&vault, "")
+        .directory(&vault, "", &[])
         .unwrap()
         .entries
         .into_iter()

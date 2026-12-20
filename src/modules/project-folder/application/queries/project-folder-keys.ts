@@ -39,8 +39,12 @@ export const projectFolderKeys = {
         ['activity', folderId, head, since] as const,
     /** Outside `of` too: read only when asked, never again by itself (`useFormattingCheck`). */
     formatting: (folderId: string) => ['formatting', folderId] as const,
-    directory: (folderId: string, path: string) =>
+    /** Every read of a folder of the tree, whatever deleted files it laid in. */
+    directoryReads: (folderId: string, path: string) =>
         [...projectFolderKeys.of(folderId), 'directory', path] as const,
+    /** A folder of the tree, the deleted files below it laid in: one coming or going reads it. */
+    directory: (folderId: string, path: string, deleted: readonly string[]) =>
+        [...projectFolderKeys.directoryReads(folderId, path), deleted] as const,
     recent: (folderId: string) => [...projectFolderKeys.of(folderId), 'recent'] as const,
     file: (folderId: string, path: string) =>
         [...projectFolderKeys.of(folderId), 'file', path] as const,

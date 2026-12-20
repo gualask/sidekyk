@@ -20,44 +20,31 @@ describe('selection', () => {
         );
     });
 
-    it('reveals no path for a deleted file', () => {
-        const shown = selectedFile({ kind: 'change', key: 'unstaged:gone.ts' }, ordered);
-        expect(shown.change?.path).toBe('gone.ts');
-        expect(shown.path).toBeNull();
+    it('reveals a deleted file in the tree, which lays it in', () => {
+        const picked = selectedFile({ kind: 'change', key: 'unstaged:gone.ts' }, ordered);
+        expect(picked.change?.kind).toBe('deleted');
+        expect(picked.path).toBe('gone.ts');
+        const fromTree = selectedFile(selectionOf('gone.ts'), ordered);
+        expect(fromTree.change?.kind).toBe('deleted');
+        expect(fromTree.path).toBe('gone.ts');
     });
 
     it('shows a path of the tree as a change while it is one', () => {
-        const path = (name: string) => ({
-            kind: 'path' as const,
-            path: name,
-            back: null,
-            lines: null,
-        });
-        expect(selectedFile(path('b.ts'), ordered).change?.path).toBe('b.ts');
-        expect(selectedFile(path('README.md'), ordered)).toEqual({
+        expect(selectedFile(selectionOf('b.ts'), ordered).change?.path).toBe('b.ts');
+        expect(selectedFile(selectionOf('README.md'), ordered)).toEqual({
             change: null,
             path: 'README.md',
             lines: null,
         });
     });
 
-    it('remembers the change to go back to across files of the tree', () => {
-        const first = selectionOf('x', { kind: 'change', key: 'unstaged:a.ts' });
-        expect(selectionOf('y', first)).toEqual({
-            kind: 'path',
-            path: 'y',
-            back: 'unstaged:a.ts',
-            lines: null,
-        });
-    });
-
     it('keeps the lines a note named until another file is picked', () => {
-        const named = selectionOf('a.ts', FIRST_CHANGE, { first: 3, last: 5 });
+        const named = selectionOf('a.ts', { first: 3, last: 5 });
         expect(selectedFile(named, ordered).lines).toEqual({ first: 3, last: 5 });
-        expect(selectedFile(selectionOf('b.ts', named), ordered).lines).toBeNull();
+        expect(selectedFile(selectionOf('b.ts'), ordered).lines).toBeNull();
         expect(selectedFile({ kind: 'change', key: 'unstaged:b.ts' }, ordered).lines).toBeNull();
         // a deleted file shows no lines
-        const gone = selectionOf('gone.ts', FIRST_CHANGE, { first: 1, last: 1 });
+        const gone = selectionOf('gone.ts', { first: 1, last: 1 });
         expect(selectedFile(gone, ordered).lines).toBeNull();
     });
 });

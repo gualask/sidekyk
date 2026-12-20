@@ -17,7 +17,7 @@ import { type Asked, targetFor } from '../asked';
 import { type ProjectTiles, projectTiles } from '../panels';
 import { PanelTile } from '../workspace-view/PanelTile';
 import { SideColumn } from '../workspace-view/SideColumn';
-import { MAIN_TILE_MIN_WIDTH, TILE_GAP } from '../workspace-view/tile-layout';
+import { MAIN_TILE_MIN_WIDTH, sideWidth, TILE_GAP } from '../workspace-view/tile-layout';
 import type { ZoomLevel } from '../zoom-level';
 
 /** A project and its panels, at level 1 or full screen: the zoom carries it to and from its row. */
@@ -143,6 +143,7 @@ export function Workspace({
     const { main } = tiles;
     // the side column's tiles not minimized; without them, the main tile takes the whole width
     const side = tiles.side.filter((tile) => !layout.minimized.includes(tile.id));
+    const column = sideWidth(tiles.side);
     return (
         <div className="flex h-full p-2" style={TILES_STYLE}>
             <PanelTile
@@ -156,6 +157,9 @@ export function Workspace({
             />
             {side.length > 0 ? (
                 <SideColumn
+                    // another setting for its width, another column: a drag's state is the width's
+                    key={column.sidebar}
+                    width={column}
                     panels={tiles.side}
                     shown={side}
                     split={layout.split}

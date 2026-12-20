@@ -5,7 +5,7 @@ import type { SearchResults } from './search.types';
 
 const en = createTranslator('en', 'en');
 
-const PANELS = [{ id: 'changes', title: 'Changes', icon: () => null, shortcut: '1' }];
+const PANELS = [{ id: 'files', title: 'Files', icon: () => null, shortcut: '1' }];
 
 const NONE: SearchResults = {
     projects: [],
@@ -248,10 +248,10 @@ describe('paletteRows', () => {
         expect(items).toEqual([
             {
                 kind: 'panel',
-                id: 'changes',
+                id: 'files',
                 icon: PANELS[0].icon,
                 shortcut: '1',
-                label: 'Changes',
+                label: 'Files',
                 highlights: [[0, 2]],
             },
         ]);

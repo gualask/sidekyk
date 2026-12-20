@@ -18,6 +18,10 @@ function settings(fileView: FileView): ProjectFolderSettings {
         codeLines: 'scroll',
         commitsPlace: 'sidebar',
         setCommitsPlace: () => {},
+        repositoryView: 'list',
+        setRepositoryView: () => {},
+        onlyChanged: true,
+        setOnlyChanged: () => {},
     };
 }
 

@@ -1,11 +1,14 @@
 # Changes
 
-What changed in the working tree against HEAD, and the viewer every panel uses for a file.
+What changed in the working tree against HEAD: the list view of Files (`files.md`), and the viewer
+for any file.
 
 ## Behaviour
 
-- Files grouped as changes, new files, staged, with line counts; `↑`/`↓` or `j`/`k` move. Read
-  again when files or refs change on disk; the open diff only when the change touches its file.
+- Files grouped as changes, new files, staged, with line counts; `↑`/`↓` or `j`/`k` move. A file
+  staged and changed again has a row in each group, each its own diff; the viewer's header names
+  the area ("Not staged", "New file", "Staged") beside the counts. Read again when files or refs
+  change on disk; the open diff only when the change touches its file.
 - Viewer: "Changes | Full file" (default in settings). Changes: unified diff, notices for binary
   and cut. Full file: the diff with full context, cut into git's three-line hunks (20 ms on a
   13,291-line file).
@@ -23,8 +26,9 @@ What changed in the working tree against HEAD, and the viewer every panel uses f
   character not of a word; a longer word cut at the edge; no row starts with a character drawn with
   the one before (accents, joiners, flags); following rows at the line's indentation (none past
   half the row); a copy has no break added. A new width keeps the top row in place.
-- `n`/`p`: next or previous change across the files of the list (or of the commit);
-  past the last, the next file opens on its first; a word at either end.
+- `n`/`p`: next or previous change across the changed files in the order shown: the list's, the
+  tree's rows top to bottom (closed folders and untouched files skipped), or a commit's; past the
+  last, the next file opens on its first; a word at either end.
 - Recent commits, the graph and the branch switch: `history.md`.
 - Find bar: `⌘F` with a file open (a commit's too), empty, matches from the top (`3/12`, `↵`/`⇧↵`,
   `Esc`); `⌘F` in the bar or its icon opens the palette's search in contents with its text. Top
@@ -68,7 +72,8 @@ What changed in the working tree against HEAD, and the viewer every panel uses f
   1 ms for code and prose, 8-12 ms for 2 MiB of CJK; a screen 1-5 ms wrapped against 1-145 ms on
   one row (WKWebView); the `large` fixture (6.7 MiB) ~28 ms per resize in Chromium.
 - `n`/`p`: `HunkReader` steps from the hunk gone to while on screen, else from the line read; past
-  either end Changes opens the next or previous file (`openAt`).
+  either end Files opens the next or previous file (`useFilesKeys`, `openAt`; the tree's order
+  from `changesInRows`).
 - Formatting: the parser pairs, in each block of removed then added lines of equal counts, the
   n-th with the n-th, and compares them skipping git's whitespace (`sameButWhitespace`, no
   copies); counts are lines added plus removed, as numstat's. 2 MiB diff (the viewer's limit),

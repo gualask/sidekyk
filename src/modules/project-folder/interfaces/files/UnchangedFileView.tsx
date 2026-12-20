@@ -1,25 +1,30 @@
 import type { FileView } from '@/shared/git/file-view';
 import { useTranslation } from '@/shared/i18n';
-import { keysLabel } from '@/shared/platform/keys';
 import type { FileFinder } from '../../application/find';
 import { FileHeader } from '../viewer/FileHeader';
 import { TextFileView } from '../viewer/text/TextFileView';
-import type { ShowInFiles } from './ChangedFileView';
+import { type MarkedLines, openingLine } from './marked-lines';
 
-/** A file of the tree that did not change, as its text, its header saying so. */
+/**
+ * A file without a change, as its text: a repository's says it did not change, any other folder's
+ * files have no changes to tell.
+ */
 export function UnchangedFileView({
     folderId,
     path,
+    repository,
     header,
     finder,
     view,
     onView,
     anchor,
+    lines,
     openFile,
-    showInFiles,
+    showInTree,
 }: {
     folderId: string;
     path: string;
+    repository: boolean;
     /** The panel's header, where the open file goes (see `PanelProps`). */
     header: HTMLElement | null;
     finder: FileFinder;
@@ -28,13 +33,17 @@ export function UnchangedFileView({
     onView: (view: FileView) => void;
     /** An element of the file for its preview to open on: a link's. */
     anchor: string | null;
+    /** The lines a note names, marked and opened on. */
+    lines: MarkedLines;
     openFile: (path: string, anchor: string | null) => void;
-    showInFiles: ShowInFiles;
+    /** Shows the file in the tree, from the list; null elsewhere. */
+    showInTree: (() => void) | null;
 }) {
     const i18n = useTranslation();
     return (
         <TextFileView
-            key={path}
+            // asked again for a note's lines, it opens on them again
+            key={`${path}:${lines.asked}`}
             folderId={folderId}
             path={path}
             header={header}
@@ -42,17 +51,16 @@ export function UnchangedFileView({
             view={view}
             onView={onView}
             anchor={anchor}
+            openOnLine={openingLine(lines.marked)}
+            marked={lines.marked}
             openFile={openFile}
             renderHeader={({ uncolored, view: shown }) => (
                 <FileHeader
                     path={path}
                     uncolored={uncolored}
-                    badge={{
-                        label: i18n.t('changes.unchanged'),
-                        title: i18n.t('changes.unchangedTitle', { esc: keysLabel('Escape') }),
-                    }}
+                    badge={repository ? i18n.t('changes.unchanged') : null}
                     view={shown}
-                    showIn={showInFiles(path, () => null)}
+                    showInTree={showInTree}
                 />
             )}
         />

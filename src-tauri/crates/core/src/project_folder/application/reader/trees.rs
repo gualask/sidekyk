@@ -84,16 +84,17 @@ impl LocalFolders {
         })
     }
 
-    /// What a folder of a project's tree holds: from the tree, or from disk for an ignored one,
-    /// whose changes then show while the tree lasts.
+    /// What a folder of a project's tree holds: from the tree, the `deleted` files laid in, or
+    /// from disk for an ignored one, whose changes then show while the tree lasts.
     pub(super) fn tree_directory(
         &self,
         info: &FolderInfo,
         path: &str,
+        deleted: &[String],
     ) -> anyhow::Result<Directory> {
         let tree = self.file_tree(info)?;
         if !tree.in_ignored_folder(path) {
-            return Ok(tree.directory(path));
+            return Ok(tree.directory(path, deleted));
         }
         let directory = folder::load_ignored_directory(&*self.backend, info, &tree, path)?;
         let first = lock(&self.trees)

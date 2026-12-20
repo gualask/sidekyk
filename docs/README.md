@@ -17,7 +17,9 @@ the others point to it.
   - `changes.md`: snapshot, diffs, the viewer.
   - `history.md`: recent commits as a graph, the branch switch.
   - `syntax-colors.md`
-  - `files.md`: tree, file view, folders without git, the shared selection.
+  - `files.md`: the Files panel: its views, the tree and its filter, the selection, folders
+    without git.
+  - `recent.md`: a folder without git's files by last change.
   - `previews.md`: Markdown, SVG and images as they read; links, images loaded from the app.
   - `diagrams.md`: Mermaid diagrams in the preview: colors, font, zoom, merman.
   - `search.md`: palette, by name, notes, in contents.

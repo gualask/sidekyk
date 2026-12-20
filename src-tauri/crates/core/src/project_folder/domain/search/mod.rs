@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use rank::{Ranker, Texts};
 
-use crate::project_folder::domain::repository::{ChangeKind, ChangedFile};
+use crate::project_folder::domain::repository::{ChangeArea, ChangeKind, ChangedFile};
 use crate::project_folder::domain::FileTree;
 
 /// At most this many files go back: the palette shows the best, the rest are counted.
@@ -69,8 +69,8 @@ fn deleted_outside_tree(files: &ProjectFiles) -> Vec<&str> {
     deleted
 }
 
-/// How each changed path changed, the strongest of its areas: an edit over a new file over a
-/// deletion, as the Files panel colors it (`changeMarks` in
+/// How each changed path changed, as the working tree has it: its unstaged or untracked change,
+/// else its staged one, as the Files panel colors it (`changeMarks` in
 /// `src/modules/project-folder/domain/tree/file-tree.ts`: change both together).
 fn marks_by_path(changed: &[ChangedFile]) -> HashMap<&str, ChangeMark> {
     let mut marks: HashMap<&str, ChangeMark> = HashMap::new();
@@ -83,8 +83,11 @@ fn marks_by_path(changed: &[ChangedFile]) -> HashMap<&str, ChangeMark> {
             | ChangeKind::Copied => ChangeMark::Added,
             _ => ChangeMark::Modified,
         };
-        let strongest = marks.entry(&file.path).or_insert(mark);
-        *strongest = (*strongest).max(mark);
+        if file.area == ChangeArea::Staged {
+            marks.entry(&file.path).or_insert(mark);
+        } else {
+            marks.insert(&file.path, mark);
+        }
     }
     marks
 }
@@ -92,7 +95,6 @@ fn marks_by_path(changed: &[ChangedFile]) -> HashMap<&str, ChangeMark> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::project_folder::domain::repository::ChangeArea;
 
     fn change(path: &str, area: ChangeArea, kind: ChangeKind) -> ChangedFile {
         ChangedFile {
@@ -118,10 +120,13 @@ mod tests {
     }
 
     #[test]
-    fn a_file_takes_its_strongest_change_and_a_deleted_one_is_found() {
+    fn a_file_takes_its_working_tree_change_and_a_deleted_one_is_found() {
         let changed = [
-            change("a.ts", ChangeArea::Staged, ChangeKind::Added),
             change("a.ts", ChangeArea::Unstaged, ChangeKind::Modified),
+            change("a.ts", ChangeArea::Staged, ChangeKind::Added),
+            // staged, then deleted from disk
+            change("staged.ts", ChangeArea::Staged, ChangeKind::Modified),
+            change("staged.ts", ChangeArea::Unstaged, ChangeKind::Deleted),
             change("b.ts", ChangeArea::Untracked, ChangeKind::Untracked),
             change("gone.ts", ChangeArea::Unstaged, ChangeKind::Deleted),
             // deleted from the index, then written again
@@ -134,11 +139,12 @@ mod tests {
             .iter()
             .map(|f| (f.path.as_str(), f.mark))
             .collect();
-        assert_eq!(results.files.len(), 5);
+        assert_eq!(results.files.len(), 6);
         assert_eq!(found["a.ts"], Some(ChangeMark::Modified));
         assert_eq!(found["b.ts"], Some(ChangeMark::Added));
         assert_eq!(found["c.ts"], None);
         assert_eq!(found["gone.ts"], Some(ChangeMark::Deleted));
+        assert_eq!(found["staged.ts"], Some(ChangeMark::Deleted));
         assert_eq!(found["back.ts"], Some(ChangeMark::Added));
     }
 

@@ -80,8 +80,8 @@ export interface PanelSummaryProps {
     repository: boolean;
 }
 
-/** What a panel needs of a project to show anything: a folder (Files), a repository (Changes). */
-export type PanelNeed = 'folder' | 'repository';
+/** What a panel needs of a project to show anything: a folder (Files). */
+type PanelNeed = 'folder';
 
 /**
  * What a module gives the app to show it as a panel. The app lays panels out and switches between

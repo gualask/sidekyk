@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangedFile } from '../project-folder.types';
 import { changedFile } from '../testing';
-import { changeOf, fileKey, fileListRows, groupFiles, orderedFiles } from './file-groups';
+import {
+    changeOf,
+    changesByPath,
+    fileKey,
+    fileListRows,
+    groupFiles,
+    orderedFiles,
+} from './file-groups';
 
 function file(path: string, area: ChangedFile['area']): ChangedFile {
     return changedFile(path, { area, kind: area === 'untracked' ? 'untracked' : 'modified' });
@@ -56,17 +63,31 @@ describe('file groups', () => {
 });
 
 describe('changeOf', () => {
-    it('finds the change a path shows first, a deletion only when it is the only one', () => {
-        const ordered = orderedFiles([
-            file('a.ts', 'staged'),
-            file('a.ts', 'unstaged'),
-            { ...file('gone.ts', 'unstaged'), kind: 'deleted' },
-            { ...file('back.ts', 'staged'), kind: 'deleted' },
-            file('back.ts', 'untracked'),
-        ]);
+    const ordered = orderedFiles([
+        file('a.ts', 'staged'),
+        file('a.ts', 'unstaged'),
+        file('staged.ts', 'staged'),
+        { ...file('gone.ts', 'unstaged'), kind: 'deleted' },
+        // staged, then deleted from disk
+        file('edited.ts', 'staged'),
+        { ...file('edited.ts', 'unstaged'), kind: 'deleted' },
+        { ...file('back.ts', 'staged'), kind: 'deleted' },
+        file('back.ts', 'untracked'),
+    ]);
+
+    it("opens the working tree's change of a file staged and changed again", () => {
         expect(changeOf(ordered, 'a.ts')?.area).toBe('unstaged');
+        expect(changeOf(ordered, 'staged.ts')?.area).toBe('staged');
         expect(changeOf(ordered, 'gone.ts')?.kind).toBe('deleted');
+        expect(changeOf(ordered, 'edited.ts')?.kind).toBe('deleted');
         expect(changeOf(ordered, 'back.ts')?.area).toBe('untracked');
         expect(changeOf(ordered, 'other.ts')).toBeNull();
+    });
+
+    it('finds the same change for every path at once', () => {
+        const byPath = changesByPath(ordered);
+        for (const path of ['a.ts', 'staged.ts', 'gone.ts', 'edited.ts', 'back.ts']) {
+            expect(byPath.get(path)).toBe(changeOf(ordered, path));
+        }
     });
 });

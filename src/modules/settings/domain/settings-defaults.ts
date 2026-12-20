@@ -9,12 +9,21 @@ import type { Settings } from './settings.types';
  */
 export const DEFAULT_VIEW_SETTINGS: Pick<
     Settings,
-    'fileView' | 'diffScrollbar' | 'codeLines' | 'copyTemplate' | 'commitsPlace' | 'noteLines'
+    | 'fileView'
+    | 'diffScrollbar'
+    | 'codeLines'
+    | 'copyTemplate'
+    | 'commitsPlace'
+    | 'repositoryView'
+    | 'onlyChanged'
+    | 'noteLines'
 > = {
     fileView: 'preview',
     diffScrollbar: 'narrow',
     codeLines: 'scroll',
     copyTemplate: DEFAULT_COPY_TEMPLATE,
     commitsPlace: 'sidebar',
+    repositoryView: 'list',
+    onlyChanged: true,
     noteLines: 'wrap',
 };

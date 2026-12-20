@@ -18,11 +18,11 @@ import { BranchName } from './BranchName';
 import { WeekOfCommits } from './WeekOfCommits';
 
 /**
- * What Changes tells about a project on its row at all projects: under its name the branch and
- * the lines not committed beside it (nothing when clean, so that the projects at work stand out),
- * or why the repository could not be read; at its end the week of commits. Loaded with
- * level 0; the summary is read again each time it shows, since all projects is where one looks
- * for the projects with changes.
+ * What a repository's changes tell about a project on its row at all projects (`FilesSummary`),
+ * or those of a project of several folders: under its name the branch and the lines not committed
+ * beside it (nothing when clean, so that the projects at work stand out), or why the repository
+ * could not be read; at its end the week of commits. Loaded with level 0; the summary is read
+ * again each time it shows, since all projects is where one looks for the projects with changes.
  */
 export function ChangesSummary({ project, folder, part }: PanelSummaryProps) {
     if (project.folders.length > 1) return <SeveralSummary folders={project.folders} part={part} />;

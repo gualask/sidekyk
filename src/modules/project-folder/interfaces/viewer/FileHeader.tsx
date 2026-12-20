@@ -1,5 +1,5 @@
-import { type Icon, IconFolder, IconGitCompare } from '@tabler/icons-react';
-import { type MessageKey, useTranslation } from '@/shared/i18n';
+import { IconListTree } from '@tabler/icons-react';
+import { useTranslation } from '@/shared/i18n';
 import { CopyIcon } from '@/shared/ui/CopyIcon';
 import {
     type CopyState,
@@ -10,29 +10,14 @@ import type { FileChange } from '../../domain/project-folder.types';
 import { LineCounts } from '../LineCounts';
 import type { ViewSwitch } from './view-options';
 
-/** The way to the other panel, with the same file. */
-const SHOW_IN: Record<'files' | 'changes', { label: MessageKey; title: MessageKey; Icon: Icon }> = {
-    files: {
-        label: 'fileHeader.showInFiles',
-        title: 'fileHeader.showInFilesTitle',
-        Icon: IconFolder,
-    },
-    changes: {
-        label: 'fileHeader.showInChanges',
-        title: 'fileHeader.showInChangesTitle',
-        Icon: IconGitCompare,
-    },
-};
-
 const ICON_BUTTON = 'btn-icon h-[26px] w-[26px]';
 
 /**
- * The file open in a panel, in the panel's header: its path, what the panel shows nowhere else
- * about it (in Changes, that it did not change: its list already has a change's area and counts;
- * in Files, its area and counts), the way it shows (a diff's view, or its code and preview), the
- * way to the other panel, and a copy: of the diff when there is one, else of the path. Copy is an
- * icon, as everywhere: its tooltip says what it copies, and it turns into a check for a moment
- * once done.
+ * The file open in the panel, in the panel's header: its path, a word on it (a change's area, or
+ * that it did not change) and its counts, the way it shows (a diff's view, or its code and
+ * preview), the way to it in the tree, and a copy: of the diff when there is one, else of the
+ * path. Copy is an icon, as everywhere: its tooltip says what it copies, and it turns into a check
+ * for a moment once done.
  * A file too large to color says so, quietly.
  */
 export function FileHeader({
@@ -41,19 +26,20 @@ export function FileHeader({
     badge = null,
     counts = null,
     view = null,
-    showIn = null,
+    showInTree = null,
     copyDiff = null,
     uncolored = false,
 }: {
     path: string;
     /** The path before a rename. */
     origPath?: string | null;
-    /** "Unchanged" in Changes; in Files, "Staged", "Not staged" or "New file". */
-    badge?: { label: string; title?: string } | null;
+    /** A change's area ("Not staged", "New file", "Staged"), or "Unchanged" in a repository. */
+    badge?: string | null;
     counts?: Pick<FileChange, 'additions' | 'deletions' | 'binary'> | null;
     /** The way the file shows, and its switch: a diff's view, or code and preview. */
     view?: ViewSwitch | null;
-    showIn?: { panel: keyof typeof SHOW_IN; onShow: () => void } | null;
+    /** Shows the file in the tree, from the list; null where there is no way to it. */
+    showInTree?: (() => void) | null;
     /** The copy of the diff, null while it has no hunks; without it, the path copies. */
     copyDiff?: { copied: CopyState; onCopy: (() => void) | null } | null;
     /** Too large to color (see `PaneHeader`). */
@@ -72,7 +58,6 @@ export function FileHeader({
               onCopy: () => void pathCopy.copy('path', path),
               title: copyLabel(pathCopy.copied, t('fileHeader.copyPath'), i18n),
           };
-    const other = showIn ? SHOW_IN[showIn.panel] : null;
 
     return (
         <>
@@ -84,15 +69,15 @@ export function FileHeader({
                 uncolored={uncolored}
             />
             {view ? <ViewSegments view={view} /> : null}
-            {showIn && other ? (
+            {showInTree ? (
                 <button
                     type="button"
                     className={ICON_BUTTON}
-                    title={t(other.title)}
-                    aria-label={t(other.label)}
-                    onClick={showIn.onShow}
+                    title={t('fileHeader.showInTree')}
+                    aria-label={t('fileHeader.showInTree')}
+                    onClick={showInTree}
                 >
-                    <other.Icon size={14} />
+                    <IconListTree size={14} />
                 </button>
             ) : null}
             <button
@@ -119,7 +104,7 @@ function FileTitle({
 }: {
     path: string;
     origPath: string | null;
-    badge: { label: string; title?: string } | null;
+    badge: string | null;
     counts: Pick<FileChange, 'additions' | 'deletions' | 'binary'> | null;
     uncolored: boolean;
 }) {
@@ -131,11 +116,8 @@ function FileTitle({
                 {shown}
             </span>
             {badge ? (
-                <span
-                    className="shrink-0 rounded-[5px] bg-ui-surface-hover px-1.5 py-px font-sans text-[11px] font-medium text-ui-text-muted"
-                    title={badge.title}
-                >
-                    {badge.label}
+                <span className="shrink-0 rounded-[5px] bg-ui-surface-hover px-1.5 py-px font-sans text-[11px] font-medium text-ui-text-muted">
+                    {badge}
                 </span>
             ) : null}
             {counts ? (

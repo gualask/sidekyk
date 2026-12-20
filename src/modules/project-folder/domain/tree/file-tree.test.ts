@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ChangedFile, ChangeKind, Directory } from '../project-folder.types';
 import { changedFile } from '../testing';
+import { orderedFiles } from './file-groups';
 import {
     changeMarkOf,
     changeMarks,
+    changesInRows,
+    deletedPaths,
     foldersAbove,
+    foldersOfChanges,
     foldersToRead,
+    pathsBelow,
     type TreeRow,
     treeMove,
     treeRows,
@@ -92,6 +97,34 @@ describe('treeRows', () => {
         ]);
     });
 
+    it('keeps only the entries the filter does, the same rows, no ignored ones or count', () => {
+        const directories: Record<string, Directory> = {
+            ...DIRECTORIES,
+            '': {
+                entries: [
+                    { name: 'dist', path: 'dist', folder: true, ignored: true },
+                    ...(DIRECTORIES['']?.entries ?? []),
+                ],
+                more: 3,
+                truncated: false,
+            },
+        };
+        const changed = new Set(['src/modules', 'src/modules/cart', 'src/modules/cart/total.ts']);
+        const open = new Set(['src/modules', 'src/modules/cart', 'docs']);
+        const rows = treeRows(
+            open,
+            (path) => directories[path],
+            (path) => changed.has(path),
+        );
+        // the folder sharing its row with the one inside it keeps it
+        expect(shown(rows)).toEqual(['src/modules/', '  cart/', '    total.ts']);
+        // the same rows as without the filter, fewer
+        const whole = treeRows(open, (path) => directories[path]);
+        expect(whole).toEqual(expect.arrayContaining(rows));
+        expect(shown(whole)).toContain('+3');
+        expect(shown(whole)).toContain('dist');
+    });
+
     it('reads only the open folders that show', () => {
         expect(foldersToRead(new Set(['src/modules/cart']), read)).toEqual(['']);
         expect(foldersToRead(new Set(['src/modules', 'src/modules/cart', 'docs']), read)).toEqual([
@@ -100,6 +133,78 @@ describe('treeRows', () => {
             'src/modules/cart',
             'docs',
         ]);
+        // with a filter, only the open folders it keeps
+        const only = (path: string) => path.startsWith('src');
+        expect(foldersToRead(new Set(['src/modules', 'docs']), read, only)).toEqual([
+            '',
+            'src/modules',
+        ]);
+    });
+});
+
+describe('changesInRows', () => {
+    it('goes through the changed files shown, top to bottom, skipping closed folders', () => {
+        const directories: Record<string, Directory> = {
+            '': {
+                entries: [
+                    { name: 'closed', path: 'closed', folder: true, ignored: false },
+                    { name: 'src', path: 'src', folder: true, ignored: false },
+                    { name: 'b.ts', path: 'b.ts', folder: false, ignored: false },
+                    { name: 'README.md', path: 'README.md', folder: false, ignored: false },
+                ],
+                more: 0,
+                truncated: false,
+            },
+            src: {
+                entries: [
+                    { name: 'a.ts', path: 'src/a.ts', folder: false, ignored: false },
+                    { name: 'gone.ts', path: 'src/gone.ts', folder: false, ignored: false },
+                ],
+                more: 0,
+                truncated: false,
+            },
+        };
+        const rows = treeRows(new Set(['src']), (path) => directories[path]);
+        const ordered = orderedFiles([
+            changedFile('b.ts', { area: 'staged' }),
+            changedFile('b.ts'),
+            changedFile('src/a.ts'),
+            changedFile('src/gone.ts', { kind: 'deleted' }),
+            changedFile('closed/x.ts'),
+        ]);
+        expect(changesInRows(rows, ordered).map((file) => `${file.area}:${file.path}`)).toEqual([
+            'unstaged:src/a.ts',
+            'unstaged:src/gone.ts',
+            'unstaged:b.ts',
+        ]);
+    });
+});
+
+describe('deleted paths', () => {
+    it('lists each deleted file once, sorted, and those below a folder', () => {
+        const deleted = deletedPaths([
+            changedFile('src/z.ts', { kind: 'deleted' }),
+            changedFile('src/a.ts', { kind: 'deleted', area: 'staged' }),
+            changedFile('src/a.ts', { kind: 'deleted' }),
+            changedFile('srcs/b.ts', { kind: 'deleted' }),
+            changedFile('src/kept.ts'),
+        ]);
+        expect(deleted).toEqual(['src/a.ts', 'src/z.ts', 'srcs/b.ts']);
+        expect(pathsBelow(deleted, '')).toEqual(deleted);
+        expect(pathsBelow(deleted, 'src')).toEqual(['src/a.ts', 'src/z.ts']);
+    });
+});
+
+describe('foldersOfChanges', () => {
+    it('names each folder above a changed file once', () => {
+        expect(
+            foldersOfChanges([
+                changedFile('src/cart/a.ts'),
+                changedFile('src/cart/b.ts', { area: 'staged' }),
+                changedFile('src/util/c.ts', { kind: 'deleted' }),
+                changedFile('README.md'),
+            ]),
+        ).toEqual(['src', 'src/cart', 'src/util']);
     });
 });
 
@@ -148,7 +253,6 @@ describe('changeMarks', () => {
             file('src/cart/new.ts', 'untracked'),
             file('src/cart/total.ts', 'modified'),
             file('src/util/fresh.ts', 'untracked'),
-            file('old/gone.ts', 'deleted'),
             // every kind of new file is new
             file('staged/a.ts', 'added'),
             file('moved/b.ts', 'renamed'),
@@ -167,6 +271,44 @@ describe('changeMarks', () => {
             moved: 'added',
             'copied/c.ts': 'added',
             copied: 'added',
+        });
+    });
+
+    it('marks a deleted file deleted, and the folders above it edited', () => {
+        const marks = changeMarks([
+            file('old/gone.ts', 'deleted'),
+            file('src/new/fresh.ts', 'untracked'),
+            file('src/new/stale.ts', 'deleted'),
+        ]);
+        expect(Object.fromEntries(marks)).toEqual({
+            'old/gone.ts': 'deleted',
+            old: 'modified',
+            'src/new/fresh.ts': 'added',
+            'src/new/stale.ts': 'deleted',
+            'src/new': 'modified',
+            src: 'modified',
+        });
+    });
+
+    it('marks a file staged and changed again as the working tree has it', () => {
+        const staged = (path: string, kind: ChangedFile['kind']) =>
+            changedFile(path, { area: 'staged', kind });
+        const marks = changeMarks([
+            // staged, then deleted from disk; in either order
+            staged('a.ts', 'modified'),
+            file('a.ts', 'deleted'),
+            file('b.ts', 'deleted'),
+            staged('b.ts', 'added'),
+            // deleted from the index, then written again
+            staged('c.ts', 'deleted'),
+            file('c.ts', 'untracked'),
+            staged('d.ts', 'added'),
+        ]);
+        expect(Object.fromEntries(marks)).toEqual({
+            'a.ts': 'deleted',
+            'b.ts': 'deleted',
+            'c.ts': 'added',
+            'd.ts': 'added',
         });
     });
 });

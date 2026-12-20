@@ -117,9 +117,13 @@ fn answer(repositories: &Arc<LocalFolders>, output: &Output, id: u64, request: R
         } => on_thread(Box::new(move |r| {
             value(r.commit_file_diff(&repository, &request)?)
         })),
-        Request::Directory { repository, path } => {
-            on_thread(Box::new(move |r| value(r.directory(&repository, &path)?)));
-        }
+        Request::Directory {
+            repository,
+            path,
+            deleted,
+        } => on_thread(Box::new(move |r| {
+            value(r.directory(&repository, &path, &deleted)?)
+        })),
         Request::RecentFiles { repository } => {
             on_thread(Box::new(move |r| value(r.recent_files(&repository)?)));
         }

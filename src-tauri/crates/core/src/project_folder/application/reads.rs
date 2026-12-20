@@ -96,9 +96,14 @@ impl Reads<'_> {
         on.reader.commit_file_diff(&on.info, request)
     }
 
-    pub fn directory(&self, folder_id: &str, path: &str) -> anyhow::Result<Directory> {
+    pub fn directory(
+        &self,
+        folder_id: &str,
+        path: &str,
+        deleted: &[String],
+    ) -> anyhow::Result<Directory> {
         let on = self.on(folder_id, Start::May)?;
-        on.reader.directory(&on.info, path)
+        on.reader.directory(&on.info, path, deleted)
     }
 
     pub fn recent_files(&self, folder_id: &str) -> anyhow::Result<RecentFiles> {

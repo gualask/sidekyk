@@ -105,8 +105,13 @@ impl Folders for LocalFolders {
         repository::load_commit_file_diff(&*self.backend, info, request)
     }
 
-    fn directory(&self, info: &FolderInfo, path: &str) -> anyhow::Result<Directory> {
-        self.tree_directory(info, path)
+    fn directory(
+        &self,
+        info: &FolderInfo,
+        path: &str,
+        deleted: &[String],
+    ) -> anyhow::Result<Directory> {
+        self.tree_directory(info, path, deleted)
     }
 
     fn recent_files(&self, info: &FolderInfo) -> anyhow::Result<RecentFiles> {

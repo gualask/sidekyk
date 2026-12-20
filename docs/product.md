@@ -17,8 +17,9 @@ notes per project, several projects.
 Levels 0 all projects, 1 a project's panels as tiles, 2 one panel full screen
 (`features/workspace.md`). A free canvas (React Flow) was rejected: wheel conflicts between pan and
 scroll, focus and text in a scaled layer, every panel live when zoomed out. Panels are independent
-modules, so a canvas could be another layout later. Approved mock: `.local/mocks/workspace.html`
-(local), frozen; revisions are in `features/`.
+modules, so a canvas could be another layout later. Two panels: Files, a folder's changes and tree
+in one sidebar beside the viewer (`features/files.md`), and Notes. Approved mock:
+`.local/mocks/workspace.html` (local), frozen; revisions are in `features/`.
 
 ## Not taken
 
@@ -26,7 +27,7 @@ modules, so a canvas could be another layout later. Approved mock: `.local/mocks
   project).
 - Tabs at level 1; a rail of projects beside the tiles (`Esc` to level 0 is quicker, its
   counts go stale).
-- Long structured notes; a filter in Files; a dot on the tray for hidden changes.
+- Long structured notes; a dot on the tray for hidden changes.
 - Comparing against the default branch or merge base.
 - More references in a note's text: a capture's markers (`A` is a word too, and the
   letters are drawn in the image an agent reads), commit hashes (hex words, and only the recent

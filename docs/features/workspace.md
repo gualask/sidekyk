@@ -11,20 +11,21 @@ problems. Why semantic zoom: `../product.md`.
   `project-folders.md`) in the top bar is the only "where am I".
 - Start: level 0, the project shown last selected; `sidekyk <folder>` opens its
   project at level 1. A project of several folders asks which on entering (`project-folders.md`).
-- Panels from the project: a repository has Changes, Files
-  and Notes; a folder without git Notes (the main tile) and Files beside, whose file picked opens
-  Files full screen (`files.md`); no folder, Notes only, shown at level 1 as full screen and with
+- Panels from the project, Files (`1`) and Notes (`2`): a repository has Files, the main tile
+  (sidebar and viewer), and Notes beside; a folder without git Notes (the main tile) and Files
+  beside, its tree alone, whose file picked opens Files full screen (`files.md`); no folder, Notes only, shown at level 1 as full screen and with
   no level 2 (`↵`, zooming in and `1`-`9` do nothing). The top
   bar's facts only for a repository. `git init` or `.git` removed switches the panels at the level
   shown. A stopped WSL distro: `wsl.md`. Until the kind is read, nothing is drawn.
 - Level 0 in a narrow window: the projects' rows give way first, down to 320 px, then the Inbox
   down to 320 px; the window's least width (760 px) fits both.
 - Tiles, the only level 1 layout (no tabs): the main tile on the left keeps 560 px;
-  the others in the side column (Files above Notes), which gives way first. The column has one width, the
-  tree's (as VS Code's sidebar), at least the widest tile shown (Files 160 px, Notes 320 px). Its
+  the others in the side column, which gives way first. The column has one width, at least the
+  widest tile shown (Files 160 px, Notes 320 px): Files' sidebar's while Files is in it (as VS
+  Code's sidebar), else its own, so Files' sidebar in the main tile never resizes Notes. Its
   splitter's double click fits; the one between Files and Notes evens them. Files and Notes
   minimize to chips in the top bar; each project keeps its tiles.
-- Sidebars resize alike: Changes' list (200 px min, 288 default), Files' tree, Notes'
+- Sidebars resize alike: Files' (160 px min, 280 default), Notes'
   lists, the Inbox (320 px min, 40% of the window until dragged). Double click fits what it shows,
   again goes back; the content beside keeps 240 px; one width per sidebar, in a tile and full
   screen.
@@ -50,7 +51,7 @@ problems. Why semantic zoom: `../product.md`.
 
 `⌘` on macOS, `Ctrl` elsewhere.
 
-- `↵`/`Esc` zoom (`Esc` first closes a field, menu or mode); `1`-`9` panels; `[`/`]` projects;
+- `↵`/`Esc` zoom (`Esc` first closes a field, menu or mode, or leaves a commit's files); `1`-`9` panels; `[`/`]` projects;
   `←`/`→` tiles at level 1 (the selected tile takes `j`/`k`); `⌘`+scroll and pinch (macOS) zoom
   under the pointer.
 - `⌘K` / `⌘F` the palette (`search.md`), `⌘,` settings, `⌘N` a new note: the project's Notes at
@@ -74,8 +75,8 @@ problems. Why semantic zoom: `../product.md`.
   a project and its folder, or a folder above repositories to ask about, `project-folders.md`) and says the list
   changed; the frontend takes it once (`take_opened`). `onProjectsChanged` also runs once as listening starts, so a change made
   before is not missed.
-- Panels (`app/panels.ts`): each says what it needs (`PanelDefinition.needs`: Changes a repository,
-  Files a folder, Notes nothing); `projectTiles(kind)` gives a project's panels in their keys'
+- Panels (`app/panels.ts`): each says what it needs (`PanelDefinition.needs`: Files a folder,
+  Notes nothing); `projectTiles(kind)` gives a project's panels in their keys'
   order, the main tile (the first, Notes without git), its row's summaries and what opens full
   screen. A tile's panel can open itself full screen (`PanelProps.zoomIn`). A panel asked for that the project
   lacks gives way to its main one.
@@ -88,13 +89,15 @@ problems. Why semantic zoom: `../product.md`.
 - Key names only in `shared/platform/keys.ts` (`keysLabel`, `withKeys`), from combinations as a
   global shortcut is stored (`Shift+Enter`, `Mod+K`); key caps: `shared/ui/KeyCaps.tsx`. Catalog
   texts take keys as placeholders (`{esc}`).
-- Tiles: `SideColumn` owns the column's width (`sidebarWidths.files`); a splitter's double click
+- Tiles: `SideColumn` owns the column's width (`sideWidth`: `sidebarWidths.files` or
+  `column`); a splitter's double click
   fits what tiles report (`PanelProps.tileFit`). Each tile keeps its place in the tree, so
   minimizing one never remounts the other; chips share `zoom-panel-*` names with their tiles for
   the view transition. Per project (`ProjectList.layouts`, `set_project_layout`): shown in the same
   render, stored after.
-- Sidebar widths: one setting (`sidebarWidths`: `changes`, `files`, `notes`, `inbox`) through
-  `shared/ui/sidebar-width.ts`; a drag stores the width the layout allowed.
+- Sidebar widths: one setting (`sidebarWidths`: `files`, `column`, `notes`, `inbox`; a stored `changes` is
+  dropped as the settings are read) through `shared/ui/sidebar-width.ts`; a drag stores the
+  width the layout allowed.
 - Settings in effect: one copy in memory (`AppliedSettings`, `desktop/application/settings.rs`), read at startup, written on each
   change. `set_settings` applies only what differs: theme and language set again only
   when changed, the shortcut only when not registered as asked; a dragged sidebar only writes the

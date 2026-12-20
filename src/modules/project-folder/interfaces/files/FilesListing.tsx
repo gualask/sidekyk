@@ -1,19 +1,35 @@
 import { errorMessage } from '@/shared/errors/app-error';
 import type { ChangeMark } from '@/shared/git/change-mark';
 import { useTranslation } from '@/shared/i18n';
+import type { useCommitView } from '../../application/commit-view';
+import type { ChangedFile } from '../../domain/project-folder.types';
 import type { FilesView } from './FilesActions';
+import { CommitFileList } from './list/CommitFileList';
+import { FileList } from './list/FileList';
 import { RecentList } from './recent/RecentList';
 import type { RecentListState } from './recent/use-recent-list';
 import { FileTree } from './tree/FileTree';
 import type { FileTreeState } from './tree/use-file-tree';
 
+/** The working tree's changes, as the list shows them. */
+export interface ListedChanges {
+    files: readonly ChangedFile[];
+    selectedKey: string | null;
+    onSelect: (file: ChangedFile) => void;
+    /** Read, with none: the list, and the filtered tree, say so. */
+    clean: boolean;
+}
+
 /**
- * The files listed in the view shown, the tree or Recent, under what their read has to say: a
- * failure, or Recent without a file. A folder clicked opens or closes; a file is picked
- * (`onPick`).
+ * The files of the view shown, under what their read has to say (a failure, a view with nothing
+ * to list): the changed files, the tree, Recent, or in their place the files of the commit open.
+ * A folder clicked opens or closes; a file of the tree or Recent is picked (`onPick`).
  */
 export function FilesListing({
     view,
+    commitView,
+    changes,
+    only,
     error,
     tree,
     recent,
@@ -22,6 +38,10 @@ export function FilesListing({
     onPick,
 }: {
     view: FilesView;
+    commitView: ReturnType<typeof useCommitView> | null;
+    changes: ListedChanges;
+    /** The tree shows only the changed files. */
+    only: boolean;
     /** The view's read that failed, if it did. */
     error: unknown;
     tree: FileTreeState;
@@ -31,6 +51,24 @@ export function FilesListing({
     onPick: (path: string) => void;
 }) {
     const i18n = useTranslation();
+    const viewed = commitView?.commit ?? null;
+    if (commitView && viewed) {
+        return (
+            <CommitFileList
+                commit={viewed}
+                files={commitView.files}
+                selectedPath={commitView.file?.path ?? null}
+                onSelect={commitView.open}
+                onBack={commitView.leave}
+            />
+        );
+    }
+    const clean = changes.clean && (view === 'list' || only);
+    const empty = clean
+        ? 'files.noChanges'
+        : view === 'recent' && recent.empty
+          ? 'files.recent.empty'
+          : null;
     return (
         <div className="flex h-full flex-col">
             {error ? (
@@ -38,13 +76,20 @@ export function FilesListing({
                     {errorMessage(error, i18n)}
                 </div>
             ) : null}
-            {view === 'recent' && recent.empty ? (
-                <div className="px-3 py-2 font-sans text-sm text-ui-text-muted">
-                    {i18n.t('files.recent.empty')}
+            {empty ? (
+                <div className="px-4 py-2 font-sans text-sm text-ui-text-muted">
+                    {i18n.t(empty)}
                 </div>
             ) : null}
-            <div className="min-h-0 flex-1">
-                {view === 'tree' ? (
+            {/* the tree and Recent in the mono font, as an editor's explorer */}
+            <div className={`min-h-0 flex-1 ${view === 'list' ? '' : 'font-mono text-[12.5px]'}`}>
+                {view === 'list' ? (
+                    <FileList
+                        files={changes.files}
+                        selectedKey={changes.selectedKey}
+                        onSelect={changes.onSelect}
+                    />
+                ) : view === 'tree' ? (
                     <FileTree
                         rows={tree.rows}
                         marks={marks}

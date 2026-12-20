@@ -30,11 +30,12 @@ hashes): `../../ROADMAP.md`, Notes.
   `↑`/`↓` move, `↵` or `Tab` put `@path ` in place of what was typed, a click picks, `Esc` closes
   the list and leaves the note open; with a modifier (`⌘↵`) the keys are the note's. Typing in
   the reference opens the list again. A line is typed after the path (`:42`), which ends the
-  list. Not offered: a file deleted (Changes still lists it) and a path with a space, which would
+  list. Not offered: a file deleted (the list still has it) and a path with a space, which would
   end the reference there.
 - A file opens in Files full screen, three lines above its lines, which are marked (an accent bar
   and tint) until another file is picked, also after leaving Files and coming back; a changed
-  file shows whole with its changes. A Markdown or SVG file in its preview opens at the lines,
+  file in the diff's view chosen (Full file marks every line named, Changes those its hunks
+  show). A Markdown or SVG file in its preview opens at the lines,
   unmarked (the marks are the code's). `Esc` goes back. Lines past the file's end: an unchanged
   file opens at its top, a changed one at its first change.
 - A project of several folders: the folder on screen first. A file only another folder has opens
@@ -81,8 +82,9 @@ hashes): `../../ROADMAP.md`, Notes.
 - A file gone is not shown dimmed: that would check every reference of every card
   shown, again at every change. It is checked on a click; the maintainer asked for no tracking
   of moves, only no failure.
-- Files full screen, not Changes: the lines a note names are the file's as it is now,
-  and a diff hides most of it.
+- Files full screen: the lines a note names are the file's as it is now, and full screen shows
+  most of them. A change in the diff's view chosen, not forced whole: one viewer, one view
+  across files.
 - Suggestions from the folder on screen, its paths relative to it: what the agent
   working there reads.
 - No way yet to say "not a reference": a tint does nothing until clicked; decided once tried.

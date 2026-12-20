@@ -49,17 +49,19 @@ export function fileListRows(files: readonly ChangedFile[]): FileListRow[] {
 }
 
 /**
- * The change of a path that a panel shows, in the order the list has them (the working tree's
- * edits first): its hunks are then the same in Changes and in Files. A deletion only when it is
- * the path's one change (the palette finds deleted files): a file deleted from the index and
- * written again shows as written.
+ * The change a path opens, from the tree or the palette: its first in the list's order, the
+ * working tree's before the staged one. A file staged and changed again opens the working tree's
+ * diff, deleted from disk included; one deleted from the index and written again, as written.
  */
 export function changeOf(ordered: readonly ChangedFile[], path: string): ChangedFile | null {
-    return (
-        ordered.find((file) => file.path === path && file.kind !== 'deleted') ??
-        ordered.find((file) => file.path === path) ??
-        null
-    );
+    return ordered.find((file) => file.path === path) ?? null;
+}
+
+/** The change each changed path opens (`changeOf`), by path. */
+export function changesByPath(ordered: readonly ChangedFile[]): ReadonlyMap<string, ChangedFile> {
+    const changes = new Map<string, ChangedFile>();
+    for (const file of ordered) if (!changes.has(file.path)) changes.set(file.path, file);
+    return changes;
 }
 
 export function fileKey(file: Pick<ChangedFile, 'area' | 'path'>): string {

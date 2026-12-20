@@ -74,7 +74,7 @@ export interface RepositorySummary {
     truncated: boolean;
 }
 
-/** Everything the Changes panel shows of a repository, and the summary of the same git output. */
+/** Everything Files shows of a repository's changes, and the summary of the same git output. */
 export interface RepositorySnapshot {
     files: ChangedFile[];
     summary: RepositorySummary;

@@ -59,7 +59,7 @@ describe('a change in the working tree', () => {
 
     it('reads again the snapshot and folders always, the rest when the paths are unknown', () => {
         expect(worktreeChangeTouches(projectFolderKeys.snapshot('p'), [])).toBe(true);
-        expect(worktreeChangeTouches(projectFolderKeys.directory('p', 'src'), [])).toBe(true);
+        expect(worktreeChangeTouches(projectFolderKeys.directory('p', 'src', []), [])).toBe(true);
         expect(worktreeChangeTouches(projectFolderKeys.file('p', 'README.md'), null)).toBe(true);
     });
 });
@@ -68,9 +68,11 @@ describe('a change to ignored paths only', () => {
     it('reads again the folders holding them and an open file of theirs', () => {
         const changed = ['node_modules/pkg/index.js'];
         expect(
-            ignoredChangeTouches(projectFolderKeys.directory('p', 'node_modules'), changed),
+            ignoredChangeTouches(projectFolderKeys.directory('p', 'node_modules', []), changed),
         ).toBe(true);
-        expect(ignoredChangeTouches(projectFolderKeys.directory('p', 'src'), changed)).toBe(false);
+        expect(ignoredChangeTouches(projectFolderKeys.directory('p', 'src', []), changed)).toBe(
+            false,
+        );
         expect(ignoredChangeTouches(projectFolderKeys.file('p', changed[0] ?? ''), changed)).toBe(
             true,
         );
@@ -82,7 +84,7 @@ describe('a change to ignored paths only', () => {
         expect(ignoredChangeTouches(projectFolderKeys.summary('p'), null)).toBe(false);
         expect(ignoredChangeTouches(projectFolderKeys.recent('p'), null)).toBe(false);
         expect(ignoredChangeTouches(projectFolderKeys.commits('p'), null)).toBe(false);
-        expect(ignoredChangeTouches(projectFolderKeys.directory('p', 'dist'), null)).toBe(true);
+        expect(ignoredChangeTouches(projectFolderKeys.directory('p', 'dist', []), null)).toBe(true);
     });
 });
 

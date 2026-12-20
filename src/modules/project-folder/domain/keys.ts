@@ -1,5 +1,5 @@
 /**
- * What a key does in the module's lists (Changes' files, the tree, Recent), as in VS Code with
+ * What a key does in the module's lists (the changed files, the tree, Recent), as in VS Code with
  * Vim's `j`/`k`: `↓`/`j` the next row, `↑`/`k` the previous one, `↵` and `Space` open it.
  */
 export type ListMove = 'next' | 'previous' | 'open';

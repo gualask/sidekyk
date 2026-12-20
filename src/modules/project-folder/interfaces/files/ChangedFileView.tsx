@@ -1,5 +1,7 @@
+import { useTranslation } from '@/shared/i18n';
 import type { useFileFind } from '../../application/find';
 import type { SnapshotRead } from '../../application/queries/formatting-check';
+import { CHANGE_AREA_LABEL } from '../../domain/change-area';
 import { changeSides, imageSides } from '../../domain/diff/sides';
 import { isImage } from '../../domain/preview/preview';
 import type { ChangedFile } from '../../domain/project-folder.types';
@@ -7,14 +9,9 @@ import { ChangeDiffView } from '../viewer/diff/DiffView';
 import { ImageDiff } from '../viewer/diff/ImageDiff';
 import { FileHeader } from '../viewer/FileHeader';
 import { PreviewPane } from '../viewer/preview/PreviewPane';
+import { type MarkedLines, openingLine } from './marked-lines';
 import type { ChangeViews } from './use-change-views';
 import type { DiffViewChoice } from './use-diff-view-choice';
-
-/** The way to a file in Files, at the hunk being read (none: the file's top). */
-export type ShowInFiles = (
-    path: string,
-    hunk: () => number | null,
-) => { panel: 'files'; onShow: () => void };
 
 /** A changed file of the working tree, shown in the panel, and what its header does. */
 interface ChangedFileProps {
@@ -31,7 +28,10 @@ interface ChangedFileProps {
     find: ReturnType<typeof useFileFind>;
     /** Where `n`/`p` go past the last or the first change. */
     onPastEnd: (step: 1 | -1) => void;
-    showInFiles: ShowInFiles;
+    /** The lines a note names, marked and opened on. */
+    lines: MarkedLines;
+    /** Shows the file in the tree, from the list; null elsewhere. */
+    showInTree: (() => void) | null;
     /** Opens a file a link of the preview names, at its anchor. */
     openFile: (path: string, anchor: string | null) => void;
 }
@@ -51,9 +51,10 @@ function ChangedPreview({
     views,
     header,
     find,
-    showInFiles,
+    showInTree,
     openFile,
 }: ChangedFileProps) {
+    const i18n = useTranslation();
     return (
         <PreviewPane
             key={`${shownKey}:preview`}
@@ -64,12 +65,13 @@ function ChangedPreview({
                 <FileHeader
                     path={file.path}
                     origPath={file.origPath}
+                    badge={i18n.t(CHANGE_AREA_LABEL[file.area])}
                     view={
                         isImage(file.path)
                             ? views.imageSwitch
                             : views.diffSwitch(() => 0, file.path)
                     }
-                    showIn={showInFiles(file.path, () => null)}
+                    showInTree={showInTree}
                 />
             )}
             openOn={null}
@@ -90,8 +92,9 @@ function ChangedImage({
     views,
     header,
     onPastEnd,
-    showInFiles,
+    showInTree,
 }: ChangedFileProps) {
+    const i18n = useTranslation();
     return (
         <ImageDiff
             key={`${shownKey}:image`}
@@ -103,9 +106,10 @@ function ChangedImage({
                 <FileHeader
                     path={file.path}
                     origPath={file.origPath}
+                    badge={i18n.t(CHANGE_AREA_LABEL[file.area])}
                     // a deleted image has nothing to show as it reads
                     view={file.kind === 'deleted' ? null : views.imageSwitch}
-                    showIn={file.kind === 'deleted' ? null : showInFiles(file.path, () => null)}
+                    showInTree={showInTree}
                 />
             )}
         />
@@ -123,16 +127,21 @@ function ChangedDiff({
     header,
     find,
     onPastEnd,
-    showInFiles,
+    lines,
+    showInTree,
 }: ChangedFileProps) {
+    const i18n = useTranslation();
     return (
         <ChangeDiffView
-            key={`${shownKey}:${diffView.view}`}
+            // asked again for a note's lines, it opens on them again
+            key={`${shownKey}:${diffView.view}:${lines.asked}`}
             folderId={folderId}
             file={file}
             snapshot={snapshot}
             view={diffView.view}
             openOn={diffView.openOn}
+            openOnLine={openingLine(lines.marked)}
+            marked={lines.marked}
             header={header}
             finder={find.finderFor(file.path)}
             onPastEnd={onPastEnd}
@@ -141,15 +150,14 @@ function ChangedDiff({
                     path={file.path}
                     uncolored={pane.uncolored}
                     origPath={file.origPath}
+                    badge={i18n.t(CHANGE_AREA_LABEL[file.area])}
+                    counts={file}
                     view={views.diffSwitch(
                         pane.currentHunk,
                         // a deleted file has nothing to show as it reads
                         file.kind === 'deleted' ? null : file.path,
                     )}
-                    showIn={
-                        // a deleted file is not in the tree
-                        file.kind === 'deleted' ? null : showInFiles(file.path, pane.currentHunk)
-                    }
+                    showInTree={showInTree}
                     copyDiff={{ copied: pane.fileCopied, onCopy: pane.copyFile }}
                 />
             )}

@@ -5,7 +5,7 @@ import { useCommitFiles } from './queries/commits';
 const NO_FILES: readonly FileChange[] = [];
 
 /**
- * A commit looked at in the Changes panel, in place of the working tree: which one, its files and
+ * A commit looked at in Files, in place of the working tree: which one, its files and
  * the one open, and whether the recent commits are open. Leaving it closes them too, out of the
  * way, whether by its × or by `Esc`.
  */

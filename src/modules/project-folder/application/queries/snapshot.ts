@@ -28,8 +28,8 @@ export function useSnapshotOf(): (folderId: string) => RepositorySnapshot | unde
 }
 
 /**
- * A repository at a glance, for every project on screen. `fromSnapshot` says the Changes panel
- * shows it: its snapshot then brings the summary, and the summary is never fetched on its own.
+ * A repository at a glance, for every project on screen. `fromSnapshot` says Files shows its
+ * changes: its snapshot then brings the summary, and the summary is never fetched on its own.
  * `freshOnShow` reads it again each time the component shows, as the rows of all projects do,
  * unless it was read in the last 30 s.
  *

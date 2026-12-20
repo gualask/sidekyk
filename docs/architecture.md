@@ -26,8 +26,10 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
                                    ├─▶ get_repository_summary    level 0 only
                                    ├─▶ get_file_diff             one file, one area
                                    ├─▶ get_recent_commits        only while unfolded
-                                   ├─▶ get_directory             each open folder, from memory;
-                                   │                             an ignored one from disk
+                                   ├─▶ get_directory             each open folder, from memory,
+                                   │                             the snapshot's deleted paths
+                                   │                             below it laid in; an ignored
+                                   │                             one from disk
                                    ├─▶ get_recent_files          only while Recent shows
                                    ├─▶ get_file_content          the unchanged file shown
                                    ├─▶ get_markdown_preview      a Markdown file as it reads
@@ -45,9 +47,9 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
 - `app/`: composition root: providers, shell (`app-shell/`: levels, dialogs), top bar
   (`top-bar/`), tiles with their keys and zoom gestures (`workspace-view/`), panels
   (`panels.ts`), problems.
-- `modules/`: `projects` (list, level 0 rows, dialogs), `project-folder` (Changes and Files, the
-  folder's kind; the viewer both panels share in `interfaces/viewer/`, each panel's own in
-  `changes/` and `files/`, the tiles' summaries in `summary/`), `notes`, `search` (the palette;
+- `modules/`: `projects` (list, level 0 rows, dialogs), `project-folder` (Files, the folder's
+  kind; the viewer in `interfaces/viewer/`, the panel in `files/`, its row summary in
+  `summary/`), `notes`, `search` (the palette;
   ranking and reading are the backend's), `settings`. Inside each, layers pointing inward:
   `domain/` (wire types, parsers, rules), `application/` (the port, queries, hooks), `interfaces/`
   (components). Each panel module one lazy chunk. Inside a layer, a folder groups what one owner

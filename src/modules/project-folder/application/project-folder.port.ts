@@ -52,8 +52,11 @@ export interface ProjectFolderPort {
     getCommitActivity(folderId: string, since: number): Promise<CommitActivity>;
     getCommitFiles(folderId: string, commit: CommitRequest): Promise<CommitFiles>;
     getCommitFileDiff(folderId: string, request: CommitFileDiffRequest): Promise<UnifiedDiff>;
-    /** What a folder holds, `''` for the root: read from the backend's list, no git. */
-    getDirectory(folderId: string, path: string): Promise<Directory>;
+    /**
+     * What a folder holds, `''` for the root: read from the backend's list, no git. The files
+     * deleted below it that the snapshot shows (`deleted`) are laid in, as the tree's own.
+     */
+    getDirectory(folderId: string, path: string, deleted: readonly string[]): Promise<Directory>;
     /** The tree's files by their last change on disk, newest first: no git. */
     getRecentFiles(folderId: string): Promise<RecentFiles>;
     /** A file of the tree, as the Files panel shows it. */

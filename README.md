@@ -13,13 +13,13 @@ idle when it sits in the background.
 - Several repositories as projects: see them all as cards (branch, changes, waiting notes), zoom
   from all projects to a project's panels to one panel full screen, `[` and `]` to the one before
   or after.
-- Changes: files grouped as changes, new files and staged; diff or full file, syntax colored,
-  refreshed when files or refs change on disk; recent commits; a scrollbar that maps the changes;
-  `n`/`p` from change to change across files.
+- Files: the changes grouped as changes, new files and staged, or the project's tree, filtered to
+  them or whole; diff or full file, syntax colored, refreshed when files or refs change on disk;
+  recent commits; a scrollbar that maps the changes; `n`/`p` from change to change across files;
+  any file viewed.
 - Copy on click: a line, a hunk or a selection goes to the clipboard through your template
   (`path:lines`, then the text, by default), ready to paste to Codex, Claude Code or any other
   agent.
-- Files: the project's tree, changes colored, any file viewed.
 - One palette: `⌘K` by name (projects, panels, files, notes), `⌘F` in the files' contents.
 - Notes per project, as cards in lists; export to Markdown.
 - In the background: a tray icon, a global shortcut to show or hide, no work while hidden.

@@ -70,6 +70,8 @@ function largePaths(): string[] {
  */
 class FixtureTree {
     private readonly folders = new Map<string, { folders: Set<string>; files: string[] }>();
+    /** The tree with deleted files laid in, by those files. */
+    private readonly withDeleted = new Map<string, FixtureTree>();
     /** Every file's path, sorted: the palette searches them. */
     readonly files: readonly string[];
 
@@ -135,7 +137,18 @@ class FixtureTree {
         };
     }
 
-    directory(path: string): Directory {
+    /** What a folder holds, the `deleted` files it does not have laid in as its own. */
+    directory(path: string, deleted: readonly string[] = []): Directory {
+        const laid = deleted.filter((file) => !this.has(file) && !this.folders.has(file));
+        if (laid.length > 0) {
+            const key = laid.join('\0');
+            let tree = this.withDeleted.get(key);
+            if (!tree) {
+                tree = new FixtureTree([...this.files, ...laid], this.ignored, this.ignoredFiles);
+                this.withDeleted.set(key, tree);
+            }
+            return tree.directory(path);
+        }
         const folder = this.folders.get(path);
         if (!folder) {
             return this.isIgnored(path)

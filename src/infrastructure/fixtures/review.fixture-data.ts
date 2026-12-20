@@ -50,6 +50,33 @@ index 3f2a1c0..9b7e4d2 100644
      return Math.max(0, subtotal(cart) + shipping - discount);
 `;
 
+/** The same file's change staged before the one above: staged, then changed again. */
+const TOTAL_TS_STAGED = `diff --git a/src/cart/total.ts b/src/cart/total.ts
+index 1a2b3c4..3f2a1c0 100644
+--- a/src/cart/total.ts
++++ b/src/cart/total.ts
+@@ -10,6 +10,6 @@ export function subtotal(cart: Cart): number {
+
+ export function total(cart: Cart): number {
+-    const shipping = cart.items.length ? 4.9 : 0;
++    const shipping = cart.items.length > 0 ? 4.9 : 0;
+     const discount = cart.coupon ? cart.coupon.amount : 0;
+     return Math.max(0, subtotal(cart) + shipping - discount);
+ }
+`;
+
+/** The one file of a folder deleted whole. */
+const BANNER_TS = `diff --git a/src/promo/banner.ts b/src/promo/banner.ts
+deleted file mode 100644
+index 4d5e6f7..0000000
+--- a/src/promo/banner.ts
++++ /dev/null
+@@ -1,3 +0,0 @@
+-export function banner(): string {
+-    return 'Spring sale';
+-}
+`;
+
 const DISCOUNTS_TS = `diff --git a/src/legacy/discounts.ts b/src/legacy/discounts.ts
 deleted file mode 100644
 index 7c1d2e3..0000000
@@ -232,6 +259,16 @@ const FILES: FixtureFile[] = [
         diff: DISCOUNTS_TS,
     },
     {
+        path: 'src/promo/banner.ts',
+        origPath: null,
+        area: 'unstaged',
+        kind: 'deleted',
+        additions: 0,
+        deletions: 3,
+        binary: false,
+        diff: BANNER_TS,
+    },
+    {
         path: 'src/cart/coupon.ts',
         origPath: null,
         area: 'untracked',
@@ -252,6 +289,16 @@ const FILES: FixtureFile[] = [
         diff: SEED_SQL,
     },
     longChange('src/api/orders.ts', 'staged', ORDERS_TS),
+    {
+        path: 'src/cart/total.ts',
+        origPath: null,
+        area: 'staged',
+        kind: 'modified',
+        additions: 1,
+        deletions: 1,
+        binary: false,
+        diff: TOTAL_TS_STAGED,
+    },
     {
         path: 'src/utils/money.ts',
         origPath: 'src/money.ts',

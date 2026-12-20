@@ -804,7 +804,7 @@ fn the_tree_lists_what_git_shows_and_files_read_without_following_links() {
 
     let tree = load_file_tree(&backend, &repo.info).unwrap();
     let top: Vec<(String, bool)> = tree
-        .directory("")
+        .directory("", &[])
         .entries
         .into_iter()
         .map(|e| (e.path, e.ignored))
@@ -831,8 +831,14 @@ fn the_tree_lists_what_git_shows_and_files_read_without_following_links() {
     );
     assert!(tree.shows_file("target/a.o"));
     assert!(!tree.contains_file("target/a.o"));
+    // a file deleted from disk shows where the list of changes names it
+    assert!(tree
+        .directory("", &["README.md".into()])
+        .entries
+        .iter()
+        .any(|entry| entry.path == "README.md" && !entry.folder));
     let src: Vec<String> = tree
-        .directory("src")
+        .directory("src", &[])
         .entries
         .into_iter()
         .map(|e| e.path)
@@ -1576,7 +1582,7 @@ fn folder_without_git_watched(watcher: LocalFolderWatcher) {
     let info = repositories.resolve(dir.path()).unwrap();
     let root = Path::new(&info.root);
     let paths = |folder: &str| -> Vec<String> {
-        let directory = repositories.directory(&info, folder).unwrap();
+        let directory = repositories.directory(&info, folder, &[]).unwrap();
         directory.entries.into_iter().map(|e| e.path).collect()
     };
     assert_eq!(paths(""), ["build", "notes", ".gitignore"]);
@@ -1907,7 +1913,7 @@ fn backend_timings() {
     println!(
         "root folder: {}",
         time(20, || {
-            tree.directory("");
+            tree.directory("", &[]);
         })
     );
     println!(

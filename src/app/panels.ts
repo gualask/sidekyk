@@ -1,20 +1,20 @@
 import { notesPanel } from '@/modules/notes';
-import { changesPanel, type FolderKind, filesPanel, startPanel } from '@/modules/project-folder';
-import type { PanelDefinition, PanelNeed } from '@/shared/panels/panel';
+import { type FolderKind, filesPanel, startPanel } from '@/modules/project-folder';
+import type { PanelDefinition } from '@/shared/panels/panel';
 
 /**
  * Every panel, in the order of their shortcuts (`1`, `2`, …), which is also their order as tiles
  * at a project's panels (level 1), left to right.
  */
-const PANELS: readonly PanelDefinition[] = [changesPanel, filesPanel, notesPanel];
+const PANELS: readonly PanelDefinition[] = [filesPanel, notesPanel];
 
 /**
  * A project's panels, from what it has: those whose needs it meets, in their order. With several,
- * level 1 lays them out as tiles: the main one on the left (Changes for a repository, Notes for a
+ * level 1 lays them out as tiles: the main one on the left (Files for a repository, Notes for a
  * folder without git), filling what the side column leaves; the others in that column, top to
- * bottom (Files above Notes), each can be minimized to the top bar; the column is as wide as
- * Files' tree, wider while Notes is in it, and gives way first. With one (Notes, without folder),
- * level 1 shows it as full screen does and there is no level 2.
+ * bottom, each can be minimized to the top bar; the column is as wide as Files' sidebar, wider
+ * while Notes is in it, and gives way first. With one (Notes, without folder), level 1 shows it
+ * as full screen does and there is no level 2.
  */
 export interface ProjectTiles {
     /** In the order of their shortcuts, as the palette and the row list them. */
@@ -50,21 +50,22 @@ function tilesOf(panels: readonly PanelDefinition[], main = panels[0]): ProjectT
     };
 }
 
-function tilesMeeting(met: (need: PanelNeed) => boolean, main?: PanelDefinition): ProjectTiles {
+/** The panels of a project with a folder or without one (`needs`), `main` on the left. */
+function tilesWith(folder: boolean, main?: PanelDefinition): ProjectTiles {
     return tilesOf(
-        PANELS.filter((panel) => !panel.needs || met(panel.needs)),
+        PANELS.filter((panel) => !panel.needs || folder),
         main,
     );
 }
 
 /** One value per kind of project, so the panels of a project keep their identity across renders. */
 const TILES = {
-    repository: tilesMeeting(() => true),
+    repository: tilesWith(true),
     // notes first, the files a tree beside, which opens a file full screen
-    plain: tilesMeeting((need) => need === 'folder', notesPanel),
+    plain: tilesWith(true, notesPanel),
     // a folder in a stopped WSL distro: its Start panel in place of the folder's, Notes beside
     stopped: tilesOf([startPanel, notesPanel]),
-    none: tilesMeeting(() => false),
+    none: tilesWith(false),
 };
 
 /**

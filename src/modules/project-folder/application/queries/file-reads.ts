@@ -1,4 +1,10 @@
-import { type UseQueryResult, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+    type QueryClient,
+    type UseQueryResult,
+    useQueries,
+    useQuery,
+    useQueryClient,
+} from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { errorToast, useShowToast } from '@/shared/ui/toasts';
@@ -10,7 +16,7 @@ import type {
     FileDiffRequest,
     ImageSource,
 } from '../../domain/project-folder.types';
-import { foldersToRead } from '../../domain/tree/file-tree';
+import { foldersToRead, pathsBelow } from '../../domain/tree/file-tree';
 import { type ProjectFolderPort, useProjectFolderPort } from '../project-folder.port';
 import { projectFolderKeys } from './project-folder-keys';
 
@@ -34,22 +40,54 @@ function directoriesRead(results: readonly UseQueryResult<Directory>[]) {
 }
 
 /**
+ * A folder's newest read, whatever deleted files it laid in: what shows while the read with the
+ * snapshot's is on its way, so a deletion coming or going never empties the tree.
+ */
+function newestRead(
+    queryClient: QueryClient,
+    folderId: string,
+    path: string,
+): Directory | undefined {
+    const reads = queryClient
+        .getQueryCache()
+        .findAll({ queryKey: projectFolderKeys.directoryReads(folderId, path) });
+    let newest: (typeof reads)[number] | undefined;
+    for (const read of reads) {
+        if (read.state.data === undefined) continue;
+        if (!newest || read.state.dataUpdatedAt > newest.state.dataUpdatedAt) newest = read;
+    }
+    return newest?.state.data as Directory | undefined;
+}
+
+/**
  * What the open folders of the tree hold, those that show: the root, and each open folder inside
  * an open folder, once that one is read. Each folder is read on its own, so opening one reads only
- * it. The backend keeps the list of files: a change on disk asks again, and only a file added or
- * removed makes it read the list again.
+ * it, with the files deleted below it that the snapshot shows (`deleted`, sorted) laid in; with the
+ * tree's filter (`only`), only the open folders it shows; and only while the tree shows
+ * (`enabled`). The backend keeps the list of files: a change on disk asks again, and only a file
+ * added or removed makes it read the list again.
  */
-export function useTreeDirectories(folderId: string, open: ReadonlySet<string>) {
+export function useTreeDirectories(
+    folderId: string,
+    open: ReadonlySet<string>,
+    deleted: readonly string[],
+    only: ((path: string) => boolean) | null,
+    enabled: boolean,
+) {
     const port = useProjectFolderPort();
     const queryClient = useQueryClient();
+    const keyOf = (path: string) =>
+        projectFolderKeys.directory(folderId, path, pathsBelow(deleted, path));
     // the folders read so far say which open folders show: one read brings the next
-    const paths = foldersToRead(open, (path) =>
-        queryClient.getQueryData<Directory>(projectFolderKeys.directory(folderId, path)),
-    );
+    const shown = (path: string) =>
+        queryClient.getQueryData<Directory>(keyOf(path)) ?? newestRead(queryClient, folderId, path);
+    const paths = foldersToRead(open, shown, only);
     const { data, error } = useQueries({
         queries: paths.map((path) => ({
-            queryKey: projectFolderKeys.directory(folderId, path),
-            queryFn: () => port.getDirectory(folderId, path),
+            queryKey: keyOf(path),
+            queryFn: () => port.getDirectory(folderId, path, pathsBelow(deleted, path)),
+            placeholderData: () => newestRead(queryClient, folderId, path),
+            enabled,
         })),
         combine: directoriesRead,
     });

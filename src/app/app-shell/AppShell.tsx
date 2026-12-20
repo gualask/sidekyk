@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { NoteReferencesProvider, newNoteTarget, notesPanel, useCaptures } from '@/modules/notes';
 import {
-    changesPanel,
     filesPanel,
     useFolderKind,
     useReadFolderAgain,
@@ -54,7 +53,8 @@ export function AppShell() {
         project && !folderKind.waiting
             ? projectTiles(folderKind.stopped ? 'stopped' : folderKind.kind)
             : null;
-    const hasChanges = tiles?.panels.includes(changesPanel) ?? false;
+    // a repository on screen: its facts in the top bar, a file from the palette in its main tile
+    const repository = tiles !== null && !folderKind.stopped && folderKind.kind === 'repository';
     // how the project lays out its tiles: which wait in the top bar, the side column's split
     const [layout, changeLayout] = useProjectLayout(project?.id ?? null);
     const nav = useNavigation({
@@ -121,7 +121,7 @@ export function AppShell() {
         project,
         folder,
         tiles,
-        hasChanges,
+        repository,
         stopped: folderKind.stopped,
         nav,
         enter: entry.enter,
@@ -198,7 +198,7 @@ export function AppShell() {
                             : []
                     }
                     onRestore={nav.restore}
-                    facts={level >= 1 && hasChanges}
+                    facts={level >= 1 && repository}
                     onShowFolder={entry.showFolder}
                     onEditFolders={() => dialogs.setEditing(project)}
                     onSwitchBranch={() => dialogs.setBranching(folder)}

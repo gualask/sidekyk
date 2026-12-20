@@ -1,26 +1,14 @@
-import { IconFolder, IconGitCompare } from '@tabler/icons-react';
+import { IconFolder } from '@tabler/icons-react';
 import { definePanel } from '@/shared/panels/panel';
-import { FILES_TREE_WIDTH } from './interfaces/files/tree/tree-layout';
+import { FILES_SIDEBAR_WIDTH } from './interfaces/files/sidebar-layout';
 
-export const changesPanel = definePanel({
-    id: 'changes',
-    title: 'panel.changes',
-    icon: IconGitCompare,
-    needs: 'repository',
-    load: () => import('./interfaces/changes/ChangesWorkspace'),
-    pick: (module) => module.ChangesWorkspace,
-    summary: {
-        load: () => import('./interfaces/summary/ChangesSummary'),
-        pick: (module) => module.ChangesSummary,
-    },
-});
-
+/** Files, the one panel of a folder's files: their changes and their tree, and the viewer. */
 export const filesPanel = definePanel({
     id: 'files',
     title: 'panel.files',
     icon: IconFolder,
     needs: 'folder',
-    tileMinWidth: FILES_TREE_WIDTH.min,
+    tileMinWidth: FILES_SIDEBAR_WIDTH.min,
     load: () => import('./interfaces/files/FilesWorkspace'),
     pick: (module) => module.FilesWorkspace,
     summary: {

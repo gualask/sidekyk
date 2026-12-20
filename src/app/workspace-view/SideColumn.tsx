@@ -14,26 +14,29 @@ import type { PanelDefinition, PanelProps } from '@/shared/panels/panel';
 import { trackDrag } from '@/shared/ui/pointer-drag';
 import { SidebarSplitter } from '@/shared/ui/SidebarSplitter';
 import { useSidebarWidth } from '@/shared/ui/sidebar-width';
-import { MAIN_TILE_MIN_WIDTH, SIDE_WIDTH, sideMinWidth, TILE_GAP } from './tile-layout';
+import { MAIN_TILE_MIN_WIDTH, type SideWidth, sideMinWidth, TILE_GAP } from './tile-layout';
 
 /** The least height a tile of the column keeps while the splitter between them is dragged. */
 const TILE_MIN_HEIGHT = 96;
 
 /**
  * The side column of a project's panels, top to bottom, those not minimized (at least one). Its
- * width is one setting (`SIDE_WIDTH`), at least the widest least width of its tiles; the splitter
+ * width is one setting (`sideWidth`), at least the widest least width of its tiles; the splitter
  * before it drags it, a double click fits what its tiles need (as their panels tell, `tileFit`)
  * or, when none tells, goes back to the default. The splitter between two tiles shares their
  * height (`split`, the upper's share). Each tile keeps its place in the tree, so minimizing one
  * never mounts the other again.
  */
 export function SideColumn({
+    width: sidebarWidth,
     panels,
     shown,
     split,
     onSplit,
     tile,
 }: {
+    /** The setting the column's width is (`sideWidth`). */
+    width: SideWidth;
     /** Every panel of the column, in its order. */
     panels: readonly PanelDefinition[];
     /** Those not minimized. */
@@ -43,7 +46,7 @@ export function SideColumn({
     tile: (panel: PanelDefinition, tileFit: PanelProps['tileFit']) => ReactNode;
 }) {
     const min = sideMinWidth(shown);
-    const width = useSidebarWidth(SIDE_WIDTH.sidebar, { initial: SIDE_WIDTH.initial, min });
+    const width = useSidebarWidth(sidebarWidth.sidebar, { initial: sidebarWidth.initial, min });
     const [box, setBox] = useState<HTMLElement | null>(null);
     const column = useMemo(() => ({ current: box }), [box]);
     const { tileFits, fitting } = useTileFits(panels, shown);

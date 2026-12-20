@@ -80,8 +80,14 @@ pub trait Folders: Send + Sync {
         request: &CommitFileDiffRequest,
     ) -> anyhow::Result<UnifiedDiff>;
 
-    /// What a folder of a project's folder holds, from its files in memory; `""` is the root.
-    fn directory(&self, info: &FolderInfo, path: &str) -> anyhow::Result<Directory>;
+    /// What a folder of a project's folder holds, from its files in memory; `""` is the root. The
+    /// files deleted below it that the list of changes shows (`deleted`) are laid in.
+    fn directory(
+        &self,
+        info: &FolderInfo,
+        path: &str,
+        deleted: &[String],
+    ) -> anyhow::Result<Directory>;
 
     /// The files of a project's tree by their last change on disk, newest first.
     fn recent_files(&self, info: &FolderInfo) -> anyhow::Result<RecentFiles>;

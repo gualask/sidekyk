@@ -33,7 +33,7 @@ interface PanelMatch {
     highlights: Highlight[];
 }
 
-/** A file of the project searched: one git lists, or one deleted that Changes lists. */
+/** A file of the project searched: one git lists, or one deleted that the list has. */
 interface FileMatch {
     path: string;
     /** Null when it did not change. */

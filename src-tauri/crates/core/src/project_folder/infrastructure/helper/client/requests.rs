@@ -117,9 +117,21 @@ impl Folders for AgentFolders {
         )
     }
 
-    fn directory(&self, info: &FolderInfo, path: &str) -> anyhow::Result<Directory> {
-        let (repository, path) = (info.clone(), path.to_string());
-        self.call(Request::Directory { repository, path }, &nothing)
+    fn directory(
+        &self,
+        info: &FolderInfo,
+        path: &str,
+        deleted: &[String],
+    ) -> anyhow::Result<Directory> {
+        let (repository, path, deleted) = (info.clone(), path.to_string(), deleted.to_vec());
+        self.call(
+            Request::Directory {
+                repository,
+                path,
+                deleted,
+            },
+            &nothing,
+        )
     }
 
     fn recent_files(&self, info: &FolderInfo) -> anyhow::Result<RecentFiles> {

@@ -77,7 +77,7 @@ impl Folders for Told {
     ) -> anyhow::Result<UnifiedDiff> {
         unreachable!()
     }
-    fn directory(&self, _: &FolderInfo, _: &str) -> anyhow::Result<Directory> {
+    fn directory(&self, _: &FolderInfo, _: &str, _: &[String]) -> anyhow::Result<Directory> {
         unreachable!()
     }
     fn recent_files(&self, _: &FolderInfo) -> anyhow::Result<RecentFiles> {

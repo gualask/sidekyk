@@ -196,7 +196,7 @@ export function fixtureProjectFolder(
             const diff = commitFileDiff(large(folderId), request);
             return request.wholeFile ? wholeFileDiff(diff) : diff;
         },
-        getDirectory: async (folderId, path) => tree(folderId).directory(path),
+        getDirectory: async (folderId, path, deleted) => tree(folderId).directory(path, deleted),
         // the changed files the newest, as an agent just wrote them
         getRecentFiles: async (folderId) => {
             const fresh =

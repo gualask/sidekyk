@@ -1,6 +1,6 @@
 import { type ComponentProps, useCallback, useMemo } from 'react';
 import { INBOX_BOOK, notesPanel, notesTarget } from '@/modules/notes';
-import { changesPanel, filesPanel, fileTarget, useShownFile } from '@/modules/project-folder';
+import { filesPanel, fileTarget, useShownFile } from '@/modules/project-folder';
 import type { ProjectList } from '@/modules/projects';
 import type { loadCommandPalette, PaletteActions, PaletteBook } from '@/modules/search';
 import { type Translator, useTranslation } from '@/shared/i18n';
@@ -31,7 +31,7 @@ export function usePaletteContent({
     project,
     folder,
     tiles,
-    hasChanges,
+    repository,
     stopped,
     nav,
     enter,
@@ -44,8 +44,8 @@ export function usePaletteContent({
     project: ProjectInfo | null;
     folder: ProjectFolder | null;
     tiles: ProjectTiles | null;
-    /** The project's panels have Changes. */
-    hasChanges: boolean;
+    /** The folder on screen is a repository. */
+    repository: boolean;
     /** The folder's WSL distro is stopped. */
     stopped: boolean;
     nav: Navigation;
@@ -55,7 +55,7 @@ export function usePaletteContent({
     revealInboxNote: (note: string | null) => void;
 }): PaletteContent {
     const i18n = useTranslation();
-    const { level, panel, zoom, show, fullScreenPanels, openFullScreen } = nav;
+    const { level, zoom, show, fullScreenPanels, openFullScreen } = nav;
     // a project's own, at its panels
     const panels = useMemo(() => offeredPanels(fullScreenPanels, i18n), [fullScreenPanels, i18n]);
     // the file shown, whose lines found come first: worked out only while the palette is open
@@ -77,11 +77,11 @@ export function usePaletteContent({
             const next = panelById(id);
             if (next) openFullScreen(next);
         },
-        // as a file picked in the tree: in Changes when the project has it and Files is not full
-        // screen, else in Files full screen, its tile being the tree alone
+        // in Files: a repository's where it is, its main tile or full screen; a folder without
+        // git's full screen, its tile being the tree alone
         openFile: (path, find) => {
-            const asked = fileTarget(path, null, find ?? null);
-            if (hasChanges && !(level === 2 && panel === filesPanel)) show(changesPanel.id, asked);
+            const asked = fileTarget(path, find ?? null);
+            if (repository) show(filesPanel.id, asked);
             else if (tiles?.panels.includes(filesPanel)) zoom(2, filesPanel, asked);
         },
         // in Notes, at the same zoom; at all projects, an Inbox note in its column, a project's

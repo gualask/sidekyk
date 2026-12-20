@@ -19,12 +19,13 @@ pub use activity::load_commit_activity;
 pub use branches::{load_branches, switch_branch};
 pub use commits::{load_commit_file_diff, load_commit_files, load_recent_commits};
 pub use contracts::{
-    AreaLines, Branch, BranchSwitch, ChangeKind, ChangedFile, ChangesIgnoringWhitespace,
-    CommitActivity, CommitFileDiffRequest, CommitFiles, CommitRequest, FileDiffRequest,
-    FileVersion, RecentCommits, RepositorySnapshot, RepositorySummary, UnifiedDiff,
+    AreaLines, Branch, BranchSwitch, ChangeArea, ChangeKind, ChangedFile,
+    ChangesIgnoringWhitespace, CommitActivity, CommitFileDiffRequest, CommitFiles, CommitRequest,
+    FileDiffRequest, FileVersion, RecentCommits, RepositorySnapshot, RepositorySummary,
+    UnifiedDiff,
 };
 #[cfg(test)]
-pub use contracts::{ChangeArea, Commit, CommitRef, CommitRefKind};
+pub use contracts::{Commit, CommitRef, CommitRefKind};
 pub use diff::load_file_diff;
 pub use snapshot::{load_snapshot, load_summary};
 pub use version::{load_blob_image, load_blob_size, load_version_text, VersionText};

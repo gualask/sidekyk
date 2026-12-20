@@ -19,6 +19,7 @@ import {
     useSettingsWhenRead,
 } from '@/modules/settings';
 import type { CommitsPlace } from '@/shared/git/commits-place';
+import type { RepositoryView } from '@/shared/git/repository-view';
 import { createTranslator, detectLocale, formatTag, TranslationProvider } from '@/shared/i18n';
 import type { NoteLines } from '@/shared/notes/note-lines';
 import type { ProjectInfo } from '@/shared/projects/project-info';
@@ -101,9 +102,10 @@ function TranslationBridge({ children }: { children: ReactNode }) {
 }
 
 /**
- * What the Changes and Files panels take from the settings, which they cannot import: the view a
- * diff opens in, the one a file with a preview opens in, the copy template, the scrollbar's width,
- * how long lines show and where the recent commits are, the defaults until the settings are read.
+ * What the Files panel takes from the settings, which it cannot import: the view a diff opens in,
+ * the one a file with a preview opens in, the copy template, the scrollbar's width, how long lines
+ * show, where the recent commits are, how a repository's files are listed and whether its tree
+ * shows only the changed ones, the defaults until the settings are read.
  * Read at startup alongside the projects, from the backend's memory, so the first diff asks for
  * the right view.
  */
@@ -120,6 +122,12 @@ function ProjectFolderSettingsBridge({ children }: { children: ReactNode }) {
             commitsPlace: settings?.commitsPlace ?? DEFAULT_VIEW_SETTINGS.commitsPlace,
             setCommitsPlace: (commitsPlace: CommitsPlace) =>
                 change((current) => ({ ...current, commitsPlace })),
+            repositoryView: settings?.repositoryView ?? DEFAULT_VIEW_SETTINGS.repositoryView,
+            setRepositoryView: (repositoryView: RepositoryView) =>
+                change((current) => ({ ...current, repositoryView })),
+            onlyChanged: settings?.onlyChanged ?? DEFAULT_VIEW_SETTINGS.onlyChanged,
+            setOnlyChanged: (onlyChanged: boolean) =>
+                change((current) => ({ ...current, onlyChanged })),
         }),
         [settings, change],
     );

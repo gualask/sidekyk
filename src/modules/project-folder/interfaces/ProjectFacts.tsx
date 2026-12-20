@@ -17,7 +17,7 @@ export function ProjectFacts({
 }: {
     /** The project's folder on screen. */
     folder: ProjectFolder;
-    /** The Changes panel shows the folder, and its snapshot brings the facts. */
+    /** Files shows the repository, and its snapshot brings the facts. */
     fromSnapshot: boolean;
     onSwitchBranch: () => void;
 }) {

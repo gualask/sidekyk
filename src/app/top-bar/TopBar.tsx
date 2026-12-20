@@ -56,7 +56,7 @@ export function TopBar({
     /** The panels waiting in the top bar, at a project's panels. */
     minimized: readonly PanelDefinition[];
     onRestore: (panel: PanelDefinition) => void;
-    /** A project's panels are on screen, Changes among them: its snapshot has the facts. */
+    /** A repository's panels are on screen: Files' snapshot has the facts. */
     facts: boolean;
     /** Shows another folder of the project on screen. */
     onShowFolder: (folderId: string) => void;

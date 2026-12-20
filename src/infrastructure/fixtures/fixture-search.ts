@@ -120,7 +120,7 @@ export function fixtureFileMatches(
 ): FileMatches {
     const found: FileMatches = { files: [], more: 0 };
     const marks = marksByPath(files.changed);
-    // a deleted file is not in the tree, but Changes lists it
+    // a deleted file is not among the tree's files, but the list has it
     const deleted = files.changed
         .filter((file) => file.kind === 'deleted' && !files.paths.includes(file.path))
         .map((file) => file.path);

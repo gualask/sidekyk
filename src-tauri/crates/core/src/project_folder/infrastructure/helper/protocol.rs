@@ -80,6 +80,7 @@ pub enum Request {
     Directory {
         repository: FolderInfo,
         path: String,
+        deleted: Vec<String>,
     },
     RecentFiles {
         repository: FolderInfo,
@@ -263,6 +264,7 @@ mod tests {
                     name: "r".into(),
                 },
                 path: "src".into(),
+                deleted: vec!["src/gone.ts".into()],
             },
         };
         write_frame(&mut stream, &request).unwrap();
@@ -281,7 +283,10 @@ mod tests {
         let mut input = stream.as_slice();
         let read: RequestFrame = read_frame(&mut input).unwrap().unwrap();
         assert_eq!(read.id, 7);
-        assert!(matches!(read.request, Request::Directory { path, .. } if path == "src"));
+        assert!(matches!(
+            read.request,
+            Request::Directory { path, deleted, .. } if path == "src" && deleted == ["src/gone.ts"]
+        ));
         let changed: Message = read_frame(&mut input).unwrap().unwrap();
         assert!(matches!(
             changed,

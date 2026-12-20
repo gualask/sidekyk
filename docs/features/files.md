@@ -1,30 +1,43 @@
 # Files
 
-The project's tree and the view of any file in it; Recent, its files by last
-change.
+The one panel of a folder's files: a sidebar, a repository's changes as a list (`changes.md`) or
+its tree, any other folder's tree or Recent (`recent.md`), and the viewer beside it.
 
 ## Behaviour
 
-- Tree as VS Code's: folders first, compact folders, change colors (amber, green new; a folder takes
-  the strongest) with words in the tooltip, never a horizontal scrollbar; collapse-all.
+- Sidebar header: a title ("8 changed" in the list and the filtered tree, a file in two groups
+  counted once; "Files" in the whole tree; "Recent"), the view switch as icons, in a repository's
+  tree the filter (on/off), in the tree collapse-all; switch and filter hidden while a commit is
+  open (`history.md`). One width for every view, in a tile and full screen.
+- A repository's view (list or tree) and filter: one choice for the app, in the settings
+  (`repositoryView`, `onlyChanged`), changed only from the panel; first run the list, the filter
+  on. A folder without git: tree or Recent per project for the session.
+- Tree as VS Code's: folders first, compact folders, change colors (amber, green new; a file takes
+  its working tree's change, a folder the strongest inside) with words in the tooltip, never a
+  horizontal scrollbar; collapse-all. No staging mark: the list tells the area.
+- Deleted files in their folder, struck through in red; a folder deleted whole shows as a folder
+  holding them; a folder holding only deletions takes the modified color.
+- Filter on: only the changed files and the folders above them, compacted as in the whole tree;
+  ignored entries and a large folder's count of the rest hidden; a clean repository says "No
+  changes". The folders holding changes open as the project's tree first shows in the session and
+  as the filter turns on; otherwise each keeps its state across the filter.
 - What the rules hide shows dimmed, as in VS Code (`--ui-text-muted`, "ignored" in the tooltip).
   An opened ignored folder lists what it holds, all dimmed, no compact folders (that would read
   every folder listed). Ignored files open in the viewer; the palette, Recent and the searches
   leave them out, as VS Code's search does.
-- In a tile the tree alone: a file picked shows in Changes, or without git in Files full screen
-  (click, `Space`, `↵`; `j`/`k` move the file `↵` opens); full screen tree and viewer.
-- One selection for both panels, as VS Code's explorer follows the editor: Changes
-  selects the file in its list, Files reveals it. A commit's file leaves the tree alone.
-- File view: files of the tree, ignored ones included, the first 2 MiB, notices for binary, link
-  and submodule, links never followed; the same rows and copy as diffs. Markdown, SVG and images
+- A repository's Files is the main tile, sidebar and viewer; a folder without git's tile is the
+  tree alone, a file picked opening Files full screen (click, `Space`, `↵`; `j`/`k` move the file
+  `↵` opens). In a tile a file moved to is the one shown; full screen `↵` opens it.
+- One selection across views, as VS Code's explorer follows the editor: the list selects the file,
+  the tree reveals it (a deleted one too), Recent selects it; switching view keeps it. A file
+  picked in the tree opens its working tree's diff when staged and changed again. The filter
+  turned on with an untouched file open keeps it in the viewer, no row selected, `j`/`k` from the
+  top. "Show in tree" on the open file of the list: the tree, the file revealed (the filter off
+  for an untouched one). A commit's file leaves the tree alone.
+- Viewer: a change in the diff's view (`changes.md`), an untouched file as its text ("Unchanged"
+  in a repository): files of the tree, ignored ones included, the first 2 MiB, notices for binary,
+  link and submodule, links never followed; the same rows and copy as diffs. Markdown, SVG and images
   show as they read too (`previews.md`).
-- Recent, with or without git: an icon in the header switches the tree for the files
-  by last change on disk, newest first, as VS Code's Source Control switches tree and list; kept
-  per project for the session. Headings as a file manager by date modified: Today, Yesterday,
-  Previous 7 days, Previous 30 days, Earlier, each with its count. A row: name, its folder muted,
-  the time (`14:32` today and yesterday, `Mon 18:05` in the week, then the date, with its year when
-  not this one); the whole date and a change's word in the tooltip; a change colors the name as in
-  the tree. Keys, picking and the tile as the tree's. Files deleted are not listed.
 - A folder without git: no change colors. Dimmed: what `.gitignore` and `.ignore`
   files say (each for its folder and below, `.ignore` first) and git's global excludes. VCS
   folders and OS files never show, with or without git (Decisions). Dot files show. After a
@@ -49,7 +62,11 @@ change.
   while the tree is kept, and on Linux watched (`WatchedFolders::add_opened`).
 - `FileTree` (Rust) sorts as VS Code (folders first, case ignored, numbers by value) and resolves
   compact folders; `get_directory` serves one folder from memory, at most 10,000 entries plus a
-  count. Measured (release, warm cache): a 4,365-file Rust repository 49 ms with git, walked
+  count, with the deleted paths below it that the list's snapshot has laid in (`FileTree::directory`:
+  order, compaction and limit as any entry's; a path the tree has, or under an ignored folder,
+  skipped). A folder's query is keyed by those paths: a deletion coming or going reads again only
+  the folders above it, the newest read shown meanwhile. The filter reads nothing: it hides rows
+  by the change marks (`treeRows`). The tree reads only while it shows. Measured (release, warm cache): a 4,365-file Rust repository 49 ms with git, walked
   22 ms; a folder 3 µs; Sidekyk 18 ms with git, walked 6 ms. The ignored list runs beside the
   others, in parallel.
 - Only the tree of the project on screen is cached, read on first request, never at level 0. A
@@ -58,24 +75,17 @@ change.
   (`FileTree::ignored_changes`, no git run); a batch marked while hidden and a project switch
   too. Changes to ignored paths alone go as `ignored: true` (`architecture.md`, Data flow). A read
   racing a change is not kept. Without git the same: walked again, not patched from batches.
-- `get_recent_files`: the tree's files (the cached list) timed by
-  `FolderBackend::modified_times`: `lstat` in parallel (8 threads, one below 1,024 files), each
-  folder on the way checked once against links (a link's own time, never followed), sorted newest
-  first, path order within a time; at most 10,000 plus a count. Read only while Recent shows,
-  again at any change on disk and when the window shows after one; grouped as of the read, no
-  timer. Measured (release, warm cache): a 4,366-file Rust repository 4.2 ms (JSON included);
-  200,000 files of `~/Library` 230-250 ms warm, 1.45 s cold, 1.5 MB of JSON; `file_stamp` per file
-  on one thread 2.9 s.
 - `get_file_content`: files of the tree, ignored ones included (`FileTree::shows_file`).
   `read_entry` refuses a path through a linked folder, gives a link's target unfollowed, a
   submodule as a folder, a file's first 2 MiB cut at a whole line (binary by NUL).
-- Shared selection (`domain/selection.ts`, one per project): a changed file by key, or a tree path
-  shown as a change while it is one.
+- Selection (`domain/selection.ts`, one per project, kept for the session): a changed file by key,
+  or a path shown as a change while it is one, the first in the list's order (`changeOf`).
 
 ## Decisions
 
 - Tree from `git ls-files`, what `.gitignore` hides dimmed as VS Code's explorer
-  (`explorer.excludeGitIgnore` off); deleted tracked files left out (Changes lists them). Ignored
+  (`explorer.excludeGitIgnore` off); deleted tracked files laid in from the snapshot at each
+  folder's read, so tree and list agree by construction, with no git run more. Ignored
   entries at their top only, read further when opened, as Zed loads ignored folders: a
   `node_modules/` costs one entry until opened. A read-only tree on the virtualizer, no tree
   library. The backend keeps the list and serves the open folders, so the payload is what is open.
@@ -85,14 +95,6 @@ change.
   `--files`) 10-25% slower; one thread 3-13x slower.
 - A folder without git walked again on a file added or removed, as `ls-files` runs
   again: one path for both kinds, until a measure asks otherwise.
-- Recent from the disk's times, not the watcher: only the project on screen is
-  watched, and an agent works while the window is hidden or another project shows; the times hold
-  whatever writes, across restarts, at no cost in the background. Costs: a file copied or unpacked
-  with its old time (`cp -p`, `unzip`) shows as old, a deleted one leaves no trace. Not the tree
-  sorted by date modified (VS Code's `explorer.sortOrder: "modified"`): a folder sorts by its own
-  time, which changes only when an entry comes or goes, and touched files stay in closed folders.
-  Computed whole at each read: a batch patching the times is left until the cost shows (in the
-  worst case it is below the walk a folder without git already does again on a file added).
 - Rules as Zed (every `.gitignore` it meets); never shown (`project_folder::domain::ALWAYS_HIDDEN`): version
   control's own folders (`.git`, `.hg`, `.svn`, `.jj`, `.sl`, `.repo`, `CVS`) and the files the
   OS leaves (`.DS_Store`, `Thumbs.db`).

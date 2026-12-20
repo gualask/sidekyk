@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 /// (`Highlight` in `src/shared/format/highlight-parts.ts`).
 pub type Highlight = [u32; 2];
 
-/// How a file found changed, as the Files panel colors it; the strongest when it changed in both
-/// areas.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+/// How a file found changed, as the Files panel colors it: as the working tree has it when it
+/// changed in both areas.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ChangeMark {
     Deleted,

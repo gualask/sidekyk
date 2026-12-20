@@ -56,7 +56,7 @@ export function useAppNoteReferences({
                   folder: shown,
                   search: async (query: string) => {
                       const found = await search(shown, query);
-                      // a file deleted, which Changes still lists, is no longer there to open
+                      // a file deleted, which the list still has, is no longer there to open
                       return found.files
                           .filter((file) => file.mark !== 'deleted')
                           .map(({ path, highlights }) => ({ path, highlights }));
@@ -67,7 +67,7 @@ export function useAppNoteReferences({
             filesOf: (book) => (book === projectId ? files : null),
             openFile: (book, path, lines) => {
                 if (book !== projectId) return;
-                const target = fileTarget(path, null, null, lines);
+                const target = fileTarget(path, null, lines);
                 holding(book, shown, path)
                     .then((held) => {
                         const now = onScreen.current;

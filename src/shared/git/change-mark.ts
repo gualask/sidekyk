@@ -1,6 +1,6 @@
 /**
- * How a file changed, the strongest of its areas (an edit over a new file over a deletion), as the
- * tree and the palette mark it. The backend's search sends it (`ChangeMark` in
+ * How a file changed, as the working tree has it when it changed in both areas, as the tree and
+ * the palette mark it. The backend's search sends it (`ChangeMark` in
  * `src-tauri/crates/core/src/project_folder/domain/search/contracts.rs`).
  */
 import type { MessageKey } from '@/shared/i18n';

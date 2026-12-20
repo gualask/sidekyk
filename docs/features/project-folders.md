@@ -5,7 +5,7 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
 
 ## Behaviour
 
-- One on screen: Changes and Files show the folder on screen; Notes the project's.
+- One on screen: Files shows the folder on screen; Notes the project's.
   With several, the breadcrumb gains a step, `All projects / Shop / api ▾`: its menu lists the
   folders, each with its branch and changes (read when it opens, never starting a stopped WSL
   distro), the one on screen checked; a pick shows it at the same zoom; "Edit folders…" last.
@@ -16,7 +16,7 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
   `FOLDER_COLUMNS`). The project's order, the first
   chosen: `↵ ↵` is always the first, `↵ ↓ ↵` the second. `Esc` leaves everything as it was. What names the folder enters it at once
   (`sidekyk <folder>`), and so does a project of one folder.
-- Changes clean while another repository of the project has changes: "web: 3 files changed →"
+- A clean repository while another of the project has changes: "web: 3 files changed →"
   under "Nothing to review", a click shows it. Read once as it shows, no watcher.
 - Level 0 row of several folders: their names under the project's (the branch and changes of
   each in the tooltip), the lines not committed in its repositories added up beside them, their
@@ -34,7 +34,7 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
   api and web): "Projects holds 4 repositories: api, billing, docs (in Docs), …", and what it
   becomes: One project (its repositories no project has, the default), A project each ("Create 2
   projects", the name taken from each), Just the folder. Taken silently, it would be a project
-  without git: no Changes, nothing said.
+  without git: no changes shown, nothing said.
 - `sidekyk <parent>` of the same kind opens New project on it at level 0 instead of adding a
   project without git.
 

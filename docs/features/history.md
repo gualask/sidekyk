@@ -9,17 +9,18 @@ Sidekyk makes.
   colors (HEAD's the accent, the upstream's its own, a merged branch's in turn); refs named: the
   branch checked out, its upstream, the tags (other branches left out, as VS Code's default
   `scm.graph.badges`); 50 a page, the next read as the list nears its end. A
-  commit's files replace the list until `×`/`Esc`; a merge's are what it brought to its first
+  commit's files, as a list, replace the sidebar's view, the list or the tree, until `×`/`Esc`
+  (the view switch and the filter hidden meanwhile); a merge's are what it brought to its first
   parent.
 - The graph grows with its lanes, as VS Code's (whose rows have no lane limit), up to a third of
   the row; lanes past it are cut, so the subject keeps two thirds.
 - Two places, the section's heading button moving it, the setting `commitsPlace` keeping it: at
-  the bottom of the list (default), 40% of its height, one line a commit as VS Code's: subject and
+  the bottom of the sidebar (default), 40% of its height, one line a commit as VS Code's: subject and
   how long ago, nothing else competing for the width; the lane's color tells the branch. A
   tooltip (500 ms) reads the row whole: the subject on as many lines as it takes, hash, author,
   date to the minute (`15 nov 2026, 08:42`), refs as labels, a branch's icon in its lane's color
   (as VS Code's pills) to tie the name to the line; the details are a click away, in the list. One Base UI tooltip for every
-  row (detached triggers), in the menus' style; the native `title` was unreadable. Or under the list and the viewer, the panel's whole width,
+  row (detached triggers), in the menus' style; the native `title` was unreadable. Or under the sidebar and the viewer, the panel's whole width,
   40% of its height: refs as labels (a branch, the upstream's cloud, a tag), author and hash in
   columns too. The commit → files → diff path stays on screen either way; a full-page
   graph (Zed's opens as a tab) would cover the diff.

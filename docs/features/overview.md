@@ -29,9 +29,10 @@ project is: `projects.md`; the levels: `workspace.md`.
   summary (`load_summary`: status + numstat vs HEAD, new files counted not read, 52 ms on
   a 4,366-file Rust repository), read when level 0 shows, and on show only if older than 30 s; inactive caches expire
   (`gcTime`).
-- Row parts: each panel's summary fills `lead` (under the name) or `end` (`SummaryPart`): Changes
-  both, Files `lead` without git (`FilesSummary`), Notes `end` without a repository (open notes,
-  `NotesSummary`; `notes.md`). Only the project's panels' summaries show.
+- Row parts: each panel's summary fills `lead` (under the name) or `end` (`SummaryPart`): Files
+  both for a repository or a project of several folders (`ChangesSummary`), else `lead`, the
+  folder's path (`FilesSummary`); Notes `end` without a repository (open notes, `NotesSummary`;
+  `notes.md`). Only the project's panels' summaries show.
 - Week of commits (`get_commit_activity`): `git log --since=@<local midnight 6 days ago>
   --no-merges --shortstat -n 501 HEAD`, `LC_ALL=C`, at most 500 commits and 256 KiB, summed by
   local day in the frontend (`activityDays`). Keyed by HEAD and first day, outside the repository's

@@ -13,28 +13,22 @@ export interface FileLines {
 }
 
 /**
- * What Changes or Files is asked to show: a file by its path, which Changes shows as a change
- * when it is one, on one of its hunks or on its first, and maybe with a text to look for in it;
- * or, in Files, on some of its lines, marked.
+ * What Files is asked to show: a file by its path, a change when it is one, maybe with a text to
+ * look for in it (the palette's), or some of its lines marked (a note's).
  */
 export interface Shown {
     path: string;
-    hunk: number | null;
     find: FileFindAt | null;
     lines: FileLines | null;
 }
 
-/**
- * Asks Changes or Files to show a file, at one of its hunks if it changed, or at a text in it, or
- * (Files) at some of its lines.
- */
+/** Asks Files to show a file, at a text in it, or at some of its lines. */
 export function fileTarget(
     path: string,
-    hunk: number | null = null,
     find: FileFindAt | null = null,
     lines: FileLines | null = null,
 ): PanelTarget {
-    const shown: Shown = { path, hunk, find, lines };
+    const shown: Shown = { path, find, lines };
     return { key: JSON.stringify(shown) };
 }
 
@@ -64,8 +58,6 @@ function isShown(value: unknown): value is Shown {
     if (typeof value !== 'object' || value === null) return false;
     const lines = 'lines' in value ? value.lines : undefined;
     if (lines !== null && !isLines(lines)) return false;
-    const hunk = 'hunk' in value ? value.hunk : undefined;
-    if (hunk !== null && typeof hunk !== 'number') return false;
     const find = 'find' in value ? value.find : undefined;
     if (find !== null && !isFind(find)) return false;
     return 'path' in value && typeof value.path === 'string';

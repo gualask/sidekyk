@@ -11,7 +11,7 @@ use sidekyk_core::project_folder::domain::repository::{
 };
 use sidekyk_core::project_folder::domain::syntax::{SyntaxColors, SyntaxRequest};
 use sidekyk_core::project_folder::domain::{
-    Directory, FileContent, FileStamp, FolderKind, RecentFiles,
+    checked_path, Directory, FileContent, FileStamp, FolderKind, RecentFiles,
 };
 use sidekyk_core::shared::error::AppError;
 
@@ -156,14 +156,19 @@ pub(crate) async fn get_commit_file_diff(
 }
 
 #[tauri::command]
-/// What a folder of a project holds, for the Files panel's tree; `""` is the root.
+/// What a folder of a project holds, for the Files panel's tree; `""` is the root. The files
+/// deleted below it that the list of changes shows (`deleted`) are laid in.
 pub(crate) async fn get_directory(
     app: tauri::AppHandle,
     folder_id: String,
     path: String,
+    deleted: Vec<String>,
 ) -> Result<Directory, AppError> {
     reading("get_directory", app, move |reads| {
-        reads.directory(&folder_id, &path)
+        for file in &deleted {
+            checked_path(file)?;
+        }
+        reads.directory(&folder_id, &path, &deleted)
     })
     .await
 }

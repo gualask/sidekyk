@@ -136,9 +136,11 @@ fn the_helper_answers_as_the_app_reads_directly() {
         json(&agent.commit_activity(&info, 0).unwrap()),
         json(&local.commit_activity(&info, 0).unwrap())
     );
+    // the deleted files the list of changes shows, laid in through the helper as here
+    let deleted = ["gone/x.ts".to_string()];
     assert_eq!(
-        json(&agent.directory(&info, "").unwrap()),
-        json(&local.directory(&info, "").unwrap())
+        json(&agent.directory(&info, "", &deleted).unwrap()),
+        json(&local.directory(&info, "", &deleted).unwrap())
     );
     let recent = agent.recent_files(&info).unwrap();
     assert!(recent.files.iter().any(|file| file.path == "src/cart.ts"));
@@ -205,7 +207,7 @@ fn a_folder_without_git_is_listed_through_the_helper() {
     let agent = agent();
     let info = agent.resolve(dir.path()).unwrap();
     assert_eq!(agent.folder_kind(&info).unwrap(), FolderKind::Plain);
-    let root = agent.directory(&info, "").unwrap();
+    let root = agent.directory(&info, "", &[]).unwrap();
     let names: Vec<(&str, bool)> = root
         .entries
         .iter()
@@ -492,7 +494,7 @@ fn agent_timings() {
             repositories.snapshot(&info).unwrap();
         });
         let directory = median(50, || {
-            repositories.directory(&info, "").unwrap();
+            repositories.directory(&info, "", &[]).unwrap();
         });
         let files = median(20, || {
             repositories.search_files(&info, "srcmod");

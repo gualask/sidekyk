@@ -9,7 +9,7 @@ describe('a panel request', () => {
         expect(targetFor(FILE, { project: 'shop', folder: 'f1', panel: 'files' })).toBe(
             FILE.target,
         );
-        expect(targetFor(FILE, { project: 'shop', folder: 'f1', panel: 'changes' })).toBeNull();
+        expect(targetFor(FILE, { project: 'shop', folder: 'f1', panel: 'notes' })).toBeNull();
         expect(targetFor(FILE, { project: 'docs', folder: 'f1', panel: 'files' })).toBeNull();
         // another folder of the project on screen: its path may not be there
         expect(targetFor(FILE, { project: 'shop', folder: 'f2', panel: 'files' })).toBeNull();

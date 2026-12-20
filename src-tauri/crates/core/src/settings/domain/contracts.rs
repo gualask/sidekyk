@@ -69,6 +69,15 @@ pub enum CommitsPlace {
     Footer,
 }
 
+/// How the Files panel lists a repository's files: its changes as a list, or as the tree.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RepositoryView {
+    #[default]
+    List,
+    Tree,
+}
+
 /// How a note's long lines show: wrapped at the panel's edge, or on one line, scrolled sideways.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -166,9 +175,24 @@ pub struct Settings {
     pub copy_template: CopyTemplate,
     /// The sidebars' widths in pixels, as last dragged, by sidebar (`docs/features/workspace.md`,
     /// Sidebar widths); one missing takes its default.
+    #[serde(deserialize_with = "sidebar_widths")]
     pub sidebar_widths: BTreeMap<String, u32>,
     pub commits_place: CommitsPlace,
+    /// How the Files panel lists a repository's files, for every repository; changed only there.
+    pub repository_view: RepositoryView,
+    /// Whether the tree of a repository shows only its changed files; changed only in Files.
+    pub only_changed: bool,
     pub note_lines: NoteLines,
+}
+
+/// The sidebars' widths as stored, without the Changes panel's list, which the Files panel's one
+/// sidebar replaced: it keeps the tree's width (`files`).
+fn sidebar_widths<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<String, u32>, D::Error> {
+    let mut widths = BTreeMap::<String, u32>::deserialize(deserializer)?;
+    widths.remove("changes");
+    Ok(widths)
 }
 
 /// The panels take the defaults of how they show things before the settings are read
@@ -189,6 +213,8 @@ impl Default for Settings {
             copy_template: CopyTemplate::default(),
             sidebar_widths: BTreeMap::new(),
             commits_place: CommitsPlace::default(),
+            repository_view: RepositoryView::default(),
+            only_changed: true,
             note_lines: NoteLines::default(),
         }
     }
@@ -252,6 +278,8 @@ mod tests {
             copy_template: CopyTemplate("Look at {row}:\n{text}".to_string()),
             sidebar_widths: BTreeMap::from([("files".to_string(), 320)]),
             commits_place: CommitsPlace::Footer,
+            repository_view: RepositoryView::Tree,
+            only_changed: false,
             note_lines: NoteLines::Scroll,
         };
         let json = serde_json::json!({
@@ -267,6 +295,8 @@ mod tests {
             "copyTemplate": "Look at {row}:\n{text}",
             "sidebarWidths": { "files": 320 },
             "commitsPlace": "footer",
+            "repositoryView": "tree",
+            "onlyChanged": false,
             "noteLines": "scroll",
         });
         assert_eq!(serde_json::to_value(&settings).unwrap(), json);
@@ -299,8 +329,21 @@ mod tests {
                 copy_template: CopyTemplate::default(),
                 sidebar_widths: BTreeMap::new(),
                 commits_place: CommitsPlace::Sidebar,
+                repository_view: RepositoryView::List,
+                only_changed: true,
                 note_lines: NoteLines::Wrap,
             }
+        );
+    }
+
+    #[test]
+    fn the_changes_list_width_is_dropped_as_the_settings_are_read() {
+        let stored = serde_json::json!({ "sidebarWidths": { "changes": 300, "files": 320 } });
+        assert_eq!(
+            serde_json::from_value::<Settings>(stored)
+                .unwrap()
+                .sidebar_widths,
+            BTreeMap::from([("files".to_string(), 320)])
         );
     }
 
