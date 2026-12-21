@@ -10,9 +10,18 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::{files, fixture_files};
+use serde::Serialize;
 use sidekyk_core::project_folder::domain::preview::{parse_markdown, MarkdownDocument};
 
 const PREVIEWS: &str = "previews.json";
+
+/// The file. A struct, not `json!`: whose keys' order hangs on a feature of `serde_json`
+/// (`preserve_order`) that any dependency can turn on for the whole build.
+#[derive(Serialize)]
+struct Previews {
+    sizes: BTreeMap<String, BTreeMap<String, u64>>,
+    previews: BTreeMap<String, MarkdownDocument>,
+}
 
 #[test]
 fn fixture_previews_are_the_parsers() {
@@ -38,12 +47,7 @@ fn fixture_previews_are_the_parsers() {
             previews.insert(format!("{folder}/{path}"), document);
         }
     }
-    let made = serde_json::to_string_pretty(&serde_json::json!({
-        "sizes": sizes,
-        "previews": previews,
-    }))
-    .unwrap()
-        + "\n";
+    let made = serde_json::to_string_pretty(&Previews { sizes, previews }).unwrap() + "\n";
 
     let written = root.join(PREVIEWS);
     if std::env::var_os("SIDEKYK_UPDATE_FIXTURES").is_some() {

@@ -19,6 +19,8 @@ machine. The other previews: `previews.md`.
   again at each size, so sharp.
 - The file written while shown: drawn again. A source that no longer reads keeps the last diagram
   drawn, the reason under it: an agent halfway through writing it.
+- `layout: elk` in a source is ignored, the diagram drawn with the usual layout; a
+  `flowchart-elk` header does not read ("lacks capability `layout-elk`"): use `flowchart`.
 - Colors: the app's tokens in the theme on screen (`domain/preview/diagram-tokens.json`): the preview's
   background, nodes as code blocks, notes as warnings, a series (mind map branches, pie slices,
   git branches) six colors in turn (`--ui-series-*`). A change of theme draws them again. The
@@ -41,7 +43,8 @@ machine. The other previews: `previews.md`.
   `@font-face` data URLs, since an SVG shown as an image sees none of the page's fonts and loads
   nothing. `foreignObject{overflow:visible}`: a character the font lacks (`⌘`) is drawn from
   another font, wider or narrower than measured, and overflows its box rather than being cut.
-- The SVG is sized from its view box (merman's `width="100%"` leaves an image no size of its own)
+- The SVG is sized from its view box, any size and style of its root removed (merman's
+  `width="100%"` leaves an image no size of its own; an attribute written twice breaks the image)
   and answered with that size, which a block reserves before the image loads.
 - The Markdown parser makes a ` ```mermaid ` block a `diagram` block with its source as
   CommonMark reads it (the fence's indentation left out): the frontend rebuilds nothing. Its
@@ -60,7 +63,7 @@ machine. The other previews: `previews.md`.
 - Browser fixtures: `src/infrastructure/fixtures/fixture-files/diagrams.json`, written by the Rust test
   `fixture_diagrams` in both themes from `theme.css` and `diagram-tokens.json`
   (`docs/testing.md`).
-- Measured (release, M4, `.local/mermaid-renderers/`): 1-7 ms a diagram of the corpus, 40 ms a
+- Measured (release, M4, `.local/mermaid-renderers/`): 1-5 ms a diagram of the corpus, 21 ms a
   flowchart of 150 nodes, the font's cut (0.2-1.2 ms) included; 22-75 KB a small diagram's SVG,
   25-55 KB of it the font; the WebContent process 56 MB with ten diagrams shown (30 MB empty).
 
@@ -70,11 +73,14 @@ machine. The other previews: `previews.md`.
   thread and 116-439 MB of WebContent for one diagram (empty page 30 MB). Mermaid 13 runs without
   a DOM, in a worker, but is an alpha with 9 diagram types: to watch. beautiful-mermaid draws 5
   types; mermaid-rs-renderer takes 388 ms on a flowchart of 60 nodes and fails class diagrams.
-- merman pinned (`=0.10.0`, Mermaid 12.3's syntax): its API changes between minor versions.
-  Taken for compatibility over speed: a diagram in newer syntax drawn rather than invalid, for
-  0.6 ms more (2.9-3.4 ms against 0.9's 2.2-2.8 ms on the fixtures, M4 release build). `math`
-  named, as 0.9's `complete-svg` held it: a label's formula is drawn, not refused. Without ELK
-  (EPL-2.0), the layout merman's default features add.
+- merman pinned (`=0.13.1`): its API changes between minor versions. It reads Mermaid 13's syntax
+  (5,000 edges, `json` diagrams) and draws Mermaid 12's look (`MermaidV12Parity`), the one a
+  README's author sees elsewhere. Not taken: its compact SVG with its own layout, a third to a
+  half the size, but another look and twice the time (41 against 20 ms on 150 nodes). `math`: a
+  label's formula is drawn, not refused.
+- No ELK (EPL-2.0): `layout` is one of the config keys a source cannot set (`secure`), or a
+  source asking for `elk` would be refused. Mermaid 12's syntax would also draw `flowchart-elk`,
+  at the price of `json` diagrams and of those past 500 edges.
 - An image, not inline SVG: nothing in it runs, as an SVG file's preview; no
   `dangerouslySetInnerHTML`.
 - Labels measured with the font drawn: merman's default measure is a heuristic, which an image

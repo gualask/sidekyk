@@ -322,7 +322,7 @@ export interface DrawnDiagram {
     height: number;
 }
 
-/** A source Mermaid does not read, `detail` in Mermaid's words. */
+/** A source Mermaid does not read, `detail` in merman's words; null when no type of diagram. */
 export interface InvalidDiagram {
     kind: 'invalid';
     detail: string | null;

@@ -12,12 +12,20 @@ mod common;
 use std::collections::{BTreeMap, HashMap};
 
 use common::{files, fixture_files, src};
+use serde::Serialize;
 use sidekyk_core::project_folder::domain::diagram::{
     render_diagram, Diagram, DiagramColors, DiagramRequest,
 };
 use sidekyk_core::project_folder::domain::preview::{parse_markdown, Block};
 
 const DIAGRAMS: &str = "diagrams.json";
+
+/// The file. A struct, for its keys' order (`fixture_previews`).
+#[derive(Serialize)]
+struct Diagrams {
+    styles: Vec<String>,
+    themes: BTreeMap<&'static str, BTreeMap<String, Diagram>>,
+}
 
 /// The tokens a block of `theme.css` sets, from `{` after `start` to its `}`.
 fn tokens_after(css: &str, start: &str) -> HashMap<String, String> {
@@ -150,12 +158,7 @@ fn fixture_diagrams_are_the_renderers() {
         }
         themes.insert(theme, diagrams);
     }
-    let made = serde_json::to_string_pretty(&serde_json::json!({
-        "styles": styles,
-        "themes": themes,
-    }))
-    .unwrap()
-        + "\n";
+    let made = serde_json::to_string_pretty(&Diagrams { styles, themes }).unwrap() + "\n";
 
     let written = root.join(DIAGRAMS);
     if std::env::var_os("SIDEKYK_UPDATE_FIXTURES").is_some() {

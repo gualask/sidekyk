@@ -8,11 +8,8 @@ mod fonts;
 
 use std::time::{Duration, Instant};
 
-use merman::svg::SvgEnvironment;
-use merman::{
-    MermaidConfig, OperationControl, RenderOutput, RenderRequest, Renderer, SemanticParser,
-    SvgRequest,
-};
+use merman::svg::SvgOutputProfile;
+use merman::{MermaidConfig, OperationControl, RenderError, Renderer};
 
 pub use contracts::{Diagram, DiagramColors, DiagramRequest};
 
@@ -42,24 +39,21 @@ pub fn render_diagram(request: &DiagramRequest) -> anyhow::Result<Diagram> {
 /// merman's drawing of the source, in the app's colors and measured with its font.
 fn draw(request: &DiagramRequest) -> anyhow::Result<Diagram> {
     let config = MermaidConfig::from_value(colors::theme_config(&request.colors)?);
-    // the site's config, read by the parser; the drawing takes it from there
-    let renderer =
-        Renderer::new().with_semantic_parser(SemanticParser::new().with_site_config(config));
-    let environment = SvgEnvironment::deterministic()
+    let renderer = Renderer::builder()
+        .with_site_config(config)
         .with_native_font_context(fonts::measured()?.clone())
-        .map_err(|error| anyhow::anyhow!("the diagrams' font: {error}"))?;
-    let svg_request = SvgRequest {
-        environment,
-        ..SvgRequest::default()
-    };
-    let rendered = renderer.render(RenderRequest::svg(
+        .map_err(|error| anyhow::anyhow!("the diagrams' font: {error}"))?
+        // Mermaid's own look, not merman's
+        .with_output_profile(SvgOutputProfile::MermaidV12Parity)
+        .build()?;
+    let rendered = renderer.render_svg_with(
         &request.source,
+        renderer.default_svg_request(),
         OperationControl::new().with_deadline(DEADLINE),
-        svg_request,
-    ));
+    );
     Ok(match rendered {
-        Ok(RenderOutput::Svg(Some(svg))) => finished(svg.svg())?,
-        Ok(_) => Diagram::Invalid { detail: None },
+        Ok(svg) => finished(svg.svg())?,
+        Err(RenderError::NoDiagram) => Diagram::Invalid { detail: None },
         Err(error) => Diagram::Invalid {
             detail: Some(error.to_string()),
         },
@@ -76,8 +70,12 @@ fn finished(svg: &str) -> anyhow::Result<Diagram> {
     let root = &svg[..root_end];
     let (width, height) = view_box_size(root)?;
 
-    // the root's own width and style (`max-width`) leave; its size is the view box's
-    let root = without_attribute(&without_attribute(root, "width"), "style");
+    // the root's own size and style (`max-width`) leave; its size is the view box's
+    let root = ["width", "height", "style"]
+        .iter()
+        .fold(root.to_string(), |root, name| {
+            without_attribute(&root, name)
+        });
     let font = fonts::style(svg)?;
     let mut out = String::with_capacity(svg.len() + font.len() + 64);
     out.push_str(&root);
@@ -194,10 +192,18 @@ mod tests {
                 .is_some_and(|text| text.contains("unexpected end of input")),
             "{detail:?}"
         );
-        let Diagram::Invalid { detail } = draw("not a diagram") else {
-            panic!("drawn");
-        };
-        assert!(detail.is_some());
+        assert!(matches!(
+            draw("not a diagram"),
+            Diagram::Invalid { detail: None }
+        ));
+    }
+
+    #[test]
+    fn a_layout_not_built_in_is_drawn_with_ours() {
+        for layout in ["elk", "dagre"] {
+            let source = format!("---\nconfig:\n  layout: {layout}\n---\nflowchart TD\n  A --> B");
+            assert!(matches!(draw(&source), Diagram::Drawn { .. }), "{layout}");
+        }
     }
 
     #[test]
@@ -213,7 +219,7 @@ mod tests {
     #[test]
     fn the_root_keeps_its_other_attributes() {
         let Diagram::Drawn { svg, .. } =
-            finished(r#"<svg id="merman" width="100%" style="max-width: 10px;" viewBox="0 0 10.2 20"><style>a{}</style><g/></svg>"#)
+            finished(r#"<svg id="merman" width="100%" height="25" style="max-width: 10px;" viewBox="0 0 10.2 20"><style>a{}</style><g/></svg>"#)
                 .unwrap()
         else {
             panic!("not drawn");

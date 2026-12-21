@@ -28,6 +28,8 @@ pub(super) fn theme_config(colors: &DiagramColors) -> anyhow::Result<Value> {
     insert(&mut map, "fontSize".into(), format!("{FONT_SIZE}px"));
     insert_series(&mut map, &colors.series, background, &palette)?;
     Ok(json!({
+        // not the source's to set: a layout not built in (`elk`) would refuse the diagram
+        "secure": ["layout"],
         "theme": "base",
         "darkMode": colors.dark,
         "fontFamily": FONT_FAMILY,
@@ -126,7 +128,7 @@ fn named_variables(p: &Palette) -> Map<String, Value> {
         ("loopTextColor", &p.text),
         ("activationBkgColor", &p.accent_soft),
         ("activationBorderColor", &p.accent),
-        ("sequenceNumberColor", &p.on_dark),
+        ("sequenceNumberColor", &p.bg),
         ("classText", &p.text),
         ("attributeBackgroundColorOdd", &p.node),
         ("attributeBackgroundColorEven", &p.cluster),
@@ -240,6 +242,18 @@ pub(super) mod tests {
         assert_eq!(variables["fontSize"], "14.5px");
         assert_eq!(config["fontSize"], 14.5);
         assert_eq!(config["sequence"]["messageFontSize"], 14.5);
+    }
+
+    #[test]
+    fn a_message_number_reads_on_its_circle() {
+        // Mermaid fills the circle with the message line's color
+        let mut colors = light();
+        colors.background = "#30323f".into();
+        colors.text = "#ffffff".into();
+        let config = theme_config(&colors).unwrap();
+        let variables = &config["themeVariables"];
+        assert_eq!(variables["signalColor"], "#ffffff");
+        assert_eq!(variables["sequenceNumberColor"], "#30323f");
     }
 
     #[test]

@@ -50,8 +50,8 @@ pub enum Diagram {
         width: u32,
         height: u32,
     },
-    /// The source is not a diagram Mermaid reads: `detail` says why, in merman's words
-    /// (`No Mermaid diagram type detected`, a parse error), when it gives a reason.
+    /// The source is not a diagram Mermaid reads: `detail` says why, in merman's words (a parse
+    /// error); none when it names no type of diagram.
     Invalid { detail: Option<String> },
 }
 
