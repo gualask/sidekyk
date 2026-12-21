@@ -118,12 +118,16 @@ ensure_docker() {
 
 fixture_running() { [ -n "$(compose ps -q distro 2>/dev/null)" ]; }
 
-# Builds the image, then removes the build cache of the one a change of the Dockerfile replaced:
-# the VM's disk has no room for a third. The cache in use stays, so a rebuild without changes
-# downloads nothing.
+# Builds the image unless the one there was made from these same files (its tag, their hash). The
+# VM keeps one image and no build cache, which would fill its disk: the old one leaves first.
 build_image() {
+	local image=sidekyk-fixture-distro made
+	made=$(cat "$fixture_dir"/* | shasum | cut -c1-12)
+	docker image inspect "$image:$made" >/dev/null 2>&1 && return
+	docker images -q "$image" | sort -u | xargs docker image rm --force >/dev/null 2>&1 || true
 	compose build || return
-	docker builder prune --force >/dev/null || true
+	docker tag "$image" "$image:$made"
+	docker builder prune --all --force >/dev/null
 }
 
 require_fixture() { fixture_running || die "fixture not running: scripts/container-fixture.sh up"; }

@@ -130,6 +130,8 @@ A Linux container standing in for a WSL distro on the Mac (Colima), to try the h
   `aarch64-unknown-linux-musl`). Account `ubuntu` (uid 1000). Repository `/home/ubuntu/project` on
   a named volume (`seed.sh`: two commits, one change of each kind, an ignored `build/`), kept until
   `down`.
+- The VM keeps one image and no build cache: built again only when a file of `tests/container/`
+  changes, the old image removed first (two of them and their cache fill the disk).
 
 ```bash
 scripts/container-fixture.sh up       # starts Colima if needed, builds, seeds
