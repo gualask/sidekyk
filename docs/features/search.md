@@ -7,7 +7,7 @@ The palette is the only search; the panel and the notes have no filter.
 - `⌘K` by name: at level 1 the project's files, lists and notes, no other project; at level 0
   the projects and the lists and notes of every project and of the Inbox, no files. `⌘F` in the
   project's files' contents, its open file first; with a file open `⌘F` opens its find bar first
-  (`changes.md`). `⌘K`/`⌘F` switch mode inside the palette, keeping the text.
+  (`viewer.md`). `⌘K`/`⌘F` switch mode inside the palette, keeping the text.
 - Nothing typed: where to go, the projects, at either level. Typed: one list by score, no
   titles, the best 2 of each kind first so no kind hides another; equal scores:
   project, then list, then file, then note. Every row starts with the icon of what it opens,

@@ -5,14 +5,16 @@ import { useCommitFiles } from './queries/commits';
 const NO_FILES: readonly FileChange[] = [];
 
 /**
- * A commit looked at in Files, in place of the working tree: which one, its files and
- * the one open, and whether the recent commits are open. Leaving it closes them too, out of the
- * way, whether by its × or by `Esc`.
+ * A commit looked at in Files' Git view, in place of the working tree's changes: which one, its
+ * files and the one open, and whether the recent commits are open. Kept, not `shown`, while the
+ * other view shows the working tree. Leaving it closes the commits too, out of the way, whether by
+ * its × or by `Esc`.
  */
-export function useCommitView(folderId: string) {
-    const [commit, setCommit] = useState<Commit | null>(null);
+export function useCommitView(folderId: string, shown: boolean) {
+    const [kept, setCommit] = useState<Commit | null>(null);
     const [path, setPath] = useState<string | null>(null);
     const [listOpen, setListOpen] = useState(false);
+    const commit = shown ? kept : null;
     const files = useCommitFiles(folderId, commit);
     const list = files.data?.files ?? NO_FILES;
     // until a file is picked, and when the one picked is not listed, the first one is open

@@ -50,7 +50,7 @@ export interface Settings {
     sidebarWidths: Record<string, number>;
     /** Where the Files panel shows the recent commits. */
     commitsPlace: CommitsPlace;
-    /** How the Files panel lists a repository's files, for every repository. */
+    /** The view Files' sidebar shows, for every repository. */
     repositoryView: RepositoryView;
     /** Whether a repository's tree shows only its changed files. */
     onlyChanged: boolean;

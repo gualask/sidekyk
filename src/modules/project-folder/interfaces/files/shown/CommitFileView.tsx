@@ -1,11 +1,12 @@
-import type { FileFinder } from '../../application/find';
-import { commitSides, imageSides } from '../../domain/diff/sides';
-import { commitRequest } from '../../domain/history/commits';
-import { isImage } from '../../domain/preview/preview';
-import type { Commit, FileChange } from '../../domain/project-folder.types';
-import { CommitDiffView } from '../viewer/diff/DiffView';
-import { ImageDiff } from '../viewer/diff/ImageDiff';
-import { FileHeader } from '../viewer/FileHeader';
+import type { FileFinder } from '../../../application/find';
+import { commitSides, imageSides } from '../../../domain/diff/sides';
+import { commitRequest } from '../../../domain/history/commits';
+import { isImage } from '../../../domain/preview/preview';
+import type { Commit, FileChange } from '../../../domain/project-folder.types';
+import { CommitDiffView } from '../../viewer/diff/DiffView';
+import { ImageDiff } from '../../viewer/diff/ImageDiff';
+import { FileHeader } from '../../viewer/FileHeader';
+import type { HeaderSlot } from '../../viewer/header-slot';
 import type { ChangeViews } from './use-change-views';
 import type { DiffViewChoice } from './use-diff-view-choice';
 
@@ -31,8 +32,7 @@ export function CommitFileView({
     shownKey: string | null;
     diffView: DiffViewChoice;
     views: ChangeViews;
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     finder: FileFinder | null;
     /** Where `n`/`p` go past the last or the first change. */
     onPastEnd: (step: 1 | -1) => void;

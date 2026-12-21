@@ -43,7 +43,7 @@ paths for an agent, marked with letters and arrows. The notes themselves:
 
 ## How it is built
 
-- Files beside the notes, in the book's folder (`notes.md`, Storage): `<image>.<ext>` as given,
+- Files beside the notes, in the book's folder (`note-storage.md`, Storage): `<image>.<ext>` as given,
   `<image>.thumb.png` its thumbnail; the note's JSON holds only `images: [{ id, kind, width,
   height, bytes }]` (none before images, `serde(default)`), so the books in memory hold no pixels.
   Ids are 16 hex digits, as notes'.

@@ -2,7 +2,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::contracts::FileStamp;
+use super::contracts::{FileStamp, FolderSize};
+use super::size::SizeLimits;
 use crate::shared::process::ProcessOutput;
 
 /// What a git call wrote, and how it ended.
@@ -66,6 +67,16 @@ pub trait FolderBackend: Send + Sync {
     /// git's global excludes and `domain::always_hidden` do not hide; links listed, not followed.
     /// And what the rules hide, each at the top of what it hides.
     fn walk(&self, root: &Path, max: usize) -> Walked;
+
+    /// The sizes of every file under `root` summed, whatever ignore rules say, in parallel:
+    /// links not followed, what is neither a file nor a folder left out, an entry that cannot be
+    /// read counted apart. Stops past `limits`, or once `cancelled`, with what it summed.
+    fn disk_usage(
+        &self,
+        root: &Path,
+        limits: &SizeLimits,
+        cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> FolderSize;
 
     /// The rules `walk` hides files by, asked about one path at a time.
     fn folder_rules(&self, root: &Path) -> Box<dyn FolderRules>;

@@ -127,6 +127,9 @@ fn answer(repositories: &Arc<LocalFolders>, output: &Output, id: u64, request: R
         Request::RecentFiles { repository } => {
             on_thread(Box::new(move |r| value(r.recent_files(&repository)?)));
         }
+        Request::FolderSize { repository } => {
+            on_thread(Box::new(move |r| value(r.folder_size(&repository)?)));
+        }
         Request::FileContent { repository, path } => {
             on_thread(Box::new(move |r| {
                 value(r.file_content(&repository, &path)?)
@@ -281,6 +284,7 @@ fn request_name(request: &Request) -> &'static str {
         Request::CommitFileDiff { .. } => "commitFileDiff",
         Request::Directory { .. } => "directory",
         Request::RecentFiles { .. } => "recentFiles",
+        Request::FolderSize { .. } => "folderSize",
         Request::FileContent { .. } => "fileContent",
         Request::MarkdownPreview { .. } => "markdownPreview",
         Request::FileStamp { .. } => "fileStamp",

@@ -11,7 +11,7 @@ use sidekyk_core::project_folder::domain::repository::{
 };
 use sidekyk_core::project_folder::domain::syntax::{SyntaxColors, SyntaxRequest};
 use sidekyk_core::project_folder::domain::{
-    checked_path, Directory, FileContent, FileStamp, FolderKind, RecentFiles,
+    checked_path, Directory, FileContent, FileStamp, FolderKind, FolderSize, RecentFiles,
 };
 use sidekyk_core::shared::error::AppError;
 
@@ -181,6 +181,19 @@ pub(crate) async fn get_recent_files(
 ) -> Result<RecentFiles, AppError> {
     reading("get_recent_files", app, move |reads| {
         reads.recent_files(&folder_id)
+    })
+    .await
+}
+
+#[tauri::command]
+/// The room a project's folder takes on disk, every file under it whatever ignore rules say: the
+/// top bar's size, summed only when asked, never on a change.
+pub(crate) async fn get_folder_size(
+    app: tauri::AppHandle,
+    folder_id: String,
+) -> Result<FolderSize, AppError> {
+    reading("get_folder_size", app, move |reads| {
+        reads.folder_size(&folder_id)
     })
     .await
 }

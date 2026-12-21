@@ -16,10 +16,10 @@ use crate::project_folder::domain::{
     folder_kind, load_folder_tree, repositories_inside, resolve_folder, FolderKind,
 };
 use crate::project_folder::domain::{
-    load_file_content, load_file_stamp, load_file_tree, load_ignored_directory, load_image,
-    load_recent_files, repository_name, resolve_repository, Changed, DiskChange, FileContent,
-    FolderAdded, FolderInfo, FolderWatcher, Hiding, IgnoredPaths, PerFolderWatch, TreeEntry,
-    Visible, Watch, WatchedFolders, MAX_IMAGE_BYTES,
+    load_file_content, load_file_stamp, load_file_tree, load_folder_size, load_ignored_directory,
+    load_image, load_recent_files, repository_name, resolve_repository, Changed, DiskChange,
+    FileContent, FolderAdded, FolderInfo, FolderWatcher, Hiding, IgnoredPaths, PerFolderWatch,
+    TreeEntry, Visible, Watch, WatchedFolders, MAX_IMAGE_BYTES,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
@@ -1922,6 +1922,17 @@ fn backend_timings() {
         time(20, || {
             let recent = load_recent_files(&backend, &repo.info, &tree).unwrap();
             serde_json::to_vec(&recent).unwrap();
+        })
+    );
+    // the top bar's size: every file under the folder, whatever ignore rules say
+    let size = load_folder_size(&backend, &repo.info, &|| false).unwrap();
+    println!(
+        "folder size ({} bytes, {} folders, cut {:?}): {}",
+        size.bytes,
+        size.folders,
+        size.cut,
+        time(5, || {
+            load_folder_size(&backend, &repo.info, &|| false).unwrap();
         })
     );
 

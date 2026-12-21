@@ -15,7 +15,7 @@ use crate::project_folder::domain::repository::{
 use crate::project_folder::domain::search::{ContentEnd, ContentFile, FileMatches};
 use crate::project_folder::domain::syntax::{SyntaxColors, SyntaxRequest};
 use crate::project_folder::domain::{
-    Directory, FileContent, FileStamp, FolderInfo, FolderKind, RecentFiles,
+    Directory, FileContent, FileStamp, FolderInfo, FolderKind, FolderSize, RecentFiles,
 };
 
 impl Folders for AgentFolders {
@@ -137,6 +137,11 @@ impl Folders for AgentFolders {
     fn recent_files(&self, info: &FolderInfo) -> anyhow::Result<RecentFiles> {
         let repository = info.clone();
         self.call(Request::RecentFiles { repository }, &nothing)
+    }
+
+    fn folder_size(&self, info: &FolderInfo) -> anyhow::Result<FolderSize> {
+        let repository = info.clone();
+        self.call(Request::FolderSize { repository }, &nothing)
     }
 
     fn file_content(&self, info: &FolderInfo, path: &str) -> anyhow::Result<FileContent> {

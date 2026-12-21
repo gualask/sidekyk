@@ -7,6 +7,7 @@ import type { ImageSide, ImageSides } from '../../../domain/diff/sides';
 import { shortSha } from '../../../domain/history/commits';
 import { changeStep } from '../../../domain/keys';
 import type { FileVersion } from '../../../domain/project-folder.types';
+import type { HeaderSlot } from '../header-slot';
 import { ImageView } from '../preview/ImageView';
 
 const AREA_NAMES: Record<Exclude<FileVersion['kind'], 'commit'>, MessageKey> = {
@@ -30,8 +31,7 @@ export function ImageDiff({
 }: {
     folderId: string;
     sides: ImageSides;
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     renderHeader: () => ReactNode;
     onPastEnd: (step: 1 | -1) => void;
 }) {

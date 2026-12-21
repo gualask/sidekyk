@@ -23,7 +23,7 @@ const QUIET_PERIOD: Duration = Duration::from_millis(250);
 
 /// While changes go on, the debouncer reports about 8 batches a second, each a `check-ignore` and
 /// a snapshot: at most one report per interval, the first at once, the last always
-/// (`docs/architecture.md`, Watching).
+/// (`docs/git-and-watching.md`, Watching).
 pub const REPORT_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Watches this machine's files (notify: FSEvents, inotify, `ReadDirectoryChangesW`).
@@ -153,7 +153,7 @@ fn changed(result: DebounceEventResult) -> Option<Changed> {
 }
 
 /// The system dropped events, its queue full (inotify's `IN_Q_OVERFLOW`, FSEvents'
-/// `MustScanSubDirs`; Windows from notify 9: `docs/architecture.md`, Watching). notify sends an
+/// `MustScanSubDirs`; Windows from notify 9: `docs/git-and-watching.md`, Watching). notify sends an
 /// event without paths, which the debouncer drops: it goes as this error, which the debouncer hands
 /// on at once.
 #[derive(Debug)]

@@ -39,6 +39,8 @@ export const projectFolderKeys = {
         ['activity', folderId, head, since] as const,
     /** Outside `of` too: read only when asked, never again by itself (`useFormattingCheck`). */
     formatting: (folderId: string) => ['formatting', folderId] as const,
+    /** Outside `of` too: summed once in the session, again only when asked (`useFolderSize`). */
+    size: (folderId: string) => ['size', folderId] as const,
     /** Every read of a folder of the tree, whatever deleted files it laid in. */
     directoryReads: (folderId: string, path: string) =>
         [...projectFolderKeys.of(folderId), 'directory', path] as const,

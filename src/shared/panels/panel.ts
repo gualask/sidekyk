@@ -17,11 +17,6 @@ export interface PanelProps {
     /** The project's folder on screen, which its panels of files read; null without folder. */
     folder: ProjectFolder | null;
     /**
-     * Where the panel shows what is open in it and the actions on it, through a portal: a row
-     * over it, shown only while the panel puts something in it. Null until it is mounted.
-     */
-    header: HTMLElement | null;
-    /**
      * What to show, when the app asks for something; null leaves the panel as the user left it.
      * A request, not state: the panel writes what it asks into its own state, does its effects
      * once, then says it took it (`targetTaken`), and the app forgets it

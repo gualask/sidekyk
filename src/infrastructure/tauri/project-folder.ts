@@ -26,6 +26,7 @@ export const tauriProjectFolder: ProjectFolderPort = {
     getCommitFileDiff: (folderId, request) => invoke('get_commit_file_diff', { folderId, request }),
     getDirectory: (folderId, path, deleted) => invoke('get_directory', { folderId, path, deleted }),
     getRecentFiles: (folderId) => invoke('get_recent_files', { folderId }),
+    getFolderSize: (folderId) => invoke('get_folder_size', { folderId }),
     getFileContent: (folderId, path) => invoke('get_file_content', { folderId, path }),
     foldersHolding: (projectId, first, path) =>
         invoke('folders_holding', { projectId, first, path }),

@@ -69,12 +69,13 @@ pub enum CommitsPlace {
     Footer,
 }
 
-/// How the Files panel lists a repository's files: its changes as a list, or as the tree.
+/// The view Files' sidebar shows in a repository: its tree (Files, the default), or its changes
+/// as a list (Git).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RepositoryView {
-    #[default]
     List,
+    #[default]
     Tree,
 }
 
@@ -178,7 +179,7 @@ pub struct Settings {
     #[serde(deserialize_with = "sidebar_widths")]
     pub sidebar_widths: BTreeMap<String, u32>,
     pub commits_place: CommitsPlace,
-    /// How the Files panel lists a repository's files, for every repository; changed only there.
+    /// The tab Files' sidebar shows, for every repository; changed only there.
     pub repository_view: RepositoryView,
     /// Whether the tree of a repository shows only its changed files; changed only in Files.
     pub only_changed: bool,
@@ -240,7 +241,7 @@ impl Default for Settings {
             sidebar_widths: BTreeMap::new(),
             commits_place: CommitsPlace::default(),
             repository_view: RepositoryView::default(),
-            only_changed: true,
+            only_changed: false,
             note_lines: NoteLines::default(),
         }
     }
@@ -355,8 +356,8 @@ mod tests {
                 copy_template: CopyTemplate::default(),
                 sidebar_widths: BTreeMap::new(),
                 commits_place: CommitsPlace::Sidebar,
-                repository_view: RepositoryView::List,
-                only_changed: true,
+                repository_view: RepositoryView::Tree,
+                only_changed: false,
                 note_lines: NoteLines::Wrap,
             }
         );

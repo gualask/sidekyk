@@ -38,7 +38,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 # Images in notes: the formats every webview shows, decoded within a pixel limit, and a thumbnail
 # for the cards (2026-11-01, over a canvas in the webview: a 5K screenshot peaks at 84 MB against
 # ~450 MB over two WebKit processes, and the same code on every system;
-# `.local/note-thumbnails/`, docs/features/notes.md).
+# `.local/note-thumbnails/`, docs/features/note-images.md).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 # Mermaid diagrams in the preview, drawn in Rust and shown as an image (2026-11-08, over mermaid.js
 # in the webview: 0.5-37 ms against 60-740 ms on the page's thread, 2 MB against 86-409 MB of

@@ -9,6 +9,7 @@ mod contents;
 mod per_repository;
 mod port;
 mod repositories;
+mod sizes;
 mod trees;
 mod visibility;
 mod watch;
@@ -26,6 +27,7 @@ use crate::project_folder::domain::{FileTree, FolderBackend, FolderWatcher, Watc
 use contents::LastContents;
 use per_repository::PerRepository;
 pub use port::{ContentRun, Folders, OnChange, WatchTurn};
+use sizes::SizeRuns;
 use trees::CachedTree;
 use visibility::Visibility;
 use watch::Watched;
@@ -65,6 +67,8 @@ pub struct LocalFolders {
     contents: Mutex<Option<LastContents>>,
     /// Counts the searches in contents started or stopped: a search goes on while it is the last.
     content_runs: AtomicU64,
+    /// The walk summing a folder's size, one at a time.
+    sizes: SizeRuns,
 }
 
 impl LocalFolders {
@@ -87,6 +91,7 @@ impl LocalFolders {
             tree_reads: PerRepository::default(),
             contents: Mutex::default(),
             content_runs: AtomicU64::new(0),
+            sizes: SizeRuns::default(),
         })
     }
 

@@ -10,7 +10,9 @@ use crate::project_folder::domain::repository::{
 };
 use crate::project_folder::domain::search::{ContentEnd, ContentFile, FileMatches};
 use crate::project_folder::domain::syntax::{SyntaxColors, SyntaxRequest};
-use crate::project_folder::domain::{Directory, FileContent, FileStamp, FolderKind, RecentFiles};
+use crate::project_folder::domain::{
+    Directory, FileContent, FileStamp, FolderKind, FolderSize, RecentFiles,
+};
 
 use super::ports::{FolderLookup, FolderReader, Start};
 
@@ -109,6 +111,12 @@ impl Reads<'_> {
     pub fn recent_files(&self, folder_id: &str) -> anyhow::Result<RecentFiles> {
         let on = self.on(folder_id, Start::May)?;
         on.reader.recent_files(&on.info)
+    }
+
+    /// The room the folder on screen takes on disk, for the top bar.
+    pub fn folder_size(&self, folder_id: &str) -> anyhow::Result<FolderSize> {
+        let on = self.on(folder_id, Start::May)?;
+        on.reader.folder_size(&on.info)
     }
 
     pub fn file_content(&self, folder_id: &str, path: &str) -> anyhow::Result<FileContent> {

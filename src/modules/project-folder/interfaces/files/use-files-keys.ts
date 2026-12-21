@@ -8,9 +8,9 @@ import type { ChangedFile } from '../../domain/project-folder.types';
 import { fileKey } from '../../domain/tree/file-groups';
 import { changesInRows, treeMove } from '../../domain/tree/file-tree';
 import { recentMove } from '../../domain/tree/recent-files';
-import type { FilesView } from './FilesActions';
+import type { FilesView } from './files-view';
 import type { RecentListState } from './recent/use-recent-list';
-import { commitFileKey } from './shown-key';
+import { commitFileKey } from './shown/shown-key';
 import type { FileTreeState } from './tree/use-file-tree';
 
 /** A changed file `n`/`p` goes to: the key it shows under, and its opening. */

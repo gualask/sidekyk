@@ -1,7 +1,7 @@
 # Overview
 
 Level 0, all projects: the projects' column on the left, the selected row's notes beside it
-(`notes.md`). What a project is: `projects.md`; the levels and their keys: `workspace.md`.
+(`notes.md`). What a project is: `projects.md`; the levels: `workspace.md`; their keys: `ui-conventions.md`.
 
 ## Behaviour
 
@@ -43,7 +43,7 @@ Level 0, all projects: the projects' column on the left, the selected row's note
   (`app/project-views.ts`). The Inbox's count is a part the app gives the column (`InboxCount`):
   the projects module imports no notes.
 - `ProjectsColumn` (`projects/interfaces/`): a sidebar of its own (`workspace.md`); the focus on
-  a row is always the selection's, its ring after a first key (`workspace.md`).
+  a row is always the selection's, its ring after a first key (`ui-conventions.md`).
 - Week of commits (`get_commit_activity`): `git log --since=@<local midnight 6 days ago>
   --no-merges --shortstat -n 501 HEAD`, `LC_ALL=C`, at most 500 commits and 256 KiB, summed by
   local day in the frontend (`activityDays`). Keyed by HEAD and first day, outside the repository's
@@ -55,7 +55,7 @@ Level 0, all projects: the projects' column on the left, the selected row's note
 
 - Projects not on screen not watched: level 0 reads summaries when it shows (~65 ms,
   0.4 s CPU for ten repositories). A watcher per project is cheap on FSEvents and Windows, but on
-  inotify a watch per folder (`../architecture.md`, Watching).
+  inotify a watch per folder (`../git-and-watching.md`, Watching).
 - On show only what may have changed: the project marked while hidden, anything older
   than 30 s. The review loop (`⌘Tab` every 5-30 s) reading ten projects each time is ~140 s CPU an
   hour; 30 s caps it at ~50 s, another agent's count at most one turn stale.

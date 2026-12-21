@@ -1,14 +1,15 @@
 import { useTranslation } from '@/shared/i18n';
-import type { useFileFind } from '../../application/find';
-import type { SnapshotRead } from '../../application/queries/formatting-check';
-import { CHANGE_AREA_LABEL } from '../../domain/change-area';
-import { changeSides, imageSides } from '../../domain/diff/sides';
-import { isImage } from '../../domain/preview/preview';
-import type { ChangedFile } from '../../domain/project-folder.types';
-import { ChangeDiffView } from '../viewer/diff/DiffView';
-import { ImageDiff } from '../viewer/diff/ImageDiff';
-import { FileHeader } from '../viewer/FileHeader';
-import { PreviewPane } from '../viewer/preview/PreviewPane';
+import type { useFileFind } from '../../../application/find';
+import type { SnapshotRead } from '../../../application/queries/formatting-check';
+import { CHANGE_AREA_LABEL } from '../../../domain/change-area';
+import { changeSides, imageSides } from '../../../domain/diff/sides';
+import { isImage } from '../../../domain/preview/preview';
+import type { ChangedFile } from '../../../domain/project-folder.types';
+import { ChangeDiffView } from '../../viewer/diff/DiffView';
+import { ImageDiff } from '../../viewer/diff/ImageDiff';
+import { FileHeader } from '../../viewer/FileHeader';
+import type { HeaderSlot } from '../../viewer/header-slot';
+import { PreviewPane } from '../../viewer/preview/PreviewPane';
 import { type MarkedLines, openingLine } from './marked-lines';
 import type { ChangeViews } from './use-change-views';
 import type { DiffViewChoice } from './use-diff-view-choice';
@@ -23,15 +24,12 @@ interface ChangedFileProps {
     views: ChangeViews;
     /** The snapshot the file is from. */
     snapshot: SnapshotRead;
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     find: ReturnType<typeof useFileFind>;
     /** Where `n`/`p` go past the last or the first change. */
     onPastEnd: (step: 1 | -1) => void;
     /** The lines a note names, marked and opened on. */
     lines: MarkedLines;
-    /** Shows the file in the tree, from the list; null elsewhere. */
-    showInTree: (() => void) | null;
     /** Opens a file a link of the preview names, at its anchor. */
     openFile: (path: string, anchor: string | null) => void;
 }
@@ -51,7 +49,6 @@ function ChangedPreview({
     views,
     header,
     find,
-    showInTree,
     openFile,
 }: ChangedFileProps) {
     const i18n = useTranslation();
@@ -71,7 +68,6 @@ function ChangedPreview({
                             ? views.imageSwitch
                             : views.diffSwitch(() => 0, file.path)
                     }
-                    showInTree={showInTree}
                 />
             )}
             openOn={null}
@@ -85,15 +81,7 @@ function ChangedPreview({
 }
 
 /** A changed image, its two sides. */
-function ChangedImage({
-    folderId,
-    file,
-    shownKey,
-    views,
-    header,
-    onPastEnd,
-    showInTree,
-}: ChangedFileProps) {
+function ChangedImage({ folderId, file, shownKey, views, header, onPastEnd }: ChangedFileProps) {
     const i18n = useTranslation();
     return (
         <ImageDiff
@@ -109,7 +97,6 @@ function ChangedImage({
                     badge={i18n.t(CHANGE_AREA_LABEL[file.area])}
                     // a deleted image has nothing to show as it reads
                     view={file.kind === 'deleted' ? null : views.imageSwitch}
-                    showInTree={showInTree}
                 />
             )}
         />
@@ -128,7 +115,6 @@ function ChangedDiff({
     find,
     onPastEnd,
     lines,
-    showInTree,
 }: ChangedFileProps) {
     const i18n = useTranslation();
     return (
@@ -157,7 +143,6 @@ function ChangedDiff({
                         // a deleted file has nothing to show as it reads
                         file.kind === 'deleted' ? null : file.path,
                     )}
-                    showInTree={showInTree}
                     copyDiff={{ copied: pane.fileCopied, onCopy: pane.copyFile }}
                 />
             )}

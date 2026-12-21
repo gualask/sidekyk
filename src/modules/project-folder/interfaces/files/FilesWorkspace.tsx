@@ -1,8 +1,8 @@
-import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import type { PanelProps } from '@/shared/panels/panel';
 import type { ProjectFolder } from '@/shared/projects/project-info';
+import { type Segment, Segments } from '@/shared/ui/Segments';
 import { useSessionState } from '@/shared/ui/session-state';
 import { ZOOM_NAMES } from '@/shared/ui/zoom-transition';
 import { useCommitView } from '../../application/commit-view';
@@ -14,34 +14,37 @@ import { useSelectedFile } from '../../application/selection';
 import { useShownTarget } from '../../application/shown-target';
 import { useFileViewChoice } from '../../application/view-choice';
 import { hasPreview } from '../../domain/preview/preview';
-import { projectErrorMessage } from '../../domain/project-error';
-import type { ChangedFile, RepositorySnapshot } from '../../domain/project-folder.types';
-import { selectionOf } from '../../domain/selection';
-import type { FileLines } from '../../domain/targets';
+import type { ChangedFile } from '../../domain/project-folder.types';
 import { fileKey } from '../../domain/tree/file-groups';
 import { changeMarks } from '../../domain/tree/file-tree';
+import { HEAD_ROW } from '../head-row';
+import type { HeaderSlot } from '../viewer/header-slot';
+import { ViewerBox } from '../viewer/viewer-box';
 import { RecentCommits } from './commits/RecentCommits';
-import { FilesActions, type FilesView } from './FilesActions';
-import { FilesListing, TooManyFiles } from './FilesListing';
+import { FilesActions } from './FilesActions';
+import { FilesListing } from './FilesListing';
+import { SnapshotNotices, TooManyFiles } from './FilesNotices';
 import { FilesSidebar } from './FilesSidebar';
+import { type FilesView, fittingOf, VIEW_LABELS } from './files-view';
 import { fittingRowsWidth } from './list/list-layout';
-import { recentFittingWidth } from './recent/recent-layout';
-import { type RecentListState, useRecentList } from './recent/use-recent-list';
-import { ShownFile } from './ShownFile';
-import { shownKeyOf } from './shown-key';
-import { fittingWidth } from './tree/tree-layout';
-import { type FileTreeState, useFileTree } from './tree/use-file-tree';
-import { useChangeViews } from './use-change-views';
-import { useDiffViewChoice } from './use-diff-view-choice';
+import { useRecentList } from './recent/use-recent-list';
+import { ShownFile } from './shown/ShownFile';
+import { shownKeyOf } from './shown/shown-key';
+import { useChangeViews } from './shown/use-change-views';
+import { useDiffViewChoice } from './shown/use-diff-view-choice';
+import { useFileTree } from './tree/use-file-tree';
 import { useFilesKeys } from './use-files-keys';
+import { useOpenedFile } from './use-opened-file';
 
 /**
- * The Files panel: the folder's files in a sidebar, the file shown beside them. A repository lists
- * its changed files, or its tree, all of it or only its changes (one choice for the app, in the
- * settings), and below them its recent commits: a commit opened shows its files in their place.
- * A folder without git lists its tree, or its files by their last change (Recent), per project for
- * the session. One file shown across the views: the list selects it, the tree reveals it, Recent
- * selects it. The zoom turns the projects' column into the sidebar, the notes into the viewer.
+ * The Files panel: the folder's files in a sidebar, the file shown beside them under its header.
+ * The sidebar's head switches its view: Files, the tree (a repository's all of it or only its
+ * changes), or a repository's Git, its changed files and below them its recent commits (a commit
+ * opened shows its files in their place), a folder without git's Recent, its files by their last
+ * change. A repository's view and filter are one choice for the app, in the settings; a folder
+ * without git's view is per project for the session.
+ * One file shown across the views: the list selects it, the tree reveals it, Recent selects it.
+ * The zoom turns the projects' column into the sidebar, the notes into the viewer.
  */
 export function FilesWorkspace({ folder, ...props }: PanelProps) {
     // its panel shows only for a project with a folder
@@ -51,7 +54,6 @@ export function FilesWorkspace({ folder, ...props }: PanelProps) {
 function Files({
     project,
     folder,
-    header,
     target,
     targetTaken,
     findInFiles,
@@ -71,14 +73,15 @@ function Files({
         folderId,
         repository,
     );
-    const commitView = useCommitView(folderId);
+    // a commit's files are the Git view's: Files shows the working tree
+    const commitView = useCommitView(folderId, view === 'list');
     const viewed = commitView.commit;
     const only = repository && view === 'tree' && settings.onlyChanged;
     const marks = useMemo(() => changeMarks(files), [files]);
     const tree = useFileTree(
         folderId,
         { files: repository && !snapshot.data ? null : files, marks, only },
-        view === 'tree' && !viewed,
+        view === 'tree',
     );
     const recent = useRecentList(folderId, view === 'recent');
     const { linesAsked, openFile, askLines } = useOpenedFile(setSelection);
@@ -145,26 +148,24 @@ function Files({
         settings.setOnlyChanged(on);
         if (on) tree.openChanges();
     };
-    // from the list, the file shown in the tree: a file without a change in the whole tree
-    const showInTree =
-        view === 'list' && path
-            ? () => {
-                  switchView('tree');
-                  if (!change && settings.onlyChanged) settings.setOnlyChanged(false);
-              }
-            : null;
 
-    const actions = (
-        <FilesActions
-            views={viewed ? [] : repository ? ['list', 'tree'] : ['tree', 'recent']}
-            view={view}
-            onView={switchView}
-            onlyChanged={repository && view === 'tree' && !viewed ? settings.onlyChanged : null}
-            onOnlyChanged={filter}
-            canCollapse={view === 'tree' && !viewed ? tree.open.size > 0 : null}
-            onCollapse={tree.collapse}
+    const viewSwitch = (
+        <Segments
+            label={i18n.t('files.views')}
+            options={viewOptions(repository, i18n)}
+            value={view}
+            onChange={switchView}
         />
     );
+    const actions =
+        view === 'tree' ? (
+            <FilesActions
+                onlyChanged={repository ? settings.onlyChanged : null}
+                onOnlyChanged={filter}
+                canCollapse={tree.open.size > 0}
+                onCollapse={tree.collapse}
+            />
+        ) : null;
     const listing = (
         <FilesListing
             view={view}
@@ -184,30 +185,33 @@ function Files({
             onPick={openFile}
         />
     );
-    const cut =
-        !viewed && (view === 'tree' ? tree.truncated() : view === 'recent' && recent.truncated);
+    const cut = view === 'tree' ? tree.truncated() : view === 'recent' && recent.truncated;
     const tooMany = cut ? <TooManyFiles /> : null;
     const box = useRef<HTMLElement>(null);
+    const [header, setHeader] = useState<HeaderSlot>(null);
+    const viewer = useRef<HTMLDivElement>(null);
     const fitting = (element: HTMLElement) =>
         viewed
             ? fittingRowsWidth(commitView.files.data?.files ?? [], element, i18n)
             : fittingOf(view, files, tree, recent, element, i18n);
 
-    const commits = repository ? (
-        <RecentCommits
-            folderId={folderId}
-            open={commitView.listOpen}
-            onOpenChange={commitView.setListOpen}
-            viewed={viewed}
-            onView={(commit) => {
-                // a commit's files have their own bar
-                commitView.view(commit);
-                find.close();
-            }}
-            place={settings.commitsPlace}
-            onPlaceChange={settings.setCommitsPlace}
-        />
-    ) : null;
+    // the Git view's, in either place
+    const commits =
+        view === 'list' ? (
+            <RecentCommits
+                folderId={folderId}
+                open={commitView.listOpen}
+                onOpenChange={commitView.setListOpen}
+                viewed={viewed}
+                onView={(commit) => {
+                    // a commit's files have their own bar
+                    commitView.view(commit);
+                    find.close();
+                }}
+                place={settings.commitsPlace}
+                onPlaceChange={settings.setCommitsPlace}
+            />
+        ) : null;
     return (
         <div className="flex h-full flex-col">
             {repository ? (
@@ -217,44 +221,47 @@ function Files({
             <div className="flex min-h-0 flex-1">
                 <FilesSidebar
                     box={box}
-                    title={sidebarTitle(
-                        view,
-                        only,
-                        viewed ? commitView.files.data?.files : files,
-                        i18n,
-                    )}
+                    views={viewSwitch}
                     actions={actions}
                     fitting={fitting}
-                    what={view === 'tree' && !viewed ? 'tree' : 'list'}
+                    what={view === 'tree' ? 'tree' : 'list'}
                     commits={settings.commitsPlace === 'sidebar' ? commits : null}
                 >
                     {listing}
                 </FilesSidebar>
                 <main
-                    className="min-w-0 flex-1 bg-ui-surface-subtle"
+                    className="flex min-w-0 flex-1 flex-col bg-ui-surface-subtle"
                     style={{ viewTransitionName: ZOOM_NAMES.content }}
                 >
-                    <ShownFile
-                        folderId={folderId}
-                        repository={repository}
-                        snapshot={snapshot}
-                        commitView={commitView}
-                        commitFinder={commitFind}
-                        change={change}
-                        path={path}
-                        shownKey={shownKey}
-                        diffView={diffView}
-                        views={views}
-                        fileView={fileView}
-                        lines={{ marked: lines, asked: linesAsked }}
-                        header={header}
-                        find={find}
-                        anchorFor={linked.anchorFor}
-                        onPastEnd={stepFile}
-                        showInTree={viewed ? null : showInTree}
-                        openFile={openLinked}
-                        nothing={{ project, folder, showFolder }}
+                    {/* shown only while the file shown puts something in it */}
+                    <div
+                        ref={setHeader}
+                        className={`${HEAD_ROW} gap-2 border-b border-ui-border bg-ui-surface px-3 text-[13px] whitespace-nowrap empty:hidden`}
                     />
+                    <div ref={viewer} className="min-h-0 flex-1">
+                        <ViewerBox value={viewer}>
+                            <ShownFile
+                                folderId={folderId}
+                                repository={repository}
+                                snapshot={snapshot}
+                                commitView={commitView}
+                                commitFinder={commitFind}
+                                change={change}
+                                path={path}
+                                shownKey={shownKey}
+                                diffView={diffView}
+                                views={views}
+                                fileView={fileView}
+                                lines={{ marked: lines, asked: linesAsked }}
+                                header={header}
+                                find={find}
+                                anchorFor={linked.anchorFor}
+                                onPastEnd={stepFile}
+                                openFile={openLinked}
+                                nothing={{ project, folder, showFolder }}
+                            />
+                        </ViewerBox>
+                    </div>
                 </main>
             </div>
             {settings.commitsPlace === 'footer' ? commits : null}
@@ -262,77 +269,8 @@ function Files({
     );
 }
 
-/**
- * The file opened, wherever it was asked for, and how many times lines were asked for
- * (`linesAsked`): the viewer opens on the marked lines as it mounts, and again at each request
- * (`askLines`).
- */
-function useOpenedFile(setSelection: ReturnType<typeof useSelectedFile>['setSelection']) {
-    const [linesAsked, setLinesAsked] = useState(0);
-    const openFile = (path: string, lines: FileLines | null = null) =>
-        setSelection(selectionOf(path, lines));
-    const askLines = () => setLinesAsked((count) => count + 1);
-    return { linesAsked, openFile, askLines };
-}
-
-/**
- * The sidebar's title: how many files changed in the list, the filtered tree and a commit (a file
- * in two groups counted once), else the view's name.
- */
-function sidebarTitle(
-    view: FilesView,
-    only: boolean,
-    changed: readonly { path: string }[] | undefined,
-    { t, tp, formatTag }: Translator,
-): string {
-    if (view === 'recent') return t('files.view.recent');
-    if (view === 'tree' && !only) return t('panel.files');
-    if (!changed) return '';
-    const count = new Set(changed.map((file) => file.path)).size;
-    return tp('changes.changedCount', count, { count: count.toLocaleString(formatTag) });
-}
-
-/** What fits every row the view shows whole, measured in the sidebar. */
-function fittingOf(
-    view: FilesView,
-    files: ReturnType<typeof useSelectedFile>['files'],
-    tree: FileTreeState,
-    recent: RecentListState,
-    element: HTMLElement,
-    i18n: Translator,
-): number {
-    if (view === 'list') return fittingRowsWidth(files, element, i18n);
-    if (view === 'tree') return fittingWidth(tree.rows, element);
-    return recentFittingWidth(recent.listed.rows, recent.listed.formats, element);
-}
-
-/** What the panel says over its sidebar and viewer: a read that failed, a list cut short. */
-function SnapshotNotices({
-    snapshot,
-    folder,
-    viewed,
-}: {
-    snapshot: UseQueryResult<RepositorySnapshot>;
-    folder: ProjectFolder;
-    /** A commit is viewed: its files make room for the working tree's. */
-    viewed: boolean;
-}) {
-    const i18n = useTranslation();
-    return (
-        <>
-            {snapshot.isError ? (
-                <div className="border-b border-ui-border bg-ui-danger-soft px-4 py-2 text-sm text-ui-danger-soft-text">
-                    {projectErrorMessage(snapshot.error, folder, i18n)}
-                </div>
-            ) : null}
-            {/* about the working tree: not shown while its files make room for a commit's */}
-            {snapshot.data?.summary.truncated && !viewed ? (
-                <div className="border-b border-ui-border bg-ui-warning-soft px-4 py-2 text-sm text-ui-warning-soft-text">
-                    {i18n.t('changes.tooMany', {
-                        count: snapshot.data.summary.totals.files.toLocaleString(i18n.formatTag),
-                    })}
-                </div>
-            ) : null}
-        </>
-    );
+/** The views of the sidebar's switch, Files first: a repository's Git, else Recent. */
+function viewOptions(repository: boolean, i18n: Translator): Segment<FilesView>[] {
+    const views: FilesView[] = repository ? ['tree', 'list'] : ['tree', 'recent'];
+    return views.map((view) => ({ value: view, label: i18n.t(VIEW_LABELS[view]) }));
 }

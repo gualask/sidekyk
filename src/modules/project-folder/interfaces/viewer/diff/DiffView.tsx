@@ -24,6 +24,7 @@ import type {
 } from '../../../domain/project-folder.types';
 import type { FileLines } from '../../../domain/targets';
 import type { FileSyntax } from '../../../domain/text/syntax';
+import type { HeaderSlot } from '../header-slot';
 import { ErrorText, Notice, Pane } from '../pane/Pane';
 import type { PaneHeader } from '../pane/pane-header';
 import { LINES_ABOVE } from './diff-layout';
@@ -38,8 +39,7 @@ interface DiffShown {
     openOnLine?: number | null;
     /** Lines marked, by their numbers now: those a note names. */
     marked?: FileLines | null;
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     renderHeader: (pane: PaneHeader) => ReactNode;
     /** What the file is looked through with. */
     finder: FileFinder;

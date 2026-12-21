@@ -15,6 +15,7 @@ import type {
     FileStamp,
     FolderChangedEvent,
     FolderKind,
+    FolderSize,
     ImageSource,
     MarkdownDocument,
     RecentCommits,
@@ -59,6 +60,11 @@ export interface ProjectFolderPort {
     getDirectory(folderId: string, path: string, deleted: readonly string[]): Promise<Directory>;
     /** The tree's files by their last change on disk, newest first: no git. */
     getRecentFiles(folderId: string): Promise<RecentFiles>;
+    /**
+     * The room the folder takes on disk, every file under it whatever ignore rules say: a walk
+     * bounded by `SIZE_LIMITS`, stopped once the folder leaves the screen.
+     */
+    getFolderSize(folderId: string): Promise<FolderSize>;
     /** A file of the tree, as the Files panel shows it. */
     getFileContent(folderId: string, path: string): Promise<FileContent>;
     /**

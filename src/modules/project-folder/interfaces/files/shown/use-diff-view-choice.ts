@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DiffView } from '@/shared/git/diff-view';
-import { useProjectFolderSettings } from '../../application/project-folder-settings';
+import { useProjectFolderSettings } from '../../../application/project-folder-settings';
 
 /** How a diff shows, and how it switches: the panel keeps the view across files. */
 export interface DiffViewChoice {

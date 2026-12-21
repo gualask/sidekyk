@@ -8,10 +8,12 @@ use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
+use super::folder_size;
 use super::folder_walk;
 use super::worktree_files;
 use crate::project_folder::domain::{
-    FileStamp, FolderBackend, FolderEntry, FolderRules, GitOutput, Walked, WorktreeEntry,
+    FileStamp, FolderBackend, FolderEntry, FolderRules, FolderSize, GitOutput, SizeLimits, Walked,
+    WorktreeEntry,
 };
 use crate::shared::error::{user_facing, user_facing_code, UserFacingError, UserFacingErrorCode};
 use crate::shared::infrastructure::process::{self, hide_console, TimedOut};
@@ -225,6 +227,15 @@ impl FolderBackend for LocalFolderBackend {
 
     fn walk(&self, root: &Path, max: usize) -> Walked {
         folder_walk::walk(root, max)
+    }
+
+    fn disk_usage(
+        &self,
+        root: &Path,
+        limits: &SizeLimits,
+        cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> FolderSize {
+        folder_size::disk_usage(root, limits, cancelled)
     }
 
     fn folder_rules(&self, root: &Path) -> Box<dyn FolderRules> {

@@ -102,5 +102,5 @@ cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
-See `AGENTS.md` for conventions and `docs/architecture.md` for the layering; `docs/testing.md` says
+See `AGENTS.md` for conventions and `docs/architecture.md` and `docs/backend.md` for the layering; `docs/testing.md` says
 what the checks cover.

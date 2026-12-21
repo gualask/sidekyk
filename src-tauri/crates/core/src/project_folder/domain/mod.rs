@@ -16,6 +16,7 @@ pub mod preview;
 mod reading;
 pub mod repository;
 pub mod search;
+mod size;
 pub mod syntax;
 mod tree;
 mod watch;
@@ -25,8 +26,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 pub use contracts::{
-    Directory, DiskChange, FileContent, FileStamp, FolderChangedEvent, FolderInfo, RecentFile,
-    RecentFiles, TreeEntry, FOLDER_CHANGED_EVENT,
+    Directory, DiskChange, FileContent, FileStamp, FolderChangedEvent, FolderInfo, FolderSize,
+    RecentFile, RecentFiles, SizeCut, TreeEntry, FOLDER_CHANGED_EVENT,
 };
 
 #[cfg(test)]
@@ -44,6 +45,7 @@ pub use reading::{
     checked_path, cut_at_line, load_file_content, load_file_stamp, load_image, looks_binary,
     MAX_FILE_BYTES, MAX_IMAGE_BYTES, MAX_TREE_PATHS,
 };
+pub use size::{load_folder_size, SizeLimits, SIZE_LIMITS};
 pub use tree::{
     load_file_tree, load_folder_tree, load_ignored_directory, load_recent_files, FileTree,
     IgnoredChanges,

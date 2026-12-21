@@ -1,15 +1,18 @@
-/** A file's size as people read it: bytes, kB or MB (decimal, as file managers show them). */
+/** Each unit and from how many bytes it shows: decimal, as file managers show them. */
+const UNITS = [
+    ['terabyte', 1e12],
+    ['gigabyte', 1e9],
+    ['megabyte', 1e6],
+    ['kilobyte', 1e3],
+] as const;
+
+/** A size as people read it: bytes, kB, MB, GB or TB (decimal, as file managers show them). */
 export function fileSize(bytes: number, locale: string): string {
-    const [value, unit] =
-        bytes < 1000
-            ? [bytes, 'byte']
-            : bytes < 1_000_000
-              ? [bytes / 1000, 'kilobyte']
-              : [bytes / 1_000_000, 'megabyte'];
+    const [unit, scale] = UNITS.find(([, from]) => bytes >= from) ?? ['byte', 1];
     return new Intl.NumberFormat(locale, {
         style: 'unit',
         unit,
         unitDisplay: 'short',
         maximumFractionDigits: unit === 'byte' ? 0 : 1,
-    }).format(value);
+    }).format(bytes / scale);
 }

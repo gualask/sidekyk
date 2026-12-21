@@ -58,7 +58,7 @@ export function WeekOfCommits({ sources }: { sources: readonly ActivitySource[] 
                                 days={days}
                                 additions={additions}
                                 deletions={deletions}
-                                newest={activity.data.more}
+                                newest={activity.data.more ? activity.data.commits.length : null}
                             />
                         )}
                     </Tooltip.Popup>
@@ -91,8 +91,8 @@ function WeekDetail({
     days: readonly ActivityDay[];
     additions: number;
     deletions: number;
-    /** More commits were made than are read: the newest alone are counted. */
-    newest: boolean;
+    /** More commits were made than are read: the newest alone are counted, this many. */
+    newest: number | null;
 }) {
     const { t, formatTag } = useTranslation();
     const dayFormat = useMemo(() => new Intl.DateTimeFormat(formatTag, DAY_FORMAT), [formatTag]);
@@ -115,7 +115,9 @@ function WeekDetail({
                     />
                 ))}
             </div>
-            {newest ? <p className="text-ui-text-muted">{t('week.newest')}</p> : null}
+            {newest === null ? null : (
+                <p className="text-ui-text-muted">{t('week.newest', { count: newest })}</p>
+            )}
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react';
+import { Suspense } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import type { PanelDefinition, PanelProps, PanelTarget } from '@/shared/panels/panel';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
@@ -6,11 +6,7 @@ import { CrashNotice } from '@/shared/ui/CrashNotice';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { Preloaded } from '@/shared/ui/Preloaded';
 
-/**
- * The project's panel at level 1, the whole width under the top bar. Over it a header row, shown
- * only while the panel puts something there (what is open in it, its actions): the breadcrumb
- * names where it is.
- */
+/** The project's panel at level 1, the whole width under the top bar. */
 export function PanelFrame({
     panel,
     project,
@@ -31,15 +27,10 @@ export function PanelFrame({
     showFolder: PanelProps['showFolder'];
 }) {
     const i18n = useTranslation();
-    const [header, setHeader] = useState<HTMLElement | null>(null);
     // another project or folder is another panel, which starts as left, and tries again one broken
     const shows = `${project.id}:${folder?.id ?? ''}`;
     return (
         <div className="flex h-full min-w-0 flex-col bg-ui-surface">
-            <div
-                ref={setHeader}
-                className="flex h-[34px] shrink-0 items-center gap-2 border-b border-ui-border px-3 text-[13px] whitespace-nowrap empty:hidden"
-            />
             <div className="relative min-h-0 flex-1">
                 {/* a panel that breaks breaks alone */}
                 <ErrorBoundary
@@ -61,7 +52,6 @@ export function PanelFrame({
                             props={{
                                 project,
                                 folder,
-                                header,
                                 target,
                                 targetTaken,
                                 findInFiles,

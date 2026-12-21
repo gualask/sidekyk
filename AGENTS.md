@@ -6,7 +6,7 @@ Sidekyk is a Tauri 2 desktop companion (React frontend in `src/`, Rust backend i
 
 Instant when shown, near-zero CPU, memory and battery in the background. This outranks every other preference.
 
-- Do no work nobody will see: nothing on a timer while idle, nothing for git-ignored paths but an ignored folder open in Files, compute and render only what is on screen.
+- Do no work nobody will see: nothing on a timer while idle, nothing for git-ignored paths but what Files shows of them or the user asks for (an ignored entry listed, an ignored folder open, an ignored file shown, the folder's disk space summed when shown or clicked), compute and render only what is on screen.
 - Measure hot paths before and after a change; do not merge a regression without a reason.
 - Run independent git commands in parallel, bound every read, never block the main thread. Lazy-load what the first paint does not need, virtualize long lists.
 - Prefer a battle-tested crate or library to our own code, but never add a dependency yourself: present the candidates with pros and cons and wait for the maintainer's decision.
@@ -33,12 +33,12 @@ Instant when shown, near-zero CPU, memory and battery in the background. This ou
 ## Code
 
 - Biome and rustfmt own formatting. Conditional JSX uses `cond ? (…) : null`, not `&&`. No `biome-ignore` or other suppressions: fix the root cause, or ask.
-- Layers (`pnpm boundaries:check`): `@tauri-apps/*` only in `src/infrastructure/tauri/`; modules reach the backend through ports from React context; `modules` never import `app`, `infrastructure` or another module; outside a module only its `index.ts` is imported; inside one, `domain` <- `application` <- `interfaces`; `shared` imports only `shared`. In Rust (`docs/architecture.md`, Backend): the same modules in both crates, a module spanning them, each using only those below it (`src-tauri/tests/module_direction.rs`), each with the layers it needs: `domain`, `application`, `infrastructure`, `interfaces`. `src-tauri/crates/core` has no Tauri; the domain reaches git and the disk only through its ports (`FolderBackend`, `FolderWatcher`). In the app crate, `<module>/interfaces/` holds entry points only (no state, importing no other entry point; shared code in helpers that are none), `desktop/` the window's session, `bootstrap/` alone names adapters and entry points both. "repository" names only what needs git; what any project folder has takes the module's name.
+- Layers (`pnpm boundaries:check`): `@tauri-apps/*` only in `src/infrastructure/tauri/`; modules reach the backend through ports from React context; `modules` never import `app`, `infrastructure` or another module; outside a module only its `index.ts` is imported; inside one, `domain` <- `application` <- `interfaces`; `shared` imports only `shared`. In Rust (`docs/backend.md`): the same modules in both crates, a module spanning them, each using only those below it (`src-tauri/tests/module_direction.rs`), each with the layers it needs: `domain`, `application`, `infrastructure`, `interfaces`. `src-tauri/crates/core` has no Tauri; the domain reaches git and the disk only through its ports (`FolderBackend`, `FolderWatcher`). In the app crate, `<module>/interfaces/` holds entry points only (no state, importing no other entry point; shared code in helpers that are none), `desktop/` the window's session, `bootstrap/` alone names adapters and entry points both. "repository" names only what needs git; what any project folder has takes the module's name.
 - Colors only from the `--ui-*` tokens (`*-ui-*` in Tailwind).
 - UI text only from the catalogs (`src/shared/i18n/messages/`), English and Italian together;
-  keys written whole, never built (`docs/features/languages.md`). Rust text for the user:
-  `src-tauri/src/shared/texts.rs`.
-- A contract change (`contracts.rs`, `project-folder.types.ts`) also updates the Tauri adapter, the fixtures and the serialization tests; a new error code needs its key in `app-error.ts` and its message in both catalogs.
+  keys written whole, never built; no number another layer owns, such as a limit, written in a
+  text (`docs/features/languages.md`). Rust text for the user: `src-tauri/src/shared/texts.rs`.
+- A contract change (`contracts.rs`, `project-folder.types.ts`) also updates the Tauri adapter, the fixtures and the serialization tests; its TS docs name a backend constant (`MAX_TREE_PATHS`), never its value, which would go stale unseen; a new error code needs its key in `app-error.ts` and its message in both catalogs.
 - Hot-path logs are `debug`; `info` and above only for rare events and problems.
 - Code comments in English.
 

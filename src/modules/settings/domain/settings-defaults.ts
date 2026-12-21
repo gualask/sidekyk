@@ -23,7 +23,7 @@ export const DEFAULT_VIEW_SETTINGS: Pick<
     codeLines: 'scroll',
     copyTemplate: DEFAULT_COPY_TEMPLATE,
     commitsPlace: 'sidebar',
-    repositoryView: 'list',
-    onlyChanged: true,
+    repositoryView: 'tree',
+    onlyChanged: false,
     noteLines: 'wrap',
 };

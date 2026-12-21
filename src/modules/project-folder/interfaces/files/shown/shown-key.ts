@@ -1,5 +1,5 @@
-import type { ChangedFile, Commit, FileChange } from '../../domain/project-folder.types';
-import { fileKey } from '../../domain/tree/file-groups';
+import type { ChangedFile, Commit, FileChange } from '../../../domain/project-folder.types';
+import { fileKey } from '../../../domain/tree/file-groups';
 
 /** What names a commit's file shown, as a working tree file's key does. */
 export function commitFileKey(sha: string, path: string): string {

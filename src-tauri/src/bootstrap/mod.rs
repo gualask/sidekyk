@@ -219,6 +219,7 @@ fn commands() -> impl Fn(::tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         crate::project_folder::interfaces::reads::get_commit_file_diff,
         crate::project_folder::interfaces::reads::get_directory,
         crate::project_folder::interfaces::reads::get_recent_files,
+        crate::project_folder::interfaces::reads::get_folder_size,
         crate::project_folder::interfaces::reads::get_file_content,
         crate::project_folder::interfaces::reads::get_markdown_preview,
         crate::notes::interfaces::projects::folders_holding,

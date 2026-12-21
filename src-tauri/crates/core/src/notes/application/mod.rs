@@ -1,6 +1,6 @@
 //! Notes over the project list: a book is the Inbox or a project of the list, a project removed or
 //! merged takes its notes first, a note's copy names its images as the project's machine does, an
-//! export never writes in a project's folder (`docs/features/notes.md`).
+//! export never writes in a project's folder (`docs/features/note-storage.md`).
 
 use std::path::{Path, PathBuf};
 

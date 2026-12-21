@@ -15,7 +15,7 @@ use crate::project_folder::domain::repository::{
 use crate::project_folder::domain::search::{ContentEnd, ContentFile, FileMatches};
 use crate::project_folder::domain::syntax::{SyntaxColors, SyntaxRequest};
 use crate::project_folder::domain::{
-    Directory, FileContent, FileStamp, FolderInfo, FolderKind, RecentFiles,
+    Directory, FileContent, FileStamp, FolderInfo, FolderKind, FolderSize, RecentFiles,
 };
 use crate::projects::application::ProjectsStorage;
 use crate::projects::domain::{FoundFolder, Location, NameCase, ProjectList};
@@ -81,6 +81,9 @@ impl Folders for Told {
         unreachable!()
     }
     fn recent_files(&self, _: &FolderInfo) -> anyhow::Result<RecentFiles> {
+        unreachable!()
+    }
+    fn folder_size(&self, _: &FolderInfo) -> anyhow::Result<FolderSize> {
         unreachable!()
     }
     fn file_content(&self, _: &FolderInfo, _: &str) -> anyhow::Result<FileContent> {

@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useEffectEvent, useState } from 'react';
 import type { DiffRow } from '../../../domain/diff/diff-rows';
+import { selectedWithin } from '../selected-within';
 import type { Span } from './diff-layout';
 import { sameTarget, type Target, targetAt } from './diff-target';
 
@@ -26,7 +27,8 @@ function selectionEnds(selection: Selection | null): string {
 /**
  * The pointer over a diff's rows, listened to once on the list rather than on every row: what a
  * click would copy (`hovered`), a click (pressed and released on the same line or hunk), and text
- * selected with the mouse, taken when the button comes up, even outside the list. A click inside
+ * selected with the mouse wholly in the list (`selectedWithin`), taken when the button comes up,
+ * even with the pointer outside the list. A click inside
  * a selection already there is a click: the browser clears it only after. A header is a button,
  * which copies on its own (and from the keyboard).
  */
@@ -50,15 +52,8 @@ export function useDiffPointer(
     });
     const up = useEffectEvent(
         (event: PointerEvent, pressed: Target | null, selectedBefore: string) => {
-            const list = listRef.current;
-            const selection = window.getSelection();
-            const selected =
-                list &&
-                selection &&
-                !selection.isCollapsed &&
-                list.contains(selection.anchorNode) &&
-                selectionEnds(selection) !== selectedBefore;
-            if (selection && selected) {
+            const selection = selectedWithin(listRef.current);
+            if (selection && selectionEnds(selection) !== selectedBefore) {
                 const text = selection.toString();
                 const ends = [rowIndexOf(selection.anchorNode), rowIndexOf(selection.focusNode)];
                 const first = Math.max(0, Math.min(...ends));

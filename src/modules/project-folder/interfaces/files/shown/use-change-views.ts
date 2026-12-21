@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DiffView } from '@/shared/git/diff-view';
-import { hasPreview } from '../../domain/preview/preview';
-import { DIFF_VIEWS, IMAGE_VIEWS, PREVIEW_VIEW, type ViewSwitch } from '../viewer/view-options';
+import { hasPreview } from '../../../domain/preview/preview';
+import { DIFF_VIEWS, IMAGE_VIEWS, PREVIEW_VIEW, type ViewSwitch } from '../../viewer/view-options';
 import type { DiffViewChoice } from './use-diff-view-choice';
 
 /** How a file of the list shows, and the header's switches (see `useChangeViews`). */

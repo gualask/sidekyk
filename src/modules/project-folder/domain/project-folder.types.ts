@@ -70,7 +70,7 @@ interface ChangeTotals {
 export interface RepositorySummary {
     branch: BranchStatus;
     totals: ChangeTotals;
-    /** git listed more changes than are read (10,000, as VS Code): the file count stops there. */
+    /** git listed more changes than are read (`MAX_CHANGED_PATHS`, as VS Code): the file count stops there. */
     truncated: boolean;
 }
 
@@ -91,7 +91,7 @@ export interface FileDiffRequest {
 /** A unified diff exactly as git prints it, of a changed file or of a file of a commit. */
 export interface UnifiedDiff {
     text: string;
-    /** Larger than 2 MiB: cut at its last whole line. */
+    /** Larger than `MAX_DIFF_BYTES`: cut at its last whole line. */
     truncated: boolean;
 }
 
@@ -178,7 +178,7 @@ interface CommittedLines {
  */
 export interface CommitActivity {
     commits: CommittedLines[];
-    /** More commits were made since then than are read (500). */
+    /** More commits were made since then than are read (`MAX_COMMITS`). */
     more: boolean;
 }
 
@@ -191,7 +191,7 @@ export interface CommitRequest {
 /** The files a commit changed, in git's order. */
 export interface CommitFiles {
     files: FileChange[];
-    /** The commit changed more files than are read (10,000, as a snapshot). */
+    /** The commit changed more files than are read (`MAX_CHANGED_PATHS`, as a snapshot). */
     truncated: boolean;
 }
 
@@ -223,9 +223,9 @@ export interface TreeEntry {
 /** What a folder holds, folders first, each in the order of VS Code's explorer. */
 export interface Directory {
     entries: TreeEntry[];
-    /** Entries past the most a folder lists (10,000). */
+    /** Entries past the most a folder lists (`MAX_DIRECTORY_ENTRIES`). */
     more: number;
-    /** The repository has more files than the tree shows (200,000). */
+    /** The repository has more files than the tree shows (`MAX_TREE_PATHS`). */
     truncated: boolean;
 }
 
@@ -239,15 +239,34 @@ export interface RecentFile {
 /** The files of a project's tree by their last change, newest first: the Files panel's Recent. */
 export interface RecentFiles {
     files: RecentFile[];
-    /** Older files past the most the list holds (10,000). */
+    /** Older files past the most the list holds (`MAX_RECENT_FILES`). */
     more: number;
-    /** The project has more files than the tree holds (200,000). */
+    /** The project has more files than the tree holds (`MAX_TREE_PATHS`). */
     truncated: boolean;
+}
+
+/**
+ * The room a project's folder takes on disk, every file under it whatever ignore rules say, links
+ * not followed (`FolderSize` in `src-tauri/crates/core/src/project_folder/domain/contracts.rs`).
+ */
+export interface FolderSize {
+    bytes: number;
+    /** The folders read. */
+    folders: number;
+    /** The entries that could not be read, left out of the sum. */
+    unreadable: number;
+    /**
+     * Why the walk stopped before the end: at a limit of `SIZE_LIMITS`, or its folder left the
+     * screen (another walk asked for); null when it read everything.
+     */
+    cut: 'timeLimit' | 'folderLimit' | 'cancelled' | null;
+    /** How long the walk took. */
+    millis: number;
 }
 
 /** A file as the Files panel shows it. */
 export type FileContent =
-    /** `truncated`: larger than 2 MiB, cut at its last whole line. */
+    /** `truncated`: larger than `MAX_FILE_BYTES`, cut at its last whole line. */
     | { kind: 'text'; text: string; truncated: boolean }
     | { kind: 'binary' }
     /** A symbolic link, not followed: where it points, as git stores it. */
@@ -311,7 +330,7 @@ export interface InvalidDiagram {
 
 export interface MarkdownDocument {
     blocks: MarkdownBlock[];
-    /** Larger than 2 MiB: its first part only. */
+    /** Larger than `MAX_FILE_BYTES`: its first part only. */
     truncated: boolean;
 }
 
@@ -461,7 +480,7 @@ export interface LineColors {
  * grammar, or is binary, missing or too large.
  */
 export interface SyntaxColors {
-    /** Larger than 1 MiB: shown without colors. */
+    /** Larger than `MAX_COLORED_BYTES`: shown without colors. */
     tooLarge: boolean;
     lines: LineColors[];
 }

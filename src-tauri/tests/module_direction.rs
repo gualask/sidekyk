@@ -1,4 +1,4 @@
-//! The modules' direction (`docs/architecture.md`, Backend): each module of the core and of the app
+//! The modules' direction (`docs/backend.md`): each module of the core and of the app
 //! uses only the modules below it. A module spans both crates, so an app module's uses of the core
 //! (`sidekyk_core::<module>`) meet the same rule as its own (`crate::<module>`). Product code only:
 //! a file's tests (`#[cfg(test)]` on), `tests.rs` and `fake.rs` may compose modules.

@@ -22,7 +22,7 @@ shows them: `overview.md`.
   color (10 swatches) and writes one or two letters or digits in place of the name's (blank: the
   name's again), as `SW` for the WSL clone of `shop`.
   Remove from the same ⋯: the folder is untouched, the notes are exported or deleted first
-  (`notes.md`).
+  (`note-storage.md`).
 - `sidekyk <folder>` opens the project of that folder, showing it, adding one named after it if
   none; a folder above repositories opens New project on it instead; one that cannot be opened is
   told in a toast ("Could not open shop"), with why, as the New project dialog tells it.

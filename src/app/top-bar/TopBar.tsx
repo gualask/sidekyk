@@ -1,10 +1,11 @@
 import { IconHelp, IconSearch, IconSettings } from '@tabler/icons-react';
 import { lazy, Suspense } from 'react';
-import { ProjectFacts } from '@/modules/project-folder';
+import { DiskSpace, ProjectFacts } from '@/modules/project-folder';
 import { useTranslation } from '@/shared/i18n';
 import { withKeys } from '@/shared/platform/keys';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { RemoteTag } from '@/shared/projects/RemoteTag';
+import { useMediaQuery } from '@/shared/ui/hooks/use-media-query';
 import { KeyCap } from '@/shared/ui/KeyCaps';
 import type { Problem } from '../problems';
 import { useTitleBarOverlaid } from '../providers';
@@ -33,6 +34,7 @@ export function TopBar({
     helpOpen,
     onToggleHelp,
     facts,
+    diskSpace,
     onShowFolder,
     onEditFolders,
     onSwitchBranch,
@@ -49,6 +51,8 @@ export function TopBar({
     onToggleHelp: () => void;
     /** A repository's panel is on screen: Files' snapshot has the facts. */
     facts: boolean;
+    /** Files is on screen: the room its folder takes on disk follows the facts. */
+    diskSpace: boolean;
     /** Shows another folder of the project on screen. */
     onShowFolder: (folderId: string) => void;
     /** Opens the project's name and folders, to change them. */
@@ -56,13 +60,14 @@ export function TopBar({
     /** Opens the branches of the folder on screen, to switch it to another. */
     onSwitchBranch: () => void;
 }) {
-    const { t } = useTranslation();
     const overlaid = useTitleBarOverlaid();
+    // a window under 1024 px gives the disk's room to the breadcrumb, and sums nothing
+    const roomy = useMediaQuery('(min-width: 1024px)');
 
     return (
         <header
             data-tauri-drag-region
-            className={`flex h-10 shrink-0 items-center gap-2.5 border-b border-ui-border bg-ui-surface pr-2.5 ${
+            className={`flex h-10 shrink-0 items-center gap-5 border-b border-ui-border bg-ui-surface pr-2.5 ${
                 overlaid ? 'pl-[78px]' : 'pl-3.5'
             }`}
         >
@@ -77,43 +82,70 @@ export function TopBar({
             {folder && facts ? (
                 <ProjectFacts folder={folder} fromSnapshot onSwitchBranch={onSwitchBranch} />
             ) : null}
-            <div className="ml-auto flex items-center gap-1.5">
-                <button
-                    type="button"
-                    className="flex h-[26px] items-center gap-1.5 rounded-[7px] border border-ui-border pr-1.5 pl-2 text-xs text-ui-text-muted transition-colors hover:border-ui-border-hover hover:text-ui-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent-muted"
-                    title={t('topBar.goToTitle')}
-                    aria-label={t('common.goTo')}
-                    onClick={onOpenPalette}
-                >
-                    <IconSearch size={13} />
-                    <KeyCap keys="Mod+K" />
-                </button>
-                {problems.length > 0 ? (
-                    <Suspense fallback={null}>
-                        <ProblemsButton problems={problems} />
-                    </Suspense>
-                ) : null}
-                <button
-                    type="button"
-                    className="btn-icon h-7 w-7"
-                    title={withKeys(t('topBar.settings'), 'Mod+,')}
-                    aria-label={t('topBar.settings')}
-                    onClick={onOpenSettings}
-                >
-                    <IconSettings size={16} />
-                </button>
-                <button
-                    type="button"
-                    className="btn-icon h-7 w-7"
-                    title={withKeys(t('common.shortcuts'), '?')}
-                    aria-label={t('common.shortcuts')}
-                    aria-pressed={helpOpen}
-                    onClick={onToggleHelp}
-                >
-                    <IconHelp size={16} />
-                </button>
-            </div>
+            {folder && diskSpace && roomy ? <DiskSpace folder={folder} /> : null}
+            <BarActions
+                problems={problems}
+                onOpenPalette={onOpenPalette}
+                onOpenSettings={onOpenSettings}
+                helpOpen={helpOpen}
+                onToggleHelp={onToggleHelp}
+            />
         </header>
+    );
+}
+
+/** The bar's end: the palette, the problems that last, the settings and the shortcuts. */
+function BarActions({
+    problems,
+    onOpenPalette,
+    onOpenSettings,
+    helpOpen,
+    onToggleHelp,
+}: {
+    problems: Problem[];
+    onOpenPalette: () => void;
+    onOpenSettings: () => void;
+    helpOpen: boolean;
+    onToggleHelp: () => void;
+}) {
+    const { t } = useTranslation();
+    return (
+        <div className="ml-auto flex items-center gap-1.5">
+            <button
+                type="button"
+                className="flex h-[26px] items-center gap-1.5 rounded-[7px] border border-ui-border pr-1.5 pl-2 text-xs text-ui-text-muted transition-colors hover:border-ui-border-hover hover:text-ui-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent-muted"
+                title={t('topBar.goToTitle')}
+                aria-label={t('common.goTo')}
+                onClick={onOpenPalette}
+            >
+                <IconSearch size={13} />
+                <KeyCap keys="Mod+K" />
+            </button>
+            {problems.length > 0 ? (
+                <Suspense fallback={null}>
+                    <ProblemsButton problems={problems} />
+                </Suspense>
+            ) : null}
+            <button
+                type="button"
+                className="btn-icon h-7 w-7"
+                title={withKeys(t('topBar.settings'), 'Mod+,')}
+                aria-label={t('topBar.settings')}
+                onClick={onOpenSettings}
+            >
+                <IconSettings size={16} />
+            </button>
+            <button
+                type="button"
+                className="btn-icon h-7 w-7"
+                title={withKeys(t('common.shortcuts'), '?')}
+                aria-label={t('common.shortcuts')}
+                aria-pressed={helpOpen}
+                onClick={onToggleHelp}
+            >
+                <IconHelp size={16} />
+            </button>
+        </div>
     );
 }
 

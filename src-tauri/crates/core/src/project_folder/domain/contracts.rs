@@ -146,6 +146,34 @@ pub struct RecentFiles {
     pub truncated: bool,
 }
 
+/// The room a project's folder takes on disk, as the top bar shows it (`load_folder_size`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderSize {
+    /// The sizes of its files summed.
+    pub bytes: u64,
+    /// The folders read.
+    pub folders: u32,
+    /// The entries that could not be read, left out of the sum.
+    pub unreadable: u32,
+    /// Why the walk stopped before the end; `None` when it read everything.
+    pub cut: Option<SizeCut>,
+    /// How long the walk took.
+    pub millis: u64,
+}
+
+/// Why a walk summing a folder's size stopped before the end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SizeCut {
+    /// It took the longest a walk may take.
+    TimeLimit,
+    /// It read the most folders a walk may read.
+    FolderLimit,
+    /// Its folder left the screen, or another walk started.
+    Cancelled,
+}
+
 /// A file's size and last change, for the viewer to show an image again once it changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -265,6 +293,28 @@ mod tests {
         for (content, json) in cases {
             assert_eq!(serde_json::to_value(content).unwrap(), json);
         }
+        let size = FolderSize {
+            bytes: 7_730_941_132,
+            folders: 50_000,
+            unreadable: 2,
+            cut: Some(SizeCut::FolderLimit),
+            millis: 4_210,
+        };
+        assert_eq!(
+            serde_json::to_value(size).unwrap(),
+            serde_json::json!({
+                "bytes": 7_730_941_132_u64,
+                "folders": 50_000,
+                "unreadable": 2,
+                "cut": "folderLimit",
+                "millis": 4_210
+            })
+        );
+        let read_whole = FolderSize { cut: None, ..size };
+        assert_eq!(
+            serde_json::to_value(read_whole).unwrap()["cut"],
+            serde_json::Value::Null
+        );
         let recent = RecentFiles {
             files: vec![RecentFile {
                 path: "out/report.md".into(),

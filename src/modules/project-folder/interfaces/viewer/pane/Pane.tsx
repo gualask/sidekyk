@@ -14,6 +14,7 @@ import { DiffList } from '../diff/diff-list/DiffList';
 import type { HunkReader } from '../diff/diff-list/use-hunk-reader';
 import { ChangeMap, SideScrollbar } from '../diff/ScrollMap';
 import { FindBar } from '../FindBar';
+import type { HeaderSlot } from '../header-slot';
 import { useScrollbars } from '../scrollbars';
 import { useLineWrapper } from '../text/code-wrap';
 import { type PaneHeader, usePaneHeader } from './pane-header';
@@ -67,8 +68,7 @@ export function Pane({
     banner = null,
     children,
 }: {
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     renderHeader: (pane: PaneHeader) => ReactNode;
     /** What a copy's `{row}` names. */
     source: CopySource;

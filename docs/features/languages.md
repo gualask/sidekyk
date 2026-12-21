@@ -45,6 +45,9 @@ The UI in English and Italian: the frontend's text, and what the backend writes 
 
 ## Decisions
 
+- No number another layer owns in a text, such as a backend limit: it comes with the data (the
+  walk's `{duration}`, the commits' `{count}`), or the text goes without it. A copy in two
+  catalogs goes stale unseen when the constant changes.
 - Own code over a library. Compared on npm that day: i18next 26.5 (13.5 kB gzip; its
   CLI for unused keys 86 dependencies, 16 MB), Lingui 6.10 (macros need Babel in the Vite 8 build,
   107 dependencies), react-intl 12.1, Paraglide 2.29 (215 MB of dependencies), Fluent

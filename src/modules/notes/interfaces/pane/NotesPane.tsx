@@ -31,7 +31,7 @@ export function NotesPane({
             // the zoom turns it into the file shown
             style={{ viewTransitionName: ZOOM_NAMES.content }}
         >
-            <div className="flex w-full max-w-[760px] min-w-0 flex-col">
+            <div className="flex w-full min-w-0 flex-col">
                 <PaneHead project={project} actions={actions} />
                 {project ? (
                     // another project's notes start as left: no reorder, no list being named

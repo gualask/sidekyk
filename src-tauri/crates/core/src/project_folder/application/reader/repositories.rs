@@ -16,7 +16,8 @@ use crate::project_folder::domain::search::{
 };
 use crate::project_folder::domain::syntax::{self, SyntaxColors, SyntaxRequest};
 use crate::project_folder::domain::{
-    self as folder, Directory, FileContent, FileStamp, FolderInfo, FolderKind, RecentFiles,
+    self as folder, Directory, FileContent, FileStamp, FolderInfo, FolderKind, FolderSize,
+    RecentFiles,
 };
 use crate::shared::error::{user_facing, UserFacingErrorCode};
 use crate::shared::sync::lock;
@@ -117,6 +118,10 @@ impl Folders for LocalFolders {
     fn recent_files(&self, info: &FolderInfo) -> anyhow::Result<RecentFiles> {
         let tree = self.file_tree(info)?;
         folder::load_recent_files(&*self.backend, info, &tree)
+    }
+
+    fn folder_size(&self, info: &FolderInfo) -> anyhow::Result<FolderSize> {
+        self.size_in_turn(info)
     }
 
     fn file_content(&self, info: &FolderInfo, path: &str) -> anyhow::Result<FileContent> {

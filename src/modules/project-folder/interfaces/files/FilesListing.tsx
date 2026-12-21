@@ -3,7 +3,7 @@ import type { ChangeMark } from '@/shared/git/change-mark';
 import { useTranslation } from '@/shared/i18n';
 import type { useCommitView } from '../../application/commit-view';
 import type { ChangedFile } from '../../domain/project-folder.types';
-import type { FilesView } from './FilesActions';
+import type { FilesView } from './files-view';
 import { CommitFileList } from './list/CommitFileList';
 import { FileList } from './list/FileList';
 import { RecentList } from './recent/RecentList';
@@ -111,16 +111,6 @@ export function FilesListing({
                     />
                 )}
             </div>
-        </div>
-    );
-}
-
-/** Across the panel, above the files, while their read was cut: too many to list. */
-export function TooManyFiles() {
-    const i18n = useTranslation();
-    return (
-        <div className="border-b border-ui-border bg-ui-warning-soft px-3 py-2 text-sm text-ui-warning-soft-text">
-            {i18n.t('files.tooMany')}
         </div>
     );
 }

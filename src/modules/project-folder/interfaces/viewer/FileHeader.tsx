@@ -1,4 +1,3 @@
-import { IconListTree } from '@tabler/icons-react';
 import { useTranslation } from '@/shared/i18n';
 import { CopyIcon } from '@/shared/ui/CopyIcon';
 import {
@@ -6,18 +5,19 @@ import {
     copyLabel,
     useCopyToClipboard,
 } from '@/shared/ui/hooks/use-copy-to-clipboard';
+import { Segments } from '@/shared/ui/Segments';
 import type { FileChange } from '../../domain/project-folder.types';
+import { HEAD_BUTTON } from '../head-row';
 import { LineCounts } from '../LineCounts';
+import { SelectedLines } from './SelectedLines';
 import type { ViewSwitch } from './view-options';
 
-const ICON_BUTTON = 'btn-icon h-[26px] w-[26px]';
-
 /**
- * The file open in the panel, in the panel's header: its path, a word on it (a change's area, or
- * that it did not change) and its counts, the way it shows (a diff's view, or its code and
- * preview), the way to it in the tree, and a copy: of the diff when there is one, else of the
- * path. Copy is an icon, as everywhere: its tooltip says what it copies, and it turns into a check
- * for a moment once done.
+ * The file open in the panel, in the viewer's header: its path, a word on it (a change's area, or
+ * that it did not change) and its counts, the lines selected in it while some are, the way it
+ * shows (a diff's view, or its code and preview), and a copy: of the diff when there is one, else
+ * of the path. Copy is an icon, as everywhere: its tooltip says what it copies, and it turns into a
+ * check for a moment once done.
  * A file too large to color says so, quietly.
  */
 export function FileHeader({
@@ -26,7 +26,6 @@ export function FileHeader({
     badge = null,
     counts = null,
     view = null,
-    showInTree = null,
     copyDiff = null,
     uncolored = false,
 }: {
@@ -38,8 +37,6 @@ export function FileHeader({
     counts?: Pick<FileChange, 'additions' | 'deletions' | 'binary'> | null;
     /** The way the file shows, and its switch: a diff's view, or code and preview. */
     view?: ViewSwitch | null;
-    /** Shows the file in the tree, from the list; null where there is no way to it. */
-    showInTree?: (() => void) | null;
     /** The copy of the diff, null while it has no hunks; without it, the path copies. */
     copyDiff?: { copied: CopyState; onCopy: (() => void) | null } | null;
     /** Too large to color (see `PaneHeader`). */
@@ -68,21 +65,11 @@ export function FileHeader({
                 counts={counts}
                 uncolored={uncolored}
             />
+            <SelectedLines />
             {view ? <ViewSegments view={view} /> : null}
-            {showInTree ? (
-                <button
-                    type="button"
-                    className={ICON_BUTTON}
-                    title={t('fileHeader.showInTree')}
-                    aria-label={t('fileHeader.showInTree')}
-                    onClick={showInTree}
-                >
-                    <IconListTree size={14} />
-                </button>
-            ) : null}
             <button
                 type="button"
-                className={ICON_BUTTON}
+                className={HEAD_BUTTON}
                 disabled={copy.onCopy === null}
                 title={copy.title}
                 aria-label={copy.title}
@@ -141,26 +128,19 @@ function FileTitle({
     );
 }
 
-/** The way the file shows, as segments: plain buttons, so Base UI stays out of the first paint. */
+/** The way the file shows, as segments. */
 function ViewSegments({ view }: { view: ViewSwitch }) {
     const { t } = useTranslation();
     return (
-        <fieldset className="seg" aria-label={t('fileHeader.view')}>
-            {view.options.map((option) => (
-                <button
-                    key={option.value}
-                    type="button"
-                    className="seg-item py-0.5 font-semibold"
-                    title={t(option.title)}
-                    aria-pressed={option.value === view.value}
-                    data-checked={option.value === view.value ? '' : undefined}
-                    onClick={() => {
-                        if (option.value !== view.value) view.onChange(option.value);
-                    }}
-                >
-                    {t(option.label)}
-                </button>
-            ))}
-        </fieldset>
+        <Segments
+            label={t('fileHeader.view')}
+            options={view.options.map((option) => ({
+                value: option.value,
+                label: t(option.label),
+                title: t(option.title),
+            }))}
+            value={view.value}
+            onChange={view.onChange}
+        />
     );
 }

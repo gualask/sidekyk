@@ -64,7 +64,7 @@ const REVIEW_NOTES: [string, string, number, number | null][] = [
         2 * HOUR,
         null,
     ],
-    // lists enough for their chips to wrap onto a second line
+    // lists enough for their chips to overflow one row, and `⌄` to list them
     ['Release checklist', 'Bump the version in Cargo.toml and package.json together', DAY, null],
     ['Onboarding', 'A first-run hint for the palette, once', 2 * DAY, null],
     ['Performance budget', 'Level 0 within one frame on 40 projects', 3 * DAY, null],

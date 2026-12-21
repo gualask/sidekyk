@@ -9,7 +9,7 @@ import type { DiffRow } from '../../../domain/diff/diff-rows';
 import { type DiffLayout, FIND_BAR_SPACE, rowAt } from '../diff/diff-layout';
 import type { HunkReader } from '../diff/diff-list/use-hunk-reader';
 
-/** What a pane gives the header of the panel it is in. */
+/** What a pane gives the viewer's header (`HeaderSlot`). */
 export interface PaneHeader {
     /** The copy of the whole diff, hunk by hunk; null while there are no hunks to copy. */
     copyFile: (() => void) | null;
@@ -22,7 +22,7 @@ export interface PaneHeader {
     topLine: () => number | null;
 }
 
-/** What a pane gives its panel's header, from its rows and where they are scrolled to. */
+/** What a pane gives the viewer's header, from its rows and where they are scrolled to. */
 export function usePaneHeader({
     source,
     rows,

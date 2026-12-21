@@ -4,12 +4,13 @@ import type { FileView } from '@/shared/git/file-view';
 import { useTranslation } from '@/shared/i18n';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { remoteMachine } from '@/shared/projects/project-place';
-import type { useCommitView } from '../../application/commit-view';
-import type { FileFinder, useFileFind } from '../../application/find';
-import type { ChangedFile, RepositorySnapshot } from '../../domain/project-folder.types';
+import type { useCommitView } from '../../../application/commit-view';
+import type { FileFinder, useFileFind } from '../../../application/find';
+import type { ChangedFile, RepositorySnapshot } from '../../../domain/project-folder.types';
+import type { HeaderSlot } from '../../viewer/header-slot';
+import { OtherFolders } from '../list/OtherFolders';
 import { ChangedFileView } from './ChangedFileView';
 import { CommitFileView } from './CommitFileView';
-import { OtherFolders } from './list/OtherFolders';
 import type { MarkedLines } from './marked-lines';
 import { UnchangedFileView } from './UnchangedFileView';
 import type { ChangeViews } from './use-change-views';
@@ -37,7 +38,6 @@ export function ShownFile({
     find,
     anchorFor,
     onPastEnd,
-    showInTree,
     openFile,
     nothing,
 }: {
@@ -59,15 +59,12 @@ export function ShownFile({
     /** How a file with a preview shows. */
     fileView: { view: FileView; choose: (view: FileView) => void };
     lines: MarkedLines;
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     find: ReturnType<typeof useFileFind>;
     /** The element of a file a link named, for its preview to open on. */
     anchorFor: (path: string) => string | null;
     /** Where `n`/`p` go past the last or the first change. */
     onPastEnd: (step: 1 | -1) => void;
-    /** Shows the file in the tree, from the list; null elsewhere. */
-    showInTree: (() => void) | null;
     /** Opens a file a link names, at its anchor. */
     openFile: (path: string, anchor: string | null) => void;
     /** What the viewer says with no file to show. */
@@ -103,7 +100,6 @@ export function ShownFile({
                 find={find}
                 onPastEnd={onPastEnd}
                 lines={lines}
-                showInTree={showInTree}
                 openFile={openFile}
             />
         ) : null;
@@ -122,7 +118,6 @@ export function ShownFile({
                 anchor={anchorFor(path)}
                 lines={lines}
                 openFile={openFile}
-                showInTree={showInTree}
             />
         );
     }

@@ -85,6 +85,9 @@ pub enum Request {
     RecentFiles {
         repository: FolderInfo,
     },
+    FolderSize {
+        repository: FolderInfo,
+    },
     FileContent {
         repository: FolderInfo,
         path: String,

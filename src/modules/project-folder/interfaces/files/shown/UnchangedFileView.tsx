@@ -1,8 +1,9 @@
 import type { FileView } from '@/shared/git/file-view';
 import { useTranslation } from '@/shared/i18n';
-import type { FileFinder } from '../../application/find';
-import { FileHeader } from '../viewer/FileHeader';
-import { TextFileView } from '../viewer/text/TextFileView';
+import type { FileFinder } from '../../../application/find';
+import { FileHeader } from '../../viewer/FileHeader';
+import type { HeaderSlot } from '../../viewer/header-slot';
+import { TextFileView } from '../../viewer/text/TextFileView';
 import { type MarkedLines, openingLine } from './marked-lines';
 
 /**
@@ -20,13 +21,11 @@ export function UnchangedFileView({
     anchor,
     lines,
     openFile,
-    showInTree,
 }: {
     folderId: string;
     path: string;
     repository: boolean;
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     finder: FileFinder;
     /** How a file with a preview shows, for the panel's files while it is open. */
     view: FileView;
@@ -36,8 +35,6 @@ export function UnchangedFileView({
     /** The lines a note names, marked and opened on. */
     lines: MarkedLines;
     openFile: (path: string, anchor: string | null) => void;
-    /** Shows the file in the tree, from the list; null elsewhere. */
-    showInTree: (() => void) | null;
 }) {
     const i18n = useTranslation();
     return (
@@ -60,7 +57,6 @@ export function UnchangedFileView({
                     uncolored={uncolored}
                     badge={repository ? i18n.t('changes.unchanged') : null}
                     view={shown}
-                    showInTree={showInTree}
                 />
             )}
         />

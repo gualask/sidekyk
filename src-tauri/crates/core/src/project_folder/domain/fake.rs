@@ -4,8 +4,9 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use super::contracts::FileStamp;
+use super::contracts::{FileStamp, FolderSize};
 use super::ports::{FolderBackend, FolderEntry, FolderRules, GitOutput, Walked, WorktreeEntry};
+use super::size::SizeLimits;
 
 pub(crate) trait FakeBackend: Send + Sync {
     fn git(&self, _cwd: &Path, _args: &[&str], _max: usize) -> anyhow::Result<GitOutput> {
@@ -59,6 +60,15 @@ pub(crate) trait FakeBackend: Send + Sync {
     }
 
     fn walk(&self, _root: &Path, _max: usize) -> Walked {
+        unreachable!()
+    }
+
+    fn disk_usage(
+        &self,
+        _root: &Path,
+        _limits: &SizeLimits,
+        _cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> FolderSize {
         unreachable!()
     }
 
@@ -124,6 +134,15 @@ impl<T: FakeBackend> FolderBackend for T {
 
     fn walk(&self, root: &Path, max: usize) -> Walked {
         FakeBackend::walk(self, root, max)
+    }
+
+    fn disk_usage(
+        &self,
+        root: &Path,
+        limits: &SizeLimits,
+        cancelled: &(dyn Fn() -> bool + Sync),
+    ) -> FolderSize {
+        FakeBackend::disk_usage(self, root, limits, cancelled)
     }
 
     fn folder_rules(&self, root: &Path) -> Box<dyn FolderRules> {

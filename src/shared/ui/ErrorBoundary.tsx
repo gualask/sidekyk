@@ -15,7 +15,7 @@ interface State {
 
 /**
  * Catches what its children throw while rendering, so that the rest of the window goes on:
- * `fallback` shows instead (`docs/features/workspace.md`). The error is reported as an
+ * `fallback` shows instead (`docs/features/ui-conventions.md`). The error is reported as an
  * uncaught one is, through the window's `error` event, which the app sends to its log.
  */
 export class ErrorBoundary extends Component<Props, State> {

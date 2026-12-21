@@ -1,5 +1,5 @@
-import type { FileLines } from '../../domain/targets';
-import { LINES_ABOVE } from '../viewer/diff/diff-layout';
+import type { FileLines } from '../../../domain/targets';
+import { LINES_ABOVE } from '../../viewer/diff/diff-layout';
 
 /**
  * The lines a note names in the file shown, marked until another file is picked, and how many

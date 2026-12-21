@@ -21,7 +21,7 @@ export interface ProjectFolderSettings {
     /** Where the panel shows the recent commits, and how the section moves them. */
     commitsPlace: CommitsPlace;
     setCommitsPlace: (place: CommitsPlace) => void;
-    /** How a repository's files are listed, for every repository, and the panel's switch. */
+    /** The view the sidebar shows, for every repository, and the views' switch. */
     repositoryView: RepositoryView;
     setRepositoryView: (view: RepositoryView) => void;
     /** Whether a repository's tree shows only its changed files, and the panel's filter. */

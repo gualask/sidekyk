@@ -8,6 +8,7 @@ import { textLines, textRows } from '../../../domain/diff/diff-rows';
 import { fileSides } from '../../../domain/diff/sides';
 import { hasCodeAndPreview, previewKind } from '../../../domain/preview/preview';
 import type { FileLines } from '../../../domain/targets';
+import type { HeaderSlot } from '../header-slot';
 import { ErrorText, Notice, Pane } from '../pane/Pane';
 import type { PaneHeader } from '../pane/pane-header';
 import type { PreviewActions } from '../preview/markdown-preview/MarkdownPreview';
@@ -38,8 +39,7 @@ export function TextFileView({
 }: {
     folderId: string;
     path: string;
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     /**
      * The header's content: whether the file is too large to color, and the switch between code
      * and preview when it has both.
@@ -117,7 +117,7 @@ function CodeView({
 }: {
     folderId: string;
     path: string;
-    header: HTMLElement | null;
+    header: HeaderSlot;
     renderHeader: (pane: PaneHeader) => ReactNode;
     finder: FileFinder;
     openOnLine: number | null;

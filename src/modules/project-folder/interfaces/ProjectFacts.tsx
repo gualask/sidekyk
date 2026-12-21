@@ -1,7 +1,8 @@
+import { IconFileDiff } from '@tabler/icons-react';
 import { useTranslation } from '@/shared/i18n';
 import type { ProjectFolder } from '@/shared/projects/project-info';
 import { useRepositorySummaries, useRepositorySummary } from '../application/queries/snapshot';
-import { changedLabel, trackedLinesChanged } from '../domain/history/summary';
+import { changedCount, changedLabel, trackedLinesChanged } from '../domain/history/summary';
 import type { RepositorySummary } from '../domain/project-folder.types';
 import { TrackedLines } from './LineCounts';
 import { BranchName } from './summary/BranchName';
@@ -67,7 +68,7 @@ function Facts({
 }) {
     const { t } = useTranslation();
     return (
-        <span className="flex shrink-0 items-center gap-2.5 text-xs whitespace-nowrap text-ui-text-muted">
+        <span className="flex shrink-0 items-center gap-5 text-xs whitespace-nowrap text-ui-text-muted">
             <button
                 type="button"
                 aria-label={t('branch.switch')}
@@ -81,13 +82,22 @@ function Facts({
     );
 }
 
-/** How many files and lines changed against HEAD, `8 changed +54 −27`, or "clean". */
+/**
+ * How many files and lines changed against HEAD, a changed file's icon and `8 +54 −27` (the words
+ * in the tooltip), or "clean".
+ */
 function ChangeCounts({ summary }: { summary: RepositorySummary }) {
     const { totals } = summary;
     const i18n = useTranslation();
+    const label = changedLabel(summary, i18n);
+    if (totals.files === 0) return <span>{label}</span>;
     return (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-            {changedLabel(summary, i18n)}
+        <span className="inline-flex items-center gap-2 whitespace-nowrap" title={label}>
+            <span className="inline-flex items-center gap-1" aria-hidden>
+                <IconFileDiff size={13} />
+                {changedCount(summary)}
+            </span>
+            <span className="sr-only">{label}</span>
             {trackedLinesChanged(summary) ? (
                 <TrackedLines additions={totals.additions} deletions={totals.deletions} />
             ) : null}

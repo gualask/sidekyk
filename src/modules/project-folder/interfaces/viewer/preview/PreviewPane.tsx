@@ -6,6 +6,7 @@ import { useWindowKeys } from '@/shared/ui/hooks/use-window-keys';
 import { isKeyTaken } from '@/shared/ui/keys';
 import { useMarkdownPreview, useOpenUrl } from '../../../application/queries/file-reads';
 import { hasCodeAndPreview, previewKind } from '../../../domain/preview/preview';
+import type { HeaderSlot } from '../header-slot';
 import { ErrorText, Notice } from '../pane/Pane';
 import { ImageView } from './ImageView';
 import type {
@@ -43,8 +44,7 @@ export function PreviewPane({
 }: {
     folderId: string;
     path: string;
-    /** The panel's header, where the open file goes (see `PanelProps`). */
-    header: HTMLElement | null;
+    header: HeaderSlot;
     renderHeader: (preview: PreviewHeader) => ReactNode;
     openOn: PreviewOpenOn | null;
     /** A file of the project a link leads to, at an element of it. */

@@ -13,7 +13,7 @@ use crate::project_folder::domain::repository::{
 use crate::project_folder::domain::search::{ContentEnd, ContentFile, FileMatches};
 use crate::project_folder::domain::syntax::{SyntaxColors, SyntaxRequest};
 use crate::project_folder::domain::{
-    Directory, DiskChange, FileContent, FileStamp, FolderInfo, FolderKind, RecentFiles,
+    Directory, DiskChange, FileContent, FileStamp, FolderInfo, FolderKind, FolderSize, RecentFiles,
 };
 
 /// What gets each change of the repository watched that shows.
@@ -91,6 +91,11 @@ pub trait Folders: Send + Sync {
 
     /// The files of a project's tree by their last change on disk, newest first.
     fn recent_files(&self, info: &FolderInfo) -> anyhow::Result<RecentFiles>;
+
+    /// The room a project's folder takes on disk, every file under it whatever ignore rules say
+    /// (`domain::load_folder_size`). Stops once the folder leaves the screen or another size is
+    /// asked for, with `SizeCut::Cancelled`.
+    fn folder_size(&self, info: &FolderInfo) -> anyhow::Result<FolderSize>;
 
     /// One file of a project's tree. Only a file of the tree is read, so never one hidden.
     fn file_content(&self, info: &FolderInfo, path: &str) -> anyhow::Result<FileContent>;

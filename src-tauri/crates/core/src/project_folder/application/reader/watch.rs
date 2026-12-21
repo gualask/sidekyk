@@ -47,14 +47,17 @@ impl LocalFolders {
             return;
         }
         self.watch_done.store(turn.0, Ordering::Relaxed);
-        let Some(repository) = repository else {
+        let root = repository.map(|repository| repository.root.as_str());
+        if watched.as_ref().map(|w| w.root.as_str()) == root {
+            return;
+        }
+        if let Some(left) = watched.as_ref() {
+            self.sizes.left_screen(&left.root);
+        }
+        let Some(root) = root else {
             *watched = None;
             return;
         };
-        let root = repository.root.as_str();
-        if watched.as_ref().is_some_and(|w| w.root == root) {
-            return;
-        }
         self.watch_anew(&mut watched, root, Arc::from(on_change));
     }
 

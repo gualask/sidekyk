@@ -1,18 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect } from 'react';
 import { NoteReferencesProvider, useCaptures } from '@/modules/notes';
 import {
     filesPanel,
     useFolderKind,
-    useReadFolderAgain,
     useRepositoryChangeSubscription,
 } from '@/modules/project-folder';
-import { neighbourProject, neighbourRow, useProjects, useRelocateFolder } from '@/modules/projects';
+import { useProjects } from '@/modules/projects';
 import { useSettingsWhenRead, useUpdateNotice } from '@/modules/settings';
 import { errorMessage } from '@/shared/errors/app-error';
 import { useTranslation } from '@/shared/i18n';
-import type { ProjectFolder } from '@/shared/projects/project-info';
 import { whenIdle } from '@/shared/ui/when-idle';
-import { zoomControlAt } from '@/shared/ui/zoom-transition';
 import { CompactHost } from '../CompactHost';
 import { useAppNoteReferences } from '../note-references';
 import { useProblems } from '../problems';
@@ -20,8 +17,6 @@ import { useProjectEntry } from '../project-entry';
 import { preloadRowSummaries, projectPanel } from '../project-views';
 import { useShowWindowWhen } from '../providers';
 import { TopBar } from '../top-bar/TopBar';
-import { useWorkspaceKeys } from '../workspace-view/workspace-keys';
-import { useZoomGestures } from '../workspace-view/zoom-gestures';
 import { preloadDialogs } from './dialogs/dialog-chunks';
 import { useDialogs } from './dialogs/dialogs';
 import { ShellDialogs } from './dialogs/ShellDialogs';
@@ -29,6 +24,8 @@ import { useNavigation } from './navigation';
 import { useOpening } from './opening';
 import { useOverviewAsks } from './overview-asks';
 import { usePaletteContent } from './palette-content';
+import { useProjectFixes } from './project-fixes';
+import { useShellKeys } from './shell-keys';
 import { Workspace } from './Workspace';
 
 /** The window: the top bar, and below it the workspace at its zoom level. */
@@ -58,24 +55,13 @@ export function AppShell() {
     const settingsRead = useSettingsWhenRead() !== undefined;
     useShowWindowWhen(!projects.isPending && settingsRead);
     const dialogs = useDialogs();
-    // the row selected at all projects takes the focus as this changes
-    const [focusRow, setFocusRow] = useState(0);
     const { openProject, openRow, newNote } = useOpening({
         entry,
         nav,
         openNoteBox: () => dialogs.setNoteBox(true),
     });
     const asks = useOverviewAsks({ enter: entry.enter, nav });
-    const readAgain = useReadFolderAgain();
-    const { mutate: relocate } = useRelocateFolder({ readAgain, open: openProject });
-    const fixProject = useMemo(
-        () => ({
-            locate: (folder: ProjectFolder) => relocate(folder.id),
-            remove: dialogs.setRemoving,
-            retry: (folder: ProjectFolder) => readAgain(folder.id),
-        }),
-        [relocate, readAgain, dialogs.setRemoving],
-    );
+    const fixProject = useProjectFixes({ openProject, remove: dialogs.setRemoving });
     const problems = useProblems(projects.data, dialogs.openSettings, fixProject);
 
     // a capture with no place of its own goes to the row selected, a project's or the Inbox's,
@@ -109,46 +95,14 @@ export function AppShell() {
         openProject,
     });
 
-    useWorkspaceKeys({
-        // at all projects the rows, the Inbox's included, round; at a project's panel, the
-        // projects with a folder
-        switchProject: (step) => {
-            const list = projects.data;
-            if (!list) return false;
-            if (level === 0) {
-                const next = neighbourRow(list, entry.selected, step, true);
-                if (next === undefined) return false;
-                entry.select(next);
-                return true;
-            }
-            const next = neighbourProject(list, step);
-            if (next) openProject(next);
-            return next !== null;
-        },
-        // at all projects, `↵` enters the row selected, or focuses its notes' field
-        zoomIn: () => {
-            if (level === 0) openRow(entry.selected);
-        },
-        // a field left at all projects gives the focus back to the row selected
-        fieldLeft: () => {
-            if (level === 0) setFocusRow((count) => count + 1);
-        },
-        zoomOut: nav.zoomOut,
-        toggleSettings: dialogs.toggleSettings,
-        togglePalette: dialogs.togglePalette,
-        toggleHelp: dialogs.toggleHelp,
+    const focusRow = useShellKeys({
+        list: projects.data,
+        entry,
+        nav,
+        dialogs,
+        openProject,
+        openRow,
         newNote,
-    });
-    useZoomGestures({
-        // at all projects, the row under the pointer zooms in as its `›` would, else the row
-        // selected: a project with a folder has its panel, whatever the folder turns out to be
-        // (one of several asks which)
-        zoomInAt: (target) => {
-            const control = zoomControlAt(target);
-            if (control) control.click();
-            else if (level === 0 && entry.selected !== null) openProject(entry.selected);
-        },
-        zoomOut: nav.zoomOut,
     });
 
     // the settings and the palette are a key away: their code is fetched while nothing else
@@ -176,6 +130,7 @@ export function AppShell() {
                     helpOpen={dialogs.helpOpen}
                     onToggleHelp={dialogs.toggleHelp}
                     facts={level === 1 && repository}
+                    diskSpace={level === 1 && hasFiles}
                     onShowFolder={entry.showFolder}
                     onEditFolders={() => dialogs.setEditing(project)}
                     onSwitchBranch={() => dialogs.setBranching(folder)}

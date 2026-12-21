@@ -9,9 +9,9 @@ Sidekyk makes.
   colors (HEAD's the accent, the upstream's its own, a merged branch's in turn); refs named: the
   branch checked out, its upstream, the tags (other branches left out, as VS Code's default
   `scm.graph.badges`); 50 a page, the next read as the list nears its end. A
-  commit's files, as a list, replace the sidebar's view, the list or the tree, until `×`/`Esc`
-  (the view switch and the filter hidden meanwhile); a merge's are what it brought to its first
-  parent.
+  commit's files, as a list, replace the Git view's until `×`/`Esc` (Files shows the working tree
+  meanwhile, the commit kept); a merge's are what it brought to its first parent. The Git view's
+  only, in either place below.
 - The graph grows with its lanes, as VS Code's (whose rows have no lane limit), up to a third of
   the row; lanes past it are cut, so the subject keeps two thirds.
 - Two places, the section's heading button moving it, the setting `commitsPlace` keeping it: at

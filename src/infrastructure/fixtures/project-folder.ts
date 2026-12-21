@@ -207,6 +207,24 @@ export function fixtureProjectFolder(
                           .map((file) => file.path);
             return tree(folderId).recent(Date.now(), fresh);
         },
+        // a walk that takes a moment; the large repository's stops at the folders' limit
+        getFolderSize: async (folderId) => {
+            present(folderId);
+            await new Promise((done) => setTimeout(done, 700));
+            if (large(folderId)) {
+                return {
+                    bytes: 48_213_455_872,
+                    folders: 50_000,
+                    unreadable: 3,
+                    cut: 'folderLimit',
+                    millis: 6_480,
+                };
+            }
+            const plain = kindOf(folderId) === 'plain';
+            return plain
+                ? { bytes: 48_734_208, folders: 212, unreadable: 0, cut: null, millis: 31 }
+                : { bytes: 1_412_345_678, folders: 8_412, unreadable: 0, cut: null, millis: 640 };
+        },
         getFileContent: async (folderId, path) => contentOf(folderId, path),
         // as the backend: the folder on screen alone when it holds the file, else the others
         foldersHolding: async (projectId, first, path) => {

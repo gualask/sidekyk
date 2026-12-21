@@ -10,7 +10,7 @@ rule (`AGENTS.md`); out of scope: `docs/product.md`.
 
 - [ ] Waiting for notify 9 stable (9.0.0-rc.7 on 2026-10-31), with its `notify-debouncer-mini`
       (0.8): installed as soon as it is out, before anything else; on Windows the system's
-      dropped events become a rescan (notify-rs#964; `docs/architecture.md`, Watching)
+      dropped events become a rescan (notify-rs#964; `docs/git-and-watching.md`, Watching)
 
 ## Notes
 
