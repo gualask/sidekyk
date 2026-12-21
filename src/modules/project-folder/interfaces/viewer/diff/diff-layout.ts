@@ -3,7 +3,7 @@ import type { DiffRow } from '../../../domain/diff/diff-rows';
 /**
  * Known heights, so the virtualized diff knows every row's place without measuring it: a hunk's
  * header, and each row a line shows in, one unless long lines wrap
- * (`model/text/soft-wrap/wrap.ts`).
+ * (`domain/text/soft-wrap/wrap.ts`).
  */
 export const HUNK_ROW_HEIGHT = 24;
 export const LINE_ROW_HEIGHT = 20;

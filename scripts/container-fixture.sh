@@ -118,16 +118,21 @@ ensure_docker() {
 
 fixture_running() { [ -n "$(compose ps -q distro 2>/dev/null)" ]; }
 
-# Builds the image unless the one there was made from these same files (its tag, their hash). The
-# VM keeps one image and no build cache, which would fill its disk: the old one leaves first.
+# Builds the image, with the Mac's Rust, unless the one there was made from these same files and
+# version (its tag, their hash). The VM keeps one image and no build cache, which would fill its
+# disk: the old one leaves first. Without Colima the engine is the user's, and so is its cache.
 build_image() {
-	local image=sidekyk-fixture-distro made
-	made=$(cat "$fixture_dir"/* | shasum | cut -c1-12)
+	local image rust made
+	image=$(compose config --images distro) || return
+	rust=$(rustc --version | cut -d' ' -f2) || return
+	made=$({ cat "$fixture_dir"/* && echo "$rust"; } | shasum | cut -c1-12)
 	docker image inspect "$image:$made" >/dev/null 2>&1 && return
 	docker images -q "$image" | sort -u | xargs docker image rm --force >/dev/null 2>&1 || true
-	compose build || return
-	docker tag "$image" "$image:$made"
-	docker builder prune --all --force >/dev/null
+	compose build --build-arg RUST_VERSION="$rust" || return
+	docker tag "$image" "$image:$made" || return
+	if command -v colima >/dev/null 2>&1; then
+		docker builder prune --all --force >/dev/null
+	fi
 }
 
 require_fixture() { fixture_running || die "fixture not running: scripts/container-fixture.sh up"; }

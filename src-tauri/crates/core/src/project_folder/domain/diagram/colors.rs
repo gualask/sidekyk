@@ -17,7 +17,7 @@ pub(super) const FONT_FAMILY: &str = "Plus Jakarta Sans";
 const FONT_SIZE: f64 = 14.5;
 
 /// Mermaid's site configuration for a diagram in these colors. A diagram's own `%%{init}%%`,
-/// `style` and `classDef` still win: the author chose them.
+/// `style` and `classDef` still win, the author chose them: all but its `layout`.
 pub(super) fn theme_config(colors: &DiagramColors) -> anyhow::Result<Value> {
     let background = opaque("background", &colors.background, Rgb::WHITE)?;
     anyhow::ensure!(!colors.series.is_empty(), "no series colors");

@@ -1,5 +1,5 @@
 //! The repository under review: summarizing its working tree, its diffs and commits, over the
-//! folder that holds it (`modules/folder`). Everything is read-only but the branch switch the user
+//! folder that holds it (`FolderBackend`). Everything is read-only but the branch switch the user
 //! asks for (`branches`): Sidekyk never stages, commits or edits the working tree.
 
 mod activity;

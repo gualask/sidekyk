@@ -9,7 +9,7 @@ runs and the watcher in `git-and-watching.md`.
 ```text
 agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet period,
                        at most one report per second while changes go on)
-                       └─▶ reads dropped (inotify reports them: git's own reads would loop)
+                       └─▶ reads not watched (git's own would loop)
                        └─▶ hidden window: batch dropped, project only marked
                        └─▶ paths git ignores sorted out (check-ignore, cached per directory);
                            without git, those the walk's rules hide; they count only where

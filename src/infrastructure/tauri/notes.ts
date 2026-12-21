@@ -53,7 +53,7 @@ function onImageDrop(listener: (drop: ImageDrop) => void): () => void {
     );
 }
 
-/** Native notes adapter: the commands in `src-tauri/src/interfaces/tauri/notes/`. */
+/** Native notes adapter: the commands in `src-tauri/src/notes/interfaces/`. */
 export const tauriNotes: NotesPort = {
     getNotes: (book) => invoke('get_notes', { book }),
     addNote: (book, list, text) => invoke('add_note', { book, list, text }),
@@ -90,8 +90,8 @@ export const tauriNotes: NotesPort = {
                 type: 'image/png',
             },
         ),
-    // `notes/image_scheme.rs`: the book and the file encoded whole, the book once before (an older
-    // id is a path)
+    // `notes/interfaces/image_scheme.rs`: the book and the file encoded whole, the book once
+    // before (an older id is a path)
     imageUrl: (book, image, thumb) =>
         convertFileSrc(`${encodeURIComponent(book)}/${imageFile(image, thumb)}`, 'note-image'),
     onImageDrop,

@@ -57,7 +57,7 @@ pub struct Machines {
     /// This machine: a host path no other machine claims is its.
     local: Arc<dyn Machine>,
     /// How this machine's file system compares names; a WSL distro's are Linux's, always by case
-    /// (`modules/projects/place.rs`).
+    /// (`domain/place.rs`).
     name_case: NameCase,
     /// The other kinds: WSL distros.
     others: Vec<Arc<dyn Machine>>,

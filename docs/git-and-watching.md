@@ -45,15 +45,15 @@ data flow they feed: `architecture.md`, Data flow; the crates and layers: `backe
   change is told; one created while hidden when the window shows. A `.gitignore` changed: every
   folder looked at again. At the system's limit the watches stay, one `warn`, no more asked
   (8,192 before Linux 5.11, then 1% of RAM within 8,192-1,048,576).
-- Reports: while an agent writes, the debouncer gives ~8 batches a second (its next
-  deadline is the oldest pending path's last event + 250 ms), each a `check-ignore` and a snapshot
-  (~165 ms CPU). `REPORT_INTERVAL` (1 s, `watcher.rs`; a thread per watch, `watch_reports.rs`):
-  the first batch after a quiet second at once, the next ones joined and told when the second ends;
-  no timer while idle; before `check-ignore`, so in the helper too. `.local/snapshot-churn/` (M4,
-  CPU with git): 200 writes in 3.7 s 5.8 → 1.4 s, one every 0.5 s for 20 s 8.4 → 4.4 s, one every
-  1.5 s even; first change ~360 ms, the last ≤ 0.75 s after the agent stops. Not 1.5 s (the last
-  1.7 s late), not the debouncer's timeout at 1 s (the first in 1.4 s), not 5 s (too stale to
-  watch an agent).
+- Reports: while an agent writes, the debouncer gives ~8 batches a second (its next deadline is the
+  last event of one pending path, whichever it meets first, + 250 ms), each a `check-ignore` and a
+  snapshot (~165 ms CPU). `REPORT_INTERVAL` (1 s, `watcher.rs`; a thread per watch,
+  `watch_reports.rs`): the first batch after a quiet second at once, the next ones joined and told
+  when the second ends; no timer while idle; before `check-ignore`, so in the helper too.
+  `.local/snapshot-churn/` (M4, CPU with git): 200 writes in 3.7 s 5.8 → 1.4 s, one every 0.5 s for
+  20 s 8.4 → 4.4 s, one every 1.5 s even; first change ~360 ms, the last ≤ 0.75 s after the agent
+  stops. Not 1.5 s (the last 1.7 s late), not the debouncer's timeout at 1 s (the first in 1.4 s),
+  not 5 s (too stale to watch an agent).
 - Ignored paths: the filter sorts them out (`Sorted`); `FileTree::ignored_changes` keeps those
   in an ignored folder Files read since the tree was, and an edit to an ignored file in a shown
   folder, told as `ignored`; an ignored entry coming or going where the tree shows drops the

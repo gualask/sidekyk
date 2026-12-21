@@ -18,8 +18,8 @@ export type Theme = 'dark' | 'light';
 /**
  * A global shortcut, from any app: the one that shows and hides Sidekyk, or the one that captures
  * an area of the screen. `keys` is its combination as the backend registers it: modifiers first,
- * then a `KeyboardEvent.code`, such as `Control+Alt+Space` (see `model/shortcut-keys.ts`). Kept
- * on Linux, which registers no shortcut of its own.
+ * then a `KeyboardEvent.code`, such as `Control+Alt+Space` (see `shortcut-keys.ts`). Kept on Linux,
+ * which registers no shortcut of its own.
  */
 export interface GlobalShortcut {
     enabled: boolean;

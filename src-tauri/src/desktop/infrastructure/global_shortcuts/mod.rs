@@ -1,7 +1,7 @@
 //! The global shortcuts, from any app: the one that shows and hides the window and, where they
 //! are built, the one that captures an area of the screen and the one that opens a quick note.
 //! macOS and Windows register them through `tauri-plugin-global-shortcut`, which costs nothing
-//! until one is pressed (`modules/settings` decides which keys and where each stands); what a
+//! until one is pressed (the core's `settings` decides which keys and where each stands); what a
 //! press does is the caller's. Linux registers none: the desktop's own shortcut runs the app with
 //! a flag, the command `status` gives.
 

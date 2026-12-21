@@ -12,9 +12,9 @@ import {
 } from './notes.types';
 
 /**
- * The capture window's draft (`docs/features/capture.md`): the crops of a note in the making, or
- * the images of a note there with crops added, each with its marks' history; the image selected,
- * the text, where it goes. Nothing is written until `↵`.
+ * The capture window's draft (`docs/features/capture-window.md`): the crops of a note in the
+ * making, or the images of a note there with crops added, each with its marks' history; the image
+ * selected, the text, where it goes. Nothing is written until `↵`.
  */
 
 /** A place a capture goes: a book and one of its lists (null: the one it opens on). */

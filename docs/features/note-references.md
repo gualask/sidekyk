@@ -45,7 +45,7 @@ hashes): `../../ROADMAP.md`, Notes.
 
 ## How it is built
 
-- `notes/model/entities.ts`: `noteEntities` (the references and their offsets), `entityParts`
+- `notes/domain/entities.ts`: `noteEntities` (the references and their offsets), `entityParts`
   (the text cut at them, for the card and the tint), `typingAt` (the `@` being typed at the
   caret), `withSuggestion` (the text with a file picked); unit tested.
 - What references reach comes from the app through `NoteReferences` (`app/note-references.ts`),

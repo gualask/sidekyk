@@ -278,7 +278,7 @@ export type FileContent =
  * A Markdown file as its preview shows it (`src-tauri/crates/core/src/project_folder/domain/preview/`): its
  * blocks, the footnotes last. Every block carries the file's line it starts on, from 1.
  */
-/** A Mermaid diagram to draw, in the app's colors (`modules/diagram` in the backend). */
+/** A Mermaid diagram to draw, in the app's colors (the core's `domain/diagram/`). */
 export interface DiagramRequest {
     source: string;
     colors: DiagramColors;

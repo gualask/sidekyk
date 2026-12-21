@@ -15,7 +15,7 @@ thiserror = "2"
 notify-debouncer-mini = "0.8"
 tracing.workspace = true
 # The palette's fuzzy matching (fzf's scoring). Without `unicode-segmentation`, a match's indices
-# count code points, which `modules/search` turns into the frontend's UTF-16 offsets.
+# count code points, which `search/rank.rs` turns into the frontend's UTF-16 offsets.
 nucleo-matcher = { version = "0.3", default-features = false, features = ["unicode-normalization", "unicode-casefold"] }
 # Search in contents (ripgrep's libraries): files read through a fixed buffer, binaries skipped,
 # UTF-16 transcoded by BOM; same speed as our own `regex` loop, 4-5x less memory (2026-10-17).

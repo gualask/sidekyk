@@ -1,6 +1,6 @@
 //! How much git output the repository module reads, shared by the snapshot, the diffs and the
 //! recent commits. Past a limit git is killed instead of read to the end (see
-//! `modules/folder/ports.rs`).
+//! `domain/ports.rs`).
 
 use crate::project_folder::domain::MAX_FILE_BYTES;
 

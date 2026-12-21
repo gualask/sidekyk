@@ -18,7 +18,7 @@ import {
 import { INBOX_BOOK } from '../../domain/notes.types';
 
 /**
- * Where something goes, as a field chooses it (`../../model/destination.ts`): its chips, what is
+ * Where something goes, as a field chooses it (`../../domain/destination.ts`): its chips, what is
  * typed, the suggestions, and the lists of the chip's project once read. For `DestinationField`.
  */
 export function useDestination(subject: MoveSubject) {

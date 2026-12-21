@@ -124,7 +124,7 @@ fn carbon_hot_key(keys: &str) -> Option<(i64, i64)> {
 }
 
 /// The virtual key code (`kVK_*`) of a key a shortcut may end with
-/// (`modules/settings/shortcut_keys.rs`).
+/// (the core's `settings/domain/shortcut_keys.rs`).
 fn virtual_key(code: &str) -> Option<i64> {
     Some(match code {
         "KeyA" => 0x00,

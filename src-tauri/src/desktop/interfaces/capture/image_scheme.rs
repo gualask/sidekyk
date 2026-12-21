@@ -1,6 +1,6 @@
 //! A draft's crops for the WebView, at `capture-image://localhost/<crop>.png` and
 //! `<crop>.thumb.png` (`http://capture-image.localhost/…` on Windows): a crop is no book's until
-//! its note is written, so `note-image` has none (`notes/image_scheme.rs`).
+//! its note is written, so `note-image` has none (`notes/interfaces/image_scheme.rs`).
 
 use tauri::UriSchemeResponder;
 

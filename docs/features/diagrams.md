@@ -70,9 +70,9 @@ machine. The other previews: `previews.md`.
 ## Decisions
 
 - merman over mermaid.js in the webview: mermaid 12 needs the DOM, so 60-740 ms on the page's
-  thread and 116-439 MB of WebContent for one diagram (empty page 30 MB). Mermaid 13 runs without
-  a DOM, in a worker, but is an alpha with 9 diagram types: to watch. beautiful-mermaid draws 5
-  types; mermaid-rs-renderer takes 388 ms on a flowchart of 60 nodes and fails class diagrams.
+  thread and 116-439 MB of WebContent for one diagram (empty page 30 MB). Mermaid 13 draws its
+  34 types without a DOM, so in a worker too: not compared yet. beautiful-mermaid draws 5 types;
+  mermaid-rs-renderer takes 388 ms on a flowchart of 60 nodes and fails class diagrams.
 - merman pinned (`=0.13.1`): its API changes between minor versions. It reads Mermaid 13's syntax
   (5,000 edges, `json` diagrams) and draws Mermaid 12's look (`MermaidV12Parity`), the one a
   README's author sees elsewhere. Not taken: its compact SVG with its own layout, a third to a

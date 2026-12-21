@@ -50,7 +50,7 @@ pub enum Block {
         lines: Vec<CodeLine>,
     },
     /// A ` ```mermaid ` block: its source as CommonMark reads it, the fence's indentation left
-    /// out, which the preview draws (`modules/diagram`). The fence's lines have no colors of their
+    /// out, which the preview draws (`domain/diagram`). The fence's lines have no colors of their
     /// own, so a source that never draws shows as this text.
     Diagram {
         line: u32,

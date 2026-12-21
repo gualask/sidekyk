@@ -56,16 +56,16 @@ export interface Mark extends MarkPoint {
 export type ImageTarget = { kind: 'note'; id: string } | { kind: 'new'; list: string };
 
 /**
- * Where a capture goes, as the entry that started it says (`modules/capture`, `CaptureInto`): the
- * place last chosen for a capture (the global shortcut, the tray, the capture window's +), or a
- * list or a note of a book (a Notes field, a note's "Add capture").
+ * Where a capture goes, as the entry that started it says (the backend's `CaptureInto`): the place
+ * last chosen for a capture (the global shortcut, the tray, the capture window's +), or a list or a
+ * note of a book (a Notes field, a note's "Add capture").
  */
 export type CaptureInto = { kind: 'last' } | { kind: 'into'; book: string; target: ImageTarget };
 
 /**
- * How a capture ended (`modules/capture` in the backend, `CaptureEvent`): an area picked, a crop
- * the backend holds until a note takes it (`writeCapture`) or its draft drops it; the system not
- * letting Sidekyk read the screen; a failure. A cancel tells nothing.
+ * How a capture ended (the backend's `CaptureEvent`): an area picked, a crop the backend holds
+ * until a note takes it (`writeCapture`) or its draft drops it; the system not letting Sidekyk read
+ * the screen; a failure. A cancel tells nothing.
  */
 export type CaptureEvent =
     | { kind: 'taken'; crop: string; width: number; height: number; into: CaptureInto }

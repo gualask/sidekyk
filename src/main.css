@@ -7,8 +7,8 @@
 @custom-variant keys (:root[data-keys] &);
 
 /* The app's font, Plus Jakarta Sans (SIL OFL 1.1): every weight of each style. The same files
-   the backend measures a diagram's labels with and cuts into its SVG (`modules/diagram/fonts.rs`
-   in the core), so a diagram's text is the page's. */
+   the backend measures a diagram's labels with and cuts into its SVG (the core's
+   `project_folder/domain/diagram/fonts.rs`), so a diagram's text is the page's. */
 @font-face {
     font-family: "Plus Jakarta Sans";
     font-style: normal;

@@ -52,7 +52,7 @@ toast and in Settings, About.
   or in `C:\Program Files\Git\cmd` (Windows)
 - On Linux, the WebKitGTK and other system libraries listed in Tauri's
   [prerequisites](https://v2.tauri.app/start/prerequisites/)
-- Rust toolchain and pnpm 11
+- Rust toolchain and pnpm (`packageManager` in `package.json`)
 
 ## Run
 

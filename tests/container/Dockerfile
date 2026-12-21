@@ -15,10 +15,11 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends git inotify-tools gcc libc6-dev curl ca-certificates \
 	&& rm -rf /var/lib/apt/lists/*
 
-# Rust at the version the Mac builds with, the minimal profile (no docs, no clippy). The crates'
-# sources come from the Mac's ~/.cargo/registry and the builds go to src-tauri/target/linux on the
-# Mac, both mounted by `test`: nothing grows inside the image or the VM.
-ARG RUST_VERSION=1.100.1
+# Rust at the version the Mac builds with, which scripts/container-fixture.sh gives; the minimal
+# profile (no docs, no clippy). The crates' sources come from the Mac's ~/.cargo/registry and the
+# builds go to src-tauri/target/linux on the Mac, both mounted by `test`: nothing grows inside the
+# image or the VM.
+ARG RUST_VERSION
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
 	| sh -s -- -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" \
