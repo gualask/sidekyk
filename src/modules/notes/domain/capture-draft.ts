@@ -25,8 +25,7 @@ export interface CapturePlace {
 
 /** Where a draft goes: a place, a new note on top of its list, or a note there, fixed. */
 export type DraftDestination =
-    | { kind: 'place'; place: CapturePlace }
-    | { kind: 'note'; book: string; note: string };
+    { kind: 'place'; place: CapturePlace } | { kind: 'note'; book: string; note: string };
 
 /** A crop just taken, as the backend holds it. */
 export interface Crop {

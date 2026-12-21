@@ -11,9 +11,7 @@ export const INBOX_BOOK = 'inbox';
 
 /** The list of its book a moved note goes to: the open one (the Inbox's only one), or a new one. */
 export type ListTarget =
-    | { kind: 'open' }
-    | { kind: 'list'; id: string }
-    | { kind: 'new'; name: string };
+    { kind: 'open' } | { kind: 'list'; id: string } | { kind: 'new'; name: string };
 
 /** The formats a note takes: those every webview shows. */
 type ImageKind = 'png' | 'jpeg' | 'gif' | 'webp';

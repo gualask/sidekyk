@@ -6,7 +6,7 @@ use crate::shared::texts::Texts;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use tauri::image::Image;
-use tauri::menu::{IsMenuItem, Menu, MenuItem};
+use tauri::menu::{IsMenuItem, Menu, MenuItem, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
@@ -14,7 +14,7 @@ use crate::desktop::infrastructure::capture::CAPTURE_BUILT;
 use crate::desktop::infrastructure::window::QUICK_NOTE_BUILT;
 
 /// An item of the tray's menu.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 enum TrayItem {
     Show,
     Capture,
@@ -24,20 +24,6 @@ enum TrayItem {
 
 impl TrayItem {
     const ALL: [Self; 4] = [Self::Show, Self::Capture, Self::Note, Self::Quit];
-
-    /// The item named by a menu event's id.
-    fn with_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|candidate| candidate.id() == id)
-    }
-
-    fn id(self) -> &'static str {
-        match self {
-            Self::Show => "show",
-            Self::Capture => "capture",
-            Self::Note => "note",
-            Self::Quit => "quit",
-        }
-    }
 }
 
 /// The menu's labels, in the language in effect.
@@ -121,23 +107,17 @@ fn built(item: TrayItem) -> bool {
 }
 
 fn build(app: &AppHandle, labels: TrayLabels, actions: TrayActions) -> tauri::Result<Tray> {
-    let items = menu_items(app, labels)?;
+    let items = menu_items(app, labels, &actions)?;
     let menu = menu(app, &items)?;
     let click = actions.click;
     TrayIconBuilder::new()
-        .icon(icon(app))
         // drawn by macOS in the menu bar's colors; elsewhere the app's icon, in color
-        .icon_as_template(cfg!(target_os = "macos"))
+        .icon_templated(icon(app))
         .tooltip("Sidekyk")
         .menu(&menu)
         // a click shows the window and the right button opens the menu, on macOS and Windows; on
         // Linux the appindicator reports no clicks, so every click opens the menu
         .show_menu_on_left_click(false)
-        .on_menu_event(move |app, event| {
-            if let Some(chosen) = TrayItem::with_id(event.id.as_ref()) {
-                actions.of(chosen)(app);
-            }
-        })
         .on_tray_icon_event(move |tray, event| {
             if is_left_click(&event) {
                 click(tray.app_handle());
@@ -147,16 +127,20 @@ fn build(app: &AppHandle, labels: TrayLabels, actions: TrayActions) -> tauri::Re
     Ok(Tray(items))
 }
 
-/// The menu's items this system builds, in the language of `labels`.
+/// The menu's items this system builds, in the language of `labels`, each with its action.
 fn menu_items(
     app: &AppHandle,
     labels: TrayLabels,
+    actions: &TrayActions,
 ) -> tauri::Result<Vec<(TrayItem, MenuItem<tauri::Wry>)>> {
     TrayItem::ALL
         .into_iter()
         .filter(|item| built(*item))
         .map(|item| {
-            let entry = MenuItem::with_id(app, item.id(), labels.of(item), true, None::<&str>)?;
+            let action = actions.of(item);
+            let entry = MenuItemBuilder::new(labels.of(item))
+                .handler(move |entry, _| action(entry.app_handle()))
+                .build(app)?;
             Ok((item, entry))
         })
         .collect()

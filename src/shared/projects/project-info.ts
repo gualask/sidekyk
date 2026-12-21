@@ -55,5 +55,4 @@ export function folderOnScreen(
 
 /** Where a project's folder is: on this machine, or in a WSL distro (`root` a Linux path). */
 export type ProjectLocation =
-    | { kind: 'local'; root: string }
-    | { kind: 'wsl'; distro: string; root: string };
+    { kind: 'local'; root: string } | { kind: 'wsl'; distro: string; root: string };

@@ -68,7 +68,7 @@
             },
             "nursery": {
                 "noFloatingPromises": "error",
-                "noMisusedPromises": "off",
+                "noMisusedPromises": "error",
                 "useAwaitThenable": "error"
             }
         }

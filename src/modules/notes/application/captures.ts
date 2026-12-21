@@ -158,8 +158,7 @@ export type DrawMarks = (
 
 /** Where a draft's note goes: a new one on top of a list of a book, or a note there. */
 export type CaptureWhere =
-    | { kind: 'new'; book: string; list: ListTarget }
-    | { kind: 'note'; book: string; note: string };
+    { kind: 'new'; book: string; list: ListTarget } | { kind: 'note'; book: string; note: string };
 
 /**
  * Writes a draft's note: the marks drawn over each image marked, then, among the book's changes

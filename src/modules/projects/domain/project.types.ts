@@ -18,8 +18,7 @@ export interface ProjectList {
  * folder is another project's, which stays as it is.
  */
 export type FolderChange =
-    | { kind: 'changed'; list: ProjectList }
-    | { kind: 'inProject'; id: string; name: string };
+    { kind: 'changed'; list: ProjectList } | { kind: 'inProject'; id: string; name: string };
 
 /**
  * A folder picked for a new project: one no project has yet (`path` as picked, given back to create
