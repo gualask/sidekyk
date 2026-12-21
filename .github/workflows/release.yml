@@ -89,7 +89,7 @@ jobs:
           - runner: macos-latest
             targets: aarch64-apple-darwin,x86_64-apple-darwin
             args: --target universal-apple-darwin --config src-tauri/tauri.release.conf.json
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             targets: ''
             args: --config src-tauri/tauri.release.conf.json
     uses: ./.github/workflows/release-build.yml

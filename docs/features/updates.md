@@ -45,10 +45,11 @@ The app updates itself from GitHub Releases; a tag builds and publishes a releas
   copy), or if it is not above the latest release's (an older one would hide the newest). Correct
   the mismatch and push the matching tag. To reuse a tag after a failed release,
   delete any draft for that tag and the tag itself before pushing it again.
-- Builds: macOS one universal `.dmg` and `.app.tar.gz` (`--target universal-apple-darwin`); Linux
-  on Ubuntu 22.04, the oldest runner, for the oldest glibc: AppImage, `.deb`, `.rpm`; Windows x64,
-  NSIS and MSI with the helper. Each update has its `.sig`. Only the app's binary is compiled
-  (`-- --bin sidekyk`): cargo would build every default member, `sidekyk-agent` among them.
+- Builds: macOS one universal `.dmg` and `.app.tar.gz` (`--target universal-apple-darwin`); Linux on
+  Ubuntu 24.04, the oldest runner GitHub is not retiring, for the oldest glibc (2.39: not Ubuntu
+  22.04 nor Debian 12): AppImage, `.deb`, `.rpm`; Windows x64, NSIS and MSI with the helper. Each
+  update has its `.sig`. Only the app's binary is compiled (`-- --bin sidekyk`): cargo would build
+  every default member, `sidekyk-agent` among them.
 - Duration, v0.1.0 with cold caches and the checks first: 48 min from the tag. Checks and helper
   8 min; builds, release profile (LTO, one codegen unit), Linux 16, Windows 24, macOS 39 (arm64
   19.8 and x86_64 16.0 compiling, one after the other), under its 60-minute limit.
