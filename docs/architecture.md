@@ -44,15 +44,16 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
 
 ## Frontend
 
-- `app/`: composition root: providers, shell (`app-shell/`: levels, dialogs), top bar
-  (`top-bar/`), tiles with their keys and zoom gestures (`workspace-view/`), panels
-  (`panels.ts`), problems.
-- `modules/`: `projects` (list, level 0 rows, dialogs), `project-folder` (Files, the folder's
+- `app/`: composition root: providers, shell (`app-shell/`: levels, dialogs, where a project or
+  a row leads), top bar (`top-bar/`), the panel's frame with the keys and zoom gestures
+  (`workspace-view/`), the panel and row summaries by a folder's kind (`project-views.ts`), the
+  row selected and the project on screen (`project-entry.ts`), problems.
+- `modules/`: `projects` (list, level 0's column, dialogs), `project-folder` (Files, the folder's
   kind; the viewer in `interfaces/viewer/`, the panel in `files/`, its row summary in
-  `summary/`), `notes`, `search` (the palette;
+  `summary/`), `notes` (level 0's notes, the `⌘N` box), `search` (the palette;
   ranking and reading are the backend's), `settings`. Inside each, layers pointing inward:
   `domain/` (wire types, parsers, rules), `application/` (the port, queries, hooks), `interfaces/`
-  (components). Each panel module one lazy chunk. Inside a layer, a folder groups what one owner
+  (components). Files one lazy chunk. Inside a layer, a folder groups what one owner
   uses; a file two of them use stays in the folder above.
 - `infrastructure/`: the two implementations of `RuntimePorts` (`runtime-ports.ts`), `tauri/` (the
   backend) and `fixtures/` (in memory, for the browser), a file per port in each but the fixtures'
@@ -68,20 +69,22 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
   `shared/projects/` reads a location's variant (`project-place.ts`), the fixtures aside. A
   relative import meets the rules of the `@/` path it names.
 - Panels: `PanelDefinition` and `PanelProps` (`shared/panels/panel.ts`): what a module gives the
-  app, and what the app gives a panel, each field documented there. A panel remounts per project
-  and zoom; what must survive lives in `useSessionState`.
-- Panel requests: a target is a change to what a panel shows, never what it shows. Each
-  field is state, written once into its one owner (the selection with its marked lines, the find
-  bar, the open list), or an effect done once (open on a hunk or lines, bring a note into view,
-  focus a field); then the panel calls `targetTaken` and `AppShell` forgets it, so a remount
-  (minimize and restore, zoom, another folder and back) never applies it again. A request is for
-  one panel of one project and folder (`app/asked.ts`); it waits while that panel mounts (a lazy
-  chunk, a project being entered, a tile in the top bar, which comes back for it); a zoom without
-  target drops it. Kept as state, every mount would apply it again, over the user's choice.
+  app, and what the app gives a panel, each field documented there. The panel remounts per
+  project and zoom; what must survive lives in `useSessionState`.
+- Requests: a target is a change to what a level shows, never what it shows. Each field is state,
+  written once into its one owner (the selection with its marked lines, the find bar, the open
+  list), or an effect done once (open on a hunk or lines, bring a note into view, focus a field);
+  then the owner calls `targetTaken` and `AppShell` forgets it, so a remount (minimize and
+  restore, zoom, another folder and back) never applies it again. A request is addressed by level
+  (`app/asked.ts`): at level 0 to the notes of one book, at level 1 to the panel of one project
+  and folder; it waits while that mounts (a lazy chunk, a project being entered, a row resting);
+  a zoom without target drops it. Kept as state, every mount would apply it again, over the
+  user's choice.
 - State: no client store; projects, snapshots, summaries, diffs, tree folders, notes and settings
   are TanStack Query caches, a project's keys starting with its id. Settings changed from the app
   go through `useChangeSettings`, each change from the settings as they are then. UI state: level
-  and tile in `AppShell`; selection, open folders and row per project (session). Theme: the backend
+  and requests in `AppShell`, the row selected in `project-entry.ts`; per project, the selection,
+  open folders and row (session). Theme: the backend
   sets the window's, the page follows `prefers-color-scheme`.
 
 ## Backend
@@ -134,7 +137,7 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     `application/` (`Notes`: the list's books, a note's copy, the export through `ExportFiles`;
     `project_removal.rs`: a project removed or merged with its notes, the notes first;
     `note_references.rs`: the folders holding a file a note names).
-  - `search/`: `domain/` (the palette's ranking across projects, panels, files and notes),
+  - `search/`: `domain/` (the palette's ranking across projects, files, lists and notes),
     `application/` (the palette's search). `settings/domain/`.
   - `shared/`: `AppError` and `ErrorPayload` (`{ code, message }`; a new code needs its key in
     `app-error.ts` and both catalogs), `coalesce.rs` (one run in flight, later callers share the

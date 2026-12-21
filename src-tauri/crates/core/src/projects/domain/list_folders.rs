@@ -99,7 +99,7 @@ impl ProjectList {
     }
 
     /// A project's folder `folder` found again at `found` (it moved): the project follows it
-    /// there, and the folder keeps its id; the project its name, notes and layout. When `found`
+    /// there, and the folder keeps its id; the project its name and notes. When `found`
     /// is another project's folder, nothing changes and that project comes back: a folder is one
     /// project's. Refused when `found` is on another machine or overlaps another of its folders.
     pub fn relocate(
@@ -274,9 +274,8 @@ mod tests {
     }
 
     #[test]
-    fn a_project_found_elsewhere_keeps_its_id_name_place_and_layout() {
+    fn a_project_found_elsewhere_keeps_its_id_name_and_place() {
         let mut projects = list(&["/a", "/b"], Some("/a"));
-        projects.set_layout("/a", layout(0.3)).unwrap();
         assert_eq!(
             projects.relocate("/a", found("/moved"), CASE).unwrap(),
             None
@@ -285,7 +284,6 @@ mod tests {
         let moved = &projects.projects[0];
         assert_eq!((moved.id.as_str(), moved.name.as_str()), ("/a", "a"));
         assert_eq!(projects.active.as_deref(), Some("/a"));
-        assert_eq!(projects.layouts["/a"].split, 0.3);
     }
 
     #[test]

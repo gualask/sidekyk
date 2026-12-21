@@ -3,7 +3,7 @@ import type { Virtualizer } from '@tanstack/react-virtual';
 import { useState } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { PickerDialog, PickerKeys } from '@/shared/ui/PickerDialog';
-import type { PaletteBook, PaletteItem, PalettePanel, PaletteRow } from '../domain/palette-items';
+import type { PaletteBook, PaletteItem, PaletteRow } from '../domain/palette-items';
 import type { PaletteMode } from '../domain/palette-modes';
 import { PaletteField } from './PaletteField';
 import { PaletteRowView } from './PaletteRowView';
@@ -13,7 +13,6 @@ import { usePaletteRows, usePaletteVirtualizer } from './use-palette-list';
 /** What the palette opens: the app knows how to get there. */
 export interface PaletteActions {
     openProject: (projectId: string) => void;
-    openPanel: (id: string) => void;
     /** A file, or a line of it where a text was found, to look through in the viewer. */
     openFile: (path: string, find?: { query: string; line: number }) => void;
     /**
@@ -29,7 +28,7 @@ interface PaletteProps {
     onModeChange: (mode: PaletteMode) => void;
     /** What the field holds as the palette opens: empty, or a text from a file's find bar. */
     initialText: string;
-    /** The project on screen, whose panels and files are offered; null when there is none. */
+    /** The project on screen, whose files the field finds; null when there is none. */
     projectName: string | null;
     /** The project whose files and notes are searched; null when all projects show. */
     projectId: string | null;
@@ -39,15 +38,14 @@ interface PaletteProps {
     stoppedDistro: string | null;
     /** The file the project shows, whose lines found come first. */
     currentFile: string | null;
-    panels: readonly PalettePanel[];
     /** The books of the lists and notes found at all projects, by id. */
     books: (book: string) => PaletteBook;
 }
 
 /**
- * The command palette: one field to go to a project or a list or note of any book (at all
- * projects), a panel of the project on screen or one of its files, lists or notes (`⌘K`), or to
- * find a text in that project's files (`⌘F`); the other key, or a tab, switches while keeping
+ * The command palette: one field to go to a project, with nothing typed or at all projects, a list
+ * or note of any book (at all projects), or one of the project on screen's files, lists or notes
+ * (`⌘K`), or to find a text in that project's files (`⌘F`); the other key, or a tab, switches while keeping
  * what is typed. Names are ranked in the backend, the best first;
  * lines found come under their files as they are read, the file shown first. The list is
  * virtualized. `↑`/`↓` move, `↵` opens, `Esc` empties the field, then closes. Loaded with Base
@@ -85,7 +83,6 @@ export function CommandPalette({
 /** Goes where an item leads: a line found opens its file on the text typed. */
 function openItem(actions: PaletteActions, item: PaletteItem, query: string) {
     if (item.kind === 'project') actions.openProject(item.projectId);
-    else if (item.kind === 'panel') actions.openPanel(item.id);
     else if (item.kind === 'file') actions.openFile(item.path);
     else if (item.kind === 'list') {
         actions.openNotes(item.book, item.id, null);
@@ -107,7 +104,6 @@ function Palette({
     filesFolder,
     stoppedDistro,
     currentFile,
-    panels,
     books,
     onOpen,
 }: PaletteProps & { onOpen: (item: PaletteItem, query: string) => void }) {
@@ -122,9 +118,7 @@ function Palette({
         contents,
         filesOf,
         projectId,
-        projectName,
         currentFile,
-        panels,
         books,
         i18n,
     });

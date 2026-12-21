@@ -1,17 +1,6 @@
 import type { Highlight } from '@/shared/format/highlight-parts';
 import type { ChangeMark } from '@/shared/git/change-mark';
-import type { PanelDefinition } from '@/shared/panels/panel';
 import type { ProjectAvatar, ProjectLocation } from '@/shared/projects/project-info';
-
-/** A panel as the palette offers it. */
-export interface PalettePanel {
-    id: string;
-    title: string;
-    /** As on its tile. */
-    icon: PanelDefinition['icon'];
-    /** The key that opens it full screen. */
-    shortcut: string;
-}
 
 /**
  * The book of a list or note found at all projects, as its row names it: a project, or the Inbox
@@ -31,14 +20,6 @@ export type PaletteItem =
           folder: ProjectLocation | null;
           /** In place of the other rows' icon. */
           avatar: ProjectAvatar;
-          label: string;
-          highlights: Highlight[];
-      }
-    | {
-          kind: 'panel';
-          id: string;
-          icon: PalettePanel['icon'];
-          shortcut: string;
           label: string;
           highlights: Highlight[];
       }

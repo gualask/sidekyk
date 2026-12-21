@@ -175,6 +175,24 @@ pub fn leave_out_made_on_reading(stored: &serde_json::Value, read: &mut serde_js
     }
 }
 
+/// What the list stored once and no version keeps: how each project laid out its tiles, gone with
+/// the tiles.
+const LEFT_BEHIND: [&str; 1] = ["layouts"];
+
+/// Takes into `read`, the list as this version read it from `stored`, what `stored` holds that no
+/// version keeps (`LEFT_BEHIND`), as if read: a store writing the changes from what it read then
+/// leaves it out with the list's next change.
+pub fn take_left_behind(stored: &serde_json::Value, read: &mut serde_json::Value) {
+    let Some(read) = read.as_object_mut() else {
+        return;
+    };
+    for key in LEFT_BEHIND {
+        if let Some(value) = stored.get(key) {
+            read.insert(key.to_string(), value.clone());
+        }
+    }
+}
+
 /// A stored project, unless it cannot be read.
 fn read_project(stored: serde_json::Value) -> Option<ReadProject> {
     serde_json::from_value::<StoredProject>(stored)
@@ -334,5 +352,21 @@ mod tests {
         leave_out_made_on_reading(&stored, &mut read);
         assert!(read["projects"][0].get("avatar").is_none());
         assert_eq!(read["projects"][1]["avatar"]["color"], 2);
+    }
+
+    #[test]
+    fn the_tiles_layouts_stored_are_taken_as_read_and_nothing_else() {
+        let layouts = serde_json::json!({ "a": { "minimized": [], "split": 0.4 } });
+        let stored = serde_json::json!({
+            "projects": [], "active": null, "layouts": layouts, "newer": true
+        });
+        let mut read =
+            serde_json::to_value(serde_json::from_value::<ProjectList>(stored.clone()).unwrap())
+                .unwrap();
+        assert!(read.get("layouts").is_none());
+        take_left_behind(&stored, &mut read);
+        assert_eq!(read["layouts"], layouts);
+        // a value of a newer version stays unread, so stored
+        assert!(read.get("newer").is_none());
     }
 }

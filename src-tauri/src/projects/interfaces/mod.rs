@@ -9,9 +9,7 @@ use crate::shared::interfaces::blocking::blocking;
 use crate::shared::texts;
 use sidekyk_core::project_folder::domain::repository_name;
 use sidekyk_core::projects::application::Projects;
-use sidekyk_core::projects::domain::{
-    Avatar, FolderChange, FolderChoice, Project, ProjectList, TilesLayout,
-};
+use sidekyk_core::projects::domain::{Avatar, FolderChange, FolderChoice, Project, ProjectList};
 use sidekyk_core::shared::error::AppError;
 
 #[tauri::command]
@@ -61,7 +59,7 @@ pub(crate) async fn create_project(
         projects
             .update(|list, case| {
                 let project = list.add(&name, folders, case)?;
-                list.activate(&project.id)
+                list.activate(Some(&project.id))
             })
             .map(|((), list)| list)
     })
@@ -84,29 +82,15 @@ pub(crate) async fn edit_project(
 }
 
 #[tauri::command]
-/// Puts a project on screen.
+/// Puts a project on screen, or none: the Inbox's row selected.
 pub(crate) async fn activate_project(
     app: tauri::AppHandle,
-    project_id: String,
+    project_id: Option<String>,
 ) -> Result<ProjectList, AppError> {
     blocking("activate_project", app, move |app| {
         app.state::<Projects>()
-            .update(|list, _| list.activate(&project_id))
+            .update(|list, _| list.activate(project_id.as_deref()))
             .map(|((), list)| list)
-    })
-    .await
-}
-
-#[tauri::command]
-/// Keeps how a project lays out its tiles.
-pub(crate) async fn set_project_layout(
-    app: tauri::AppHandle,
-    project_id: String,
-    layout: TilesLayout,
-) -> Result<ProjectList, AppError> {
-    blocking("set_project_layout", app, move |app| {
-        app.state::<Projects>()
-            .update_stored(|list| list.set_layout(&project_id, layout))
     })
     .await
 }

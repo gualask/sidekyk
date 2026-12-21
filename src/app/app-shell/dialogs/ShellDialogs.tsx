@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { useForgetBooks } from '@/modules/notes';
+import { INBOX_BOOK, NewNoteBox, useForgetBooks } from '@/modules/notes';
 import { useRemoveProject } from '@/modules/projects';
 import { Preloaded } from '@/shared/ui/Preloaded';
 import type { useProjectEntry } from '../../project-entry';
@@ -18,17 +18,20 @@ import type { Dialogs } from './dialogs';
 /**
  * The dialogs over the workspace, each loaded on its first show: a project's to remove or to
  * edit, the folder to enter a project on, the branch to switch a folder to, the shortcuts, the
- * settings and the command palette.
+ * settings and the command palette; the `⌘N` box, mounted on its first show.
  */
 export function ShellDialogs({
     dialogs,
     picker,
     palette,
+    project,
 }: {
     dialogs: Dialogs;
     /** The folder of a project of several asked for, while it is. */
     picker: ReturnType<typeof useProjectEntry>['picker'];
     palette: PaletteContent;
+    /** The project on screen, where the `⌘N` box's note starts. */
+    project: string | null;
 }) {
     const { mutate: removeProject } = useRemoveProject();
     const forgetBooks = useForgetBooks();
@@ -95,6 +98,13 @@ export function ShellDialogs({
                         props={{ open: settingsOpen, onOpenChange: dialogs.setSettingsOpen }}
                     />
                 </Suspense>
+            )}
+            {dialogs.noteBox === null ? null : (
+                <NewNoteBox
+                    book={project ?? INBOX_BOOK}
+                    open={dialogs.noteBox}
+                    onOpenChange={dialogs.setNoteBox}
+                />
             )}
             {dialogs.palette.open === null ? null : (
                 <Suspense fallback={null}>

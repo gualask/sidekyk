@@ -18,11 +18,6 @@ export function listMove(key: string): ListMove | null {
     return Object.hasOwn(LIST_MOVES, key) ? (LIST_MOVES[key] ?? null) : null;
 }
 
-/** The keys a list in a tile leaves to the workspace: the arrows move among tiles, `↵` zooms. */
-export function leftToTiles(key: string): boolean {
-    return key.startsWith('Arrow') || key === 'Enter';
-}
-
 /** The change `n` (the next) or `p` (the previous) steps to; 0 for any other key. */
 export function changeStep(key: string): 1 | -1 | 0 {
     if (key === 'n') return 1;

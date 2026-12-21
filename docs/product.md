@@ -12,21 +12,27 @@ notes per project, several projects.
 - Git views behave as VS Code's and Zed's; features hold across agents, terminals, shells and OSes,
   or are not built.
 
-## Layout: semantic zoom
+## Layout: two levels
 
-Levels 0 all projects, 1 a project's panels as tiles, 2 one panel full screen
-(`features/workspace.md`). A free canvas (React Flow) was rejected: wheel conflicts between pan and
-scroll, focus and text in a scaled layer, every panel live when zoomed out. Panels are independent
-modules, so a canvas could be another layout later. Two panels: Files, a folder's changes and tree
-in one sidebar beside the viewer (`features/files.md`), and Notes. Approved mock:
-`.local/mocks/workspace.html` (local), frozen; revisions are in `features/`.
+Level 0: the projects in a column, the selected row's notes beside it (`features/overview.md`,
+`features/notes.md`); level 1: the project's panel, Files, a folder's changes and tree in one
+sidebar beside the viewer (`features/files.md`); `features/workspace.md`. Moving between the
+levels is instant, so notes have one place, beside the projects: moving among the rows shows
+their notes. Level 1 is reached knowing what to look at: an overview of the project in tiles did
+little (the maintainer). A free canvas (React Flow) was rejected: wheel conflicts between pan and
+scroll, focus and text in a scaled layer, every panel live when zoomed out. Approved mock:
+`.local/mocks/flows.html` (local); `workspace.html`, the tiles', frozen as history; revisions are
+in `features/`.
 
 ## Not taken
 
 - Naming the agent at work; "last changed 40 s ago" on the rows (no source without watching every
   project).
-- Tabs at level 1; a rail of projects beside the tiles (`Esc` to level 0 is quicker, its
-  counts go stale).
+- Tabs at level 1; a rail of projects at level 1 (`Esc` to level 0 is quicker, its counts go
+  stale).
+- Tiles and per-project layouts; a third level, one panel full screen: level 1 is one panel.
+- Notes beside the viewer: the `⌘N` box writes one over it (`features/quick-note.md`), `Esc`
+  reads them.
 - Long structured notes; a dot on the tray for hidden changes.
 - Comparing against the default branch or merge base.
 - More references in a note's text: a capture's markers (`A` is a word too, and the

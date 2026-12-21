@@ -1,5 +1,5 @@
-//! The palette across the project list: the projects, the panels, the files of the folder on
-//! screen and the notes of the books (`docs/features/search.md`).
+//! The palette across the project list: the projects, the files of the folder on screen and the
+//! notes of the books (`docs/features/search.md`).
 
 use crate::notes::application::project_book;
 use crate::notes::domain::{Book, NotesStorage, NotesStore};
@@ -10,11 +10,11 @@ use crate::search::domain::{
 };
 
 /// What was typed in the palette, ranked against the projects and the note lists and notes of the
-/// Inbox and every project at all projects, or the panels and the files, note lists and notes of
-/// the project on screen. The files are the folder on screen's alone, when it is the project asked
-/// for's, ranked where its files are kept: none while its WSL distro is stopped, which only its
-/// Start button starts. Git runs only to list the files, when its tree is not read yet; the notes
-/// are read from disk only when not already in memory; a book that does not read gives none.
+/// Inbox and every project at all projects, or the files, note lists and notes of the project on
+/// screen. The files are the folder on screen's alone, when it is the project asked for's, ranked
+/// where its files are kept: none while its WSL distro is stopped, which only its Start button
+/// starts. Git runs only to list the files, when its tree is not read yet; the notes are read from
+/// disk only when not already in memory; a book that does not read gives none.
 pub fn search(
     projects: &Projects,
     store: &NotesStore,

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { hasErrorCode } from '@/shared/errors/app-error';
 import { useTranslation } from '@/shared/i18n';
 import type { PanelSummaryProps } from '@/shared/panels/panel';
@@ -19,16 +18,19 @@ import { WeekOfCommits } from './WeekOfCommits';
 
 /**
  * What a repository's changes tell about a project on its row at all projects (`FilesSummary`),
- * or those of a project of several folders: under its name the branch and the lines not committed
- * beside it (nothing when clean, so that the projects at work stand out), or why the repository
- * could not be read; at its end the week of commits. Loaded with level 0; the summary is read
- * again each time it shows, since all projects is where one looks for the projects with changes.
+ * or those of a project of several folders: under its name the branch, or why the repository
+ * could not be read; under it the lines not committed (nothing when clean, so that the projects at
+ * work stand out); at the end of the name's line the week of commits. Loaded with level 0; the
+ * summary is read again each time it shows, since all projects is where one looks for the
+ * projects with changes.
  */
 export function ChangesSummary({ project, folder, part }: PanelSummaryProps) {
     if (project.folders.length > 1) return <SeveralSummary folders={project.folders} part={part} />;
     // a repository's summary: only a project with a folder has one
     if (!folder) return null;
-    return part === 'lead' ? <BranchOrProblem folder={folder} /> : <Week folder={folder} />;
+    if (part === 'lead') return <BranchOrProblem folder={folder} />;
+    if (part === 'uncommitted') return <Uncommitted folder={folder} />;
+    return <Week folder={folder} />;
 }
 
 /** One summary for every part: read once, each time the row shows. */
@@ -36,7 +38,7 @@ function useRowSummary(folder: ProjectFolder) {
     return useRepositorySummary(folder.id, { freshOnShow: true });
 }
 
-/** The branch and the lines not committed on it, or why the repository could not be read. */
+/** The branch, or why the repository could not be read. */
 function BranchOrProblem({ folder }: { folder: ProjectFolder }) {
     const summary = useRowSummary(folder);
     const i18n = useTranslation();
@@ -55,19 +57,21 @@ function BranchOrProblem({ folder }: { folder: ProjectFolder }) {
     }
     if (!summary.data) return null;
     return (
-        <LeadLine>
-            <BranchName branch={summary.data.branch} className="text-[11.5px]" />
-            <Changed totals={summary.data} />
-        </LeadLine>
+        <BranchName
+            branch={summary.data.branch}
+            className="max-w-full text-[11.5px] text-ui-text-muted"
+        />
     );
 }
 
-/** The line under the row's name: what the repository is (cut first), then its changes. */
-function LeadLine({ children }: { children: ReactNode }) {
-    return <div className="flex min-w-0 items-center gap-3 text-ui-text-muted">{children}</div>;
+/** The lines not committed, once the repository is read. */
+function Uncommitted({ folder }: { folder: ProjectFolder }) {
+    const summary = useRowSummary(folder);
+    if (!summary.data) return null;
+    return <Changed totals={summary.data} />;
 }
 
-/** A line of text under the row's name, cut to fit. */
+/** A line of text, cut to fit. */
 function Lead({
     className = 'text-ui-text-muted',
     title,
@@ -101,20 +105,20 @@ function Changed({ totals: changed }: { totals: ChangedTotals }) {
     const { totals } = changed;
     if (trackedLinesChanged(changed)) {
         return (
-            <span className="inline-flex shrink-0 items-baseline gap-1.5 text-xs">
+            <span className="inline-flex items-baseline gap-1.5 text-xs text-ui-text-muted">
                 <LineCounts additions={totals.additions} deletions={totals.deletions} compact />
                 <span>{i18n.t('changes.uncommitted')}</span>
             </span>
         );
     }
     if (totals.files === 0) return null;
-    return <span className="shrink-0 text-xs">{changedLabel(changed, i18n)}</span>;
+    return <span className="text-xs text-ui-text-muted">{changedLabel(changed, i18n)}</span>;
 }
 
 /**
  * A project of several folders on its row: under its name its folders' names, each repository's
- * branch and changes in their tooltip, and the lines not committed in all of them; their commits
- * in one week. A repository that cannot be read is left out here: the top bar tells why.
+ * branch and changes in their tooltip; under them the lines not committed in all of them; their
+ * commits in one week. A repository that cannot be read is left out here: the top bar tells why.
  */
 function SeveralSummary({
     folders,
@@ -136,16 +140,12 @@ function SeveralSummary({
                 changes: changedLabel(summary, i18n),
             }),
         );
-        return (
-            <LeadLine>
-                <Lead title={lines.join('\n')}>{folders.map(folderName).join(', ')}</Lead>
-                {read.length > 0 ? (
-                    <Changed totals={summedTotals(read.map((r) => r.summary))} />
-                ) : null}
-            </LeadLine>
-        );
+        return <Lead title={lines.join('\n')}>{folders.map(folderName).join(', ')}</Lead>;
     }
     if (read.length === 0) return null;
+    if (part === 'uncommitted') {
+        return <Changed totals={summedTotals(read.map((r) => r.summary))} />;
+    }
     return (
         <WeekOfCommits
             sources={read.map(({ folder, summary }) => ({

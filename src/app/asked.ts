@@ -1,11 +1,23 @@
 import type { PanelTarget } from '@/shared/panels/panel';
 
 /**
- * What a panel was asked to show, until it takes it (`docs/architecture.md`, Frontend): a change
- * to what it shows, delivered once, never kept as what it shows. For one panel of one project,
- * and of one folder of it (null: whichever shows, as for notes).
+ * What the app asked to be shown, until it is taken (`docs/architecture.md`, Frontend): a change
+ * to what shows, delivered once, never kept as what shows. Addressed by level: at all projects
+ * the notes of a book (a list, a note, the field), at a project's panel that panel, of the project
+ * and of one folder of it (null: whichever shows).
  */
-export interface Asked {
+export type Asked = NotesAsked | PanelAsked;
+
+/** What the notes of a book are asked at all projects (level 0). */
+interface NotesAsked {
+    level: 0;
+    book: string;
+    target: PanelTarget;
+}
+
+/** What a panel of a project is asked (level 1). */
+interface PanelAsked {
+    level: 1;
     project: string;
     folder: string | null;
     panel: string;
@@ -24,12 +36,19 @@ interface PanelPlace {
  * any other panel. A request for a project not on screen yet waits for it.
  */
 export function targetFor(asked: Asked | null, place: PanelPlace): PanelTarget | null {
-    if (!asked || asked.panel !== place.panel || asked.project !== place.project) return null;
+    if (asked?.level !== 1 || asked.panel !== place.panel || asked.project !== place.project) {
+        return null;
+    }
     if (asked.folder !== null && asked.folder !== place.folder) return null;
     return asked.target;
 }
 
-/** What is asked once a panel took `target`: nothing, unless a newer request replaced it. */
+/** The target the notes of `book` get at all projects; nothing while another book shows. */
+export function notesTargetFor(asked: Asked | null, book: string): PanelTarget | null {
+    return asked?.level === 0 && asked.book === book ? asked.target : null;
+}
+
+/** What is asked once `target` was taken: nothing, unless a newer request replaced it. */
 export function taken(asked: Asked | null, target: PanelTarget): Asked | null {
     return asked?.target === target ? null : asked;
 }

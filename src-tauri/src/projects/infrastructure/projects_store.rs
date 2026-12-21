@@ -6,7 +6,7 @@ use std::sync::Arc;
 use sidekyk_core::project_folder::domain::repository_name;
 use sidekyk_core::projects::application::ProjectsStorage;
 use sidekyk_core::projects::domain::{
-    leave_out_made_on_reading, AvatarColor, Location, Project, ProjectList,
+    leave_out_made_on_reading, take_left_behind, AvatarColor, Location, Project, ProjectList,
 };
 
 use crate::shared::infrastructure::settings_file::SettingsFile;
@@ -25,7 +25,7 @@ impl ProjectsStore {
         if let Some(list) = self.0.read(PROJECTS_KEY, |stored| {
             read_lenient::<ProjectList>(stored).normalized()
         }) {
-            self.avatars_given_on_reading();
+            self.amend_what_was_read();
             return list;
         }
         let last = self.0.get(LAST_REPOSITORY_KEY);
@@ -42,7 +42,6 @@ impl ProjectsStore {
         let list = ProjectList {
             active: Some(project.id.clone()),
             projects: vec![project],
-            ..ProjectList::default()
         };
         if let Err(error) = self.write_projects(&list) {
             tracing::warn!(error = %format!("{error:#}"), "could not store the projects");
@@ -50,10 +49,14 @@ impl ProjectsStore {
         list
     }
 
-    /// Leaves out of what was read of the list what reading made instead (`made_on_reading`): the
-    /// next write of the list stores it.
-    fn avatars_given_on_reading(&self) {
-        self.0.amend_read(PROJECTS_KEY, leave_out_made_on_reading);
+    /// Leaves out of what was read of the list what reading made instead (`made_on_reading`), and
+    /// takes as read what no version keeps (`take_left_behind`): the next write of the list
+    /// stores the first and leaves the second out.
+    fn amend_what_was_read(&self) {
+        self.0.amend_read(PROJECTS_KEY, |stored, read| {
+            leave_out_made_on_reading(stored, read);
+            take_left_behind(stored, read);
+        });
     }
 
     fn write_projects(&self, list: &ProjectList) -> anyhow::Result<()> {
@@ -113,8 +116,33 @@ mod tests {
         assert_eq!(colors(&store(dir.path()).projects()), [2]);
     }
 
+    /// The Inbox's row selected (`active` none) is stored as it is and read back so: the first
+    /// project is not put on screen in its place.
+    #[test]
+    fn the_inboxs_row_selected_is_stored_and_read_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = |id: &str| serde_json::json!({ "id": id, "name": id, "folders": [] });
+        let list = serde_json::json!({ "projects": {
+            "projects": [project("a"), project("b")],
+            "active": "b",
+        }});
+        fs::write(dir.path().join(STORE_FILE), list.to_string()).unwrap();
+        let file = store(dir.path());
+        let mut list = file.projects();
+        assert_eq!(list.active.as_deref(), Some("b"));
+
+        list.activate(None).unwrap();
+        file.write_projects(&list).unwrap();
+        assert_eq!(
+            stored(dir.path())["projects"]["active"],
+            serde_json::Value::Null
+        );
+        assert_eq!(store(dir.path()).projects().active, None);
+    }
+
     /// A project of a newer version (a kind of folder this one does not know) is not shown, and
-    /// stays stored, with its layout; a project read keeps the values this version does not know.
+    /// stays stored; a project read keeps the values this version does not know. The tiles'
+    /// layouts, which no version keeps, go.
     #[test]
     fn a_project_that_does_not_read_stays_stored() {
         let dir = tempfile::tempdir().unwrap();
@@ -145,7 +173,8 @@ mod tests {
         let file = store(dir.path());
         let mut list = file.projects();
         assert_eq!(list.projects.len(), 1);
-        assert_eq!(list.active.as_deref(), Some("0123456789abcdef"));
+        // the project on screen is not shown: the Inbox's row is selected
+        assert_eq!(list.active, None);
 
         list.projects[0].name = "store".into();
         list.projects.push(Project::new(
@@ -165,7 +194,7 @@ mod tests {
         assert_eq!(projects[2]["name"], "docs");
         // the project on screen was another version's: it stays so for that version
         assert_eq!(written["active"], "ffffffffffffffff");
-        assert_eq!(written["layouts"]["ffffffffffffffff"], layout);
+        assert!(written.get("layouts").is_none());
         assert_eq!(store(dir.path()).projects(), list);
     }
 }

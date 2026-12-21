@@ -64,6 +64,12 @@ const REVIEW_NOTES: [string, string, number, number | null][] = [
         2 * HOUR,
         null,
     ],
+    // lists enough for their chips to wrap onto a second line
+    ['Release checklist', 'Bump the version in Cargo.toml and package.json together', DAY, null],
+    ['Onboarding', 'A first-run hint for the palette, once', 2 * DAY, null],
+    ['Performance budget', 'Level 0 within one frame on 40 projects', 3 * DAY, null],
+    ['Ideas for later', 'A dimmed row for a project not opened in a month', 5 * DAY, null],
+    ['Windows', 'Check the splitter cursor on WebView2', 6 * DAY, null],
 ];
 
 /** The Inbox's notes in `review` and `clean`, newest first: [text, age]. */

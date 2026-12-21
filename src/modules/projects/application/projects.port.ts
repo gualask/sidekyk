@@ -1,12 +1,6 @@
 import { createContext, createElement, type ReactNode, useContext } from 'react';
 import type { ProjectAvatar } from '@/shared/projects/project-info';
-import type {
-    FolderChange,
-    FolderChoice,
-    Opened,
-    ProjectList,
-    TilesLayout,
-} from '../domain/project.types';
+import type { FolderChange, FolderChoice, Opened, ProjectList } from '../domain/project.types';
 
 /** The projects' runtime boundary: the native backend, or a fixture in browser dev mode. */
 export interface ProjectsPort {
@@ -25,7 +19,8 @@ export interface ProjectsPort {
     createProject(name: string, folders: string[]): Promise<ProjectList>;
     /** Gives a project a name and an avatar. */
     editProject(projectId: string, name: string, avatar: ProjectAvatar): Promise<ProjectList>;
-    activateProject(projectId: string): Promise<ProjectList>;
+    /** Puts a project on screen, or none (null): the Inbox's row selected. */
+    activateProject(projectId: string | null): Promise<ProjectList>;
     /** Forgets a project and deletes its notes; its repository is left as it is. */
     removeProject(projectId: string): Promise<ProjectList>;
     /**
@@ -52,8 +47,6 @@ export interface ProjectsPort {
      * into it, and `from` goes.
      */
     mergeProjects(into: string, from: string): Promise<ProjectList>;
-    /** Keeps how a project lays out its tiles. */
-    setProjectLayout(projectId: string, layout: TilesLayout): Promise<ProjectList>;
     /**
      * The list changed without the frontend asking. `listener` also runs once as the listening
      * starts, for a change made before it. Returns a synchronous disposer.

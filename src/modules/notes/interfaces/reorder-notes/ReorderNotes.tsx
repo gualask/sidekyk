@@ -22,7 +22,6 @@ export function ReorderNotes({
     selected,
     onSelect,
     onDone,
-    hasKeys,
 }: {
     notes: ProjectNotes;
     list: NoteList;
@@ -30,8 +29,6 @@ export function ReorderNotes({
     selected: string;
     onSelect: (id: string) => void;
     onDone: () => void;
-    /** The panel takes the keys. */
-    hasKeys: boolean;
 }) {
     const open = useMemo(() => openNotes(notes.notes, list.id), [notes.notes, list.id]);
     const at = open.findIndex((note) => note.id === selected);
@@ -60,7 +57,7 @@ export function ReorderNotes({
     // before the workspace's keys: `↵` and `Esc` leave the mode instead of zooming
     useWindowKeys(
         (event) => {
-            if (!hasKeys || event.defaultPrevented || isField(event.target)) return;
+            if (event.defaultPrevented || isField(event.target)) return;
             if (event.metaKey || event.ctrlKey) return;
             if (event.key === 'Escape' || event.key === 'Enter') {
                 event.preventDefault();

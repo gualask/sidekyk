@@ -10,9 +10,9 @@ is built.
   material for a note already there.
 - Where the note starts going, by entry:
   - the global shortcut and the tray's Capture: the place (project and list) last chosen for a
-    capture this session; before any, the project last on screen on the list it opens on; none,
-    the Inbox;
-  - the icon of a Notes field (the Inbox's too): that list;
+    capture this session; before any, the row selected (`overview.md`): its project on the list
+    it opens on, or the Inbox;
+  - the icon of a notes field (the Inbox's too): that list;
   - "Add capture" in a note's ⋯, the icon after the images of a card being edited: that note,
     fixed, its images and text in the window.
 - Sidekyk's window becomes the capture window over the app in front, centered on the display
@@ -64,8 +64,9 @@ is built.
   (`desktop/application/compact_window.rs`): one `NSWindow` and one frame to go back to.
 - Nothing written before `↵`, the draft not kept for the session: a capture is a short task, and
   the crops of one bug go into one note, marked together.
-- Where it starts: the last place chosen this session, else the project last on screen, hidden
-  or not (an agent's bug captured in the browser belongs to its project), else the Inbox. Not
+- Where it starts: the last place chosen this session, else the row selected, the window hidden
+  or not (an agent's bug captured in the browser belongs to its project), its project or the
+  Inbox. Not
   guessed from the app in front. Unlike the quick note (the Inbox): a capture's dominant use is
   a bug for the project at hand.
 - Where an entry's capture goes travels with the capture in the backend: a cancel tells the page

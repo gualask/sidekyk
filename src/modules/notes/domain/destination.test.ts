@@ -58,7 +58,7 @@ const inboxNote: MoveSubject = { kind: 'note', book: INBOX_BOOK, note };
 const casaNote: MoveSubject = { kind: 'note', book: 'casa', note };
 const casaList: MoveSubject = { kind: 'list', book: 'casa', list: casaNotes.lists[1] };
 
-const newNote: MoveSubject = { kind: 'new' };
+const newNote: MoveSubject = { kind: 'new', book: INBOX_BOOK };
 
 const books = (subject: MoveSubject) => moveBooks(subject, projects, 'Inbox');
 /** A book as a suggestion. */
@@ -89,11 +89,21 @@ describe('the books to send to', () => {
 });
 
 describe('the chips', () => {
-    it('start as the own project for a project note, the Inbox for a new one, none otherwise', () => {
+    it("start as the own project for a project note, a new one's book, none otherwise", () => {
         expect(initialMove(casaNote, books(casaNote)).chip).toEqual(chip(casaNote, 1));
         expect(initialMove(newNote, books(newNote)).chip).toEqual(chip(newNote, 0));
         expect(initialMove(inboxNote, books(inboxNote)).chip).toBeNull();
         expect(initialMove(casaList, books(casaList)).chip).toBeNull();
+    });
+
+    it('start a new note for a project on the project, its list once read', () => {
+        const forCasa: MoveSubject = { kind: 'new', book: 'casa' };
+        const start = initialMove(forCasa, books(forCasa));
+        expect(start).toEqual({ chip: chip(forCasa, 1), list: null, query: '' });
+        expect(settled(start, start, casaNotes).list).toEqual({
+            kind: 'list',
+            list: casaNotes.lists[0],
+        });
     });
 
     it('come from Tab on a book, then a list, for a note only', () => {
@@ -207,12 +217,15 @@ describe('where the chips send', () => {
             to: 'shop',
             list: open,
             name: 'shop',
+            listName: null,
         });
+        // its toast names the list chosen after the project
         const list = { kind: 'list', list: casaNotes.lists[1] } as const;
         expect(moveOf(newNote, { chip: shop, list, query: '' }, undefined)).toEqual({
             to: 'shop',
             list: { kind: 'list', id: 'spesa' },
             name: 'shop',
+            listName: 'Spesa',
         });
         // added to the Inbox, it is there already
         expect(moveOf(newNote, initialMove(newNote, books(newNote)), undefined)).toBeNull();
@@ -226,7 +239,7 @@ describe('↵ in the Move dialog', () => {
     it('moves into a book chosen, its open list', () => {
         expect(entered(inboxNote, empty, book(inboxNote, 1), undefined)).toEqual({
             kind: 'move',
-            move: { to: 'shop', list: open, name: 'shop' },
+            move: { to: 'shop', list: open, name: 'shop', listName: null },
         });
     });
 
@@ -251,6 +264,7 @@ describe('↵ in the Move dialog', () => {
                 to: 'casa',
                 list: { kind: 'list', id: 'spesa' },
                 name: 'Spesa',
+                listName: null,
             },
         });
         const shop = { chip: chip(casaNote, 2), list: null, query: 'new' };
@@ -260,6 +274,7 @@ describe('↵ in the Move dialog', () => {
                 to: 'shop',
                 list: { kind: 'new', name: 'new' },
                 name: 'shop',
+                listName: null,
             },
         });
     });
@@ -268,21 +283,21 @@ describe('↵ in the Move dialog', () => {
         const inbox = { chip: chip(casaNote, 0), list: null, query: '' };
         expect(entered(casaNote, inbox, null, undefined)).toEqual({
             kind: 'move',
-            move: { to: INBOX_BOOK, list: open, name: 'Inbox' },
+            move: { to: INBOX_BOOK, list: open, name: 'Inbox', listName: null },
         });
         const own = initialMove(casaNote, books(casaNote));
         expect(entered(casaNote, own, null, casaNotes)).toBeNull();
         const elsewhere = { ...casaNotes, openList: 'spesa' };
         expect(entered(casaNote, own, null, elsewhere)).toEqual({
             kind: 'move',
-            move: { to: 'casa', list: open, name: 'Spesa' },
+            move: { to: 'casa', list: open, name: 'Spesa', listName: null },
         });
     });
 
     it('moves a list into a project chosen', () => {
         expect(entered(casaList, empty, book(casaList, 0), undefined)).toEqual({
             kind: 'move',
-            move: { to: 'shop', list: open, name: 'shop' },
+            move: { to: 'shop', list: open, name: 'shop', listName: null },
         });
     });
 });

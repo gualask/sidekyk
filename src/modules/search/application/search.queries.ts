@@ -6,19 +6,11 @@ import { type SearchPort, useSearchPort } from './search.port';
  * The palette's matches for what is typed, ranked in the backend, with the query they answer.
  * While the next ones come, the previous stay on screen; nothing is kept once the palette closes.
  */
-export function useSearch(
-    query: string,
-    panels: readonly string[],
-    projectId: string | null,
-    enabled = true,
-) {
+export function useSearch(query: string, projectId: string | null, enabled = true) {
     const port = useSearchPort();
     return useQuery({
-        queryKey: ['search', query, panels, projectId],
-        queryFn: async () => ({
-            query,
-            results: await port.search({ query, panels: [...panels], projectId }),
-        }),
+        queryKey: ['search', query, projectId],
+        queryFn: async () => ({ query, results: await port.search({ query, projectId }) }),
         enabled,
         placeholderData: keepPreviousData,
         gcTime: 0,

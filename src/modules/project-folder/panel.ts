@@ -1,14 +1,8 @@
-import { IconFolder } from '@tabler/icons-react';
 import { definePanel } from '@/shared/panels/panel';
-import { FILES_SIDEBAR_WIDTH } from './interfaces/files/sidebar-layout';
 
 /** Files, the one panel of a folder's files: their changes and their tree, and the viewer. */
 export const filesPanel = definePanel({
     id: 'files',
-    title: 'panel.files',
-    icon: IconFolder,
-    needs: 'folder',
-    tileMinWidth: FILES_SIDEBAR_WIDTH.min,
     load: () => import('./interfaces/files/FilesWorkspace'),
     pick: (module) => module.FilesWorkspace,
     summary: {
@@ -18,13 +12,11 @@ export const filesPanel = definePanel({
 });
 
 /**
- * Stands in for the folder's panels while the WSL distro that holds it is stopped, its button
- * the only thing that starts it. Not among the panels a key opens: it goes once started.
+ * Stands in for Files while the WSL distro that holds the folder is stopped, its button the only
+ * thing that starts it: once started, Files takes its place.
  */
 export const startPanel = definePanel({
     id: 'start',
-    title: 'panel.folder',
-    icon: IconFolder,
     load: () => import('./interfaces/StartFolder'),
     pick: (module) => module.StartFolder,
 });

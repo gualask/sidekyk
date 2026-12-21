@@ -7,7 +7,7 @@ import type { Choice } from './use-choice';
 import type { Destination } from './use-destination';
 
 /**
- * The destination field in a compact window's bar (the quick note, the capture window), its
+ * The destination field in a compact bar (a note's box, the capture window), its
  * suggestions in a popup above it while it is chosen: `↵` on a suggestion makes it a chip, as
  * `Tab`; without one, with a book chosen, `onWrite`; `Esc` puts the destination back as it was,
  * then `onBack` (to the note).

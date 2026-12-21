@@ -80,14 +80,13 @@ export function fixtureSearch(
     const query = request.query.trim();
     const results: SearchResults = {
         projects: [],
-        panels: [],
         files: [],
         moreFiles: 0,
         lists: [],
         notes: [],
     };
-    // as the backend: projects only outside a project
-    for (const project of request.projectId ? [] : projects) {
+    // as the backend: typed inside a project, no project
+    for (const project of request.projectId && query ? [] : projects) {
         const highlights = match(project.name, query);
         if (highlights) {
             const { id, name, folders, avatar } = project;
@@ -95,10 +94,6 @@ export function fixtureSearch(
             results.projects.push({ id, name, folders, avatar, ...scored });
         }
     }
-    request.panels.forEach((title, index) => {
-        const highlights = match(title, query);
-        if (highlights) results.panels.push({ index, score: score(highlights), highlights });
-    });
     if (query) {
         for (const [book, notes] of books) searchNotes(book, query, notes, results);
         // as `search_every_book`: the best of all, equal ones in the books' order (a stable sort)

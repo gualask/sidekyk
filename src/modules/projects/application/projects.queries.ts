@@ -4,7 +4,7 @@ import { useTranslation } from '@/shared/i18n';
 import type { ProjectAvatar } from '@/shared/projects/project-info';
 import { errorToast, useShowToast } from '@/shared/ui/toasts';
 import type { Opened, ProjectList } from '../domain/project.types';
-import { type ProjectsPort, useProjectsPort } from './projects.port';
+import { useProjectsPort } from './projects.port';
 
 export const projectsKey = ['projects'] as const;
 
@@ -36,12 +36,9 @@ function projectName(queryClient: QueryClient, projectId: string): string {
 }
 
 /** The list, as every reader of it asks for it. */
-export function projectsQuery(port: ProjectsPort) {
-    return { queryKey: projectsKey, queryFn: () => port.getProjects() };
-}
-
 export function useProjects() {
-    return useQuery(projectsQuery(useProjectsPort()));
+    const port = useProjectsPort();
+    return useQuery({ queryKey: projectsKey, queryFn: () => port.getProjects() });
 }
 
 /**
@@ -121,9 +118,10 @@ export function useEditProject() {
 }
 
 /**
- * Shows a project at once while the backend catches up. Showing the project already on screen
- * does nothing. A failure puts the list back as the backend has it, unless a later change waits,
- * and a toast says why: the switch has already left the screen that asked for it.
+ * Shows a project at once while the backend catches up, or none (null): the Inbox's row selected.
+ * Showing the one already on screen does nothing. A failure puts the list back as the backend has
+ * it, unless a later change waits, and a toast says why: the switch has already left the screen
+ * that asked for it. `failed` runs then, for the last switch asked.
  */
 export function useActivateProject() {
     const port = useProjectsPort();
@@ -132,7 +130,7 @@ export function useActivateProject() {
     const i18n = useTranslation();
     const { mutate } = useMutation({
         ...projectsChange,
-        mutationFn: (projectId: string) => port.activateProject(projectId),
+        mutationFn: (projectId: string | null) => port.activateProject(projectId),
         onMutate: async (projectId) => {
             await queryClient.cancelQueries({ queryKey: projectsKey });
             queryClient.setQueryData<ProjectList>(projectsKey, (list) =>
@@ -143,7 +141,8 @@ export function useActivateProject() {
             showList(queryClient, list);
         },
         onError: (error, projectId) => {
-            const name = projectName(queryClient, projectId);
+            const name =
+                projectId === null ? i18n.t('inbox.title') : projectName(queryClient, projectId);
             showToast(errorToast(i18n.t('projects.openFailed', { name }), error, i18n));
             if (isLastChange(queryClient)) {
                 void queryClient.invalidateQueries({ queryKey: projectsKey });
@@ -151,9 +150,9 @@ export function useActivateProject() {
         },
     });
     return useCallback(
-        (projectId: string) => {
+        (projectId: string | null, failed?: () => void) => {
             if (queryClient.getQueryData<ProjectList>(projectsKey)?.active !== projectId)
-                mutate(projectId);
+                mutate(projectId, { onError: failed });
         },
         [queryClient, mutate],
     );

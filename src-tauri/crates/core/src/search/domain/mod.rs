@@ -1,6 +1,6 @@
 //! The command palette's search: what was typed, ranked against the projects and the note lists and
-//! notes of every book at all projects, or the panels and the files, note lists and notes of the
-//! project on screen (`⌘K`); or looked for in those files' contents (`⌘F`). Names are ranked from
+//! notes of every book at all projects, or the files, note lists and notes of the project on screen
+//! (`⌘K`); or looked for in those files' contents (`⌘F`). Names are ranked from
 //! what the caller hands over; contents are read through the repository's port. The pickers (Move,
 //! the quick note's destination, the folder dialog, branches) rank their names the same way
 //! (`rank_names`).
@@ -11,7 +11,7 @@ mod notes;
 pub use contracts::{ListMatch, NoteMatch, SearchRequest, SearchResults};
 pub use notes::{search_every_book, search_notes};
 
-use contracts::{PanelMatch, ProjectMatch};
+use contracts::ProjectMatch;
 
 use crate::project_folder::domain::search::rank::{Ranker, Texts};
 use crate::project_folder::domain::search::FileMatches;
@@ -20,12 +20,12 @@ use crate::projects::domain::Project;
 /// At most this many files go back to a note's `@`: its menu shows a few.
 const SUGGESTED_FILE_LIMIT: usize = 20;
 
-/// Ranks the panels and the files, lists and notes of the project the request names against the
-/// query, or the projects and the lists and notes of every book when it names none. With nothing
-/// typed, every panel or project in their order and no file, list or note: the palette opens on
-/// where to go. `files_of`, `notes_of` and `every_notes` are asked only once something is typed, as
-/// listing a project's files may run git and notes be read from disk; each ranks them where they
-/// are kept (`search_files`, `search_notes`, `search_every_book`).
+/// Ranks the files, lists and notes of the project the request names against the query, or the
+/// projects and the lists and notes of every book when it names none. With nothing typed, every
+/// project in its order, inside one too, and no file, list or note: the palette opens on where to
+/// go. `files_of`, `notes_of` and `every_notes` are asked only once something is typed, as listing
+/// a project's files may run git and notes be read from disk; each ranks them where they are kept
+/// (`search_files`, `search_notes`, `search_every_book`).
 pub fn search(
     request: &SearchRequest,
     projects: &[Project],
@@ -34,28 +34,25 @@ pub fn search(
     every_notes: impl FnOnce() -> (Vec<ListMatch>, Vec<NoteMatch>),
 ) -> SearchResults {
     let mut names = Ranker::new(&request.query, Texts::Names);
-    let projects = if request.project_id.is_some() {
-        Vec::new()
-    } else {
-        rank_projects(&mut names, projects)
-    };
-    let panels = rank_panels(&mut names, &request.panels);
-
     let typed = !names.is_empty();
+    // typed inside a project, its own alone
     let project = request.project_id.as_deref().filter(|_| typed);
+    let projects = match project {
+        Some(_) => Vec::new(),
+        None => rank_projects(&mut names, projects),
+    };
     let FileMatches {
         files,
         more: more_files,
     } = project.and_then(files_of).unwrap_or_default();
-    let (lists, notes) = match request.project_id {
-        Some(_) => project.and_then(notes_of).unwrap_or_default(),
+    let (lists, notes) = match project {
+        Some(id) => notes_of(id).unwrap_or_default(),
         None if typed => every_notes(),
         None => Default::default(),
     };
 
     SearchResults {
         projects,
-        panels,
         files,
         more_files,
         lists,
@@ -71,20 +68,6 @@ fn rank_projects(names: &mut Ranker, projects: &[Project]) -> Vec<ProjectMatch> 
         .into_iter()
         .map(|r| ProjectMatch {
             project: projects[r.index].clone(),
-            score: r.score,
-            highlights: r.highlights,
-        })
-        .collect()
-}
-
-/// The panels whose titles match, best first, by their index in `panels`.
-fn rank_panels(names: &mut Ranker, panels: &[String]) -> Vec<PanelMatch> {
-    let panel_titles: Vec<&str> = panels.iter().map(String::as_str).collect();
-    let (ranked, _) = names.rank(&panel_titles, usize::MAX);
-    ranked
-        .into_iter()
-        .map(|r| PanelMatch {
-            index: r.index as u32,
             score: r.score,
             highlights: r.highlights,
         })
@@ -157,7 +140,6 @@ mod tests {
     fn request(query: &str) -> SearchRequest {
         SearchRequest {
             query: query.into(),
-            panels: vec!["Changes".into(), "Files".into()],
             project_id: Some("/dev/shop".into()),
         }
     }
@@ -172,7 +154,7 @@ mod tests {
     }
 
     #[test]
-    fn nothing_typed_lists_the_panels_but_no_files() {
+    fn nothing_typed_inside_a_project_lists_the_projects_but_no_files() {
         let results = search(
             &request(" "),
             &[project("shop"), project("docs")],
@@ -180,8 +162,12 @@ mod tests {
             |_| panic!("nothing typed reads no note"),
             || panic!("nothing typed reads no note"),
         );
-        assert!(results.projects.is_empty());
-        assert_eq!(results.panels.len(), 2);
+        let names: Vec<_> = results
+            .projects
+            .iter()
+            .map(|p| p.project.name.as_str())
+            .collect();
+        assert_eq!(names, ["shop", "docs"]);
         assert!(results.files.is_empty());
         assert_eq!(results.more_files, 0);
     }
@@ -244,7 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn a_query_ranks_the_panels_and_the_files_but_no_project() {
+    fn a_query_inside_a_project_ranks_its_files_but_no_project() {
         let results = search(
             &request("ch"),
             &[project("shop"), project("cache-hub")],
@@ -256,8 +242,6 @@ mod tests {
             || panic!("inside a project only its notes"),
         );
         assert!(results.projects.is_empty());
-        assert_eq!(results.panels.len(), 1);
-        assert_eq!(results.panels[0].index, 0);
         assert_eq!(results.files.len(), 1);
         assert_eq!(results.files[0].path, "src/cart/checkout.ts");
         assert_eq!(results.files[0].mark, None);

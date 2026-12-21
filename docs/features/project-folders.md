@@ -5,12 +5,12 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
 
 ## Behaviour
 
-- One on screen: Files shows the folder on screen; Notes the project's.
+- One on screen: Files shows the folder on screen; the notes, at level 0, are the project's.
   With several, the breadcrumb gains a step, `All projects / Shop / api ▾`: its menu lists the
   folders, each with its branch and changes (read when it opens, never starting a stopped WSL
   distro), the one on screen checked; a pick shows it at the same zoom; "Edit folders…" last.
-- Entering a project of several folders asks which: its row (click, `↵`), the
-  palette, a note found in it or `[`/`]` at a project's panels open a dialog, "Open shop", a
+- Entering a project of several folders asks which: its row (`↵`, a double click, `›`), the
+  palette or `[`/`]` at level 1 open a dialog, "Open shop", a
   field to narrow them (ranked as the palette ranks names), a row per folder: name
   and place, branch, files changed, lines, in columns (the breadcrumb's menu has the same,
   `FOLDER_COLUMNS`). The project's order, the first
@@ -21,14 +21,14 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
 - Level 0 row of several folders: their names under the project's (the branch and changes of
   each in the tooltip), the lines not committed in its repositories added up beside them, their
   commits in one week. A repository that cannot be read is left out there: the top bar tells why.
-- Edit (the row's ⋯, or "Edit folders…"): name and folders. A folder added or removed changes the
+- Edit (the ⋯ of the project's notes' header, or "Edit folders…"): name and folders. A folder added or removed changes the
   project at once, as VS Code's "Add Folder to Workspace" (the folder untouched, the notes kept);
   the name waits for Save. The folders are on one machine (this one, or one WSL distro;
   `folder_elsewhere`), none the same as another, inside or holding one (`folder_overlaps`).
 - A folder that is another project's offers to merge that project: "web is already a project.
   Merge it into Shop?" Its folders come after the project's, its lists of notes move whole (one
   whose name the project has gets its project's after it, "General (web)", so nothing mixes
-  unseen; a list without notes stays behind), and it goes with its layout. "Keep apart" leaves
+  unseen; a list without notes stays behind), and it goes. "Keep apart" leaves
   both.
 - A folder without git picked first in New project, with repositories right inside it (a parent of
   api and web): "Projects holds 4 repositories: api, billing, docs (in Docs), …", and what it
@@ -65,7 +65,7 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
 - Command line: `open_folder` answers `Opened::Project` (with the folder) or `Opened::Choice`, taken once
   (`take_opened`); the app passes the choice to the overview, which opens `NewProjectDialog` on it.
 - Frontend: `PanelProps.folder` (the one shown) and `showFolder`; `useProjectKind` (a project of
-  several folders has a repository's panels on its row when one is), `useRepositorySummaries`,
+  several folders has a repository's summary on its row when one is), `useRepositorySummaries`,
   `useCommitActivities` (`mergedActivity`), `summedTotals`; `FolderMenu` in the top bar
   (`app/top-bar/`), `FolderPicker` (lazy, preloaded when idle) among the dialogs
   (`app/app-shell/dialogs/`); `FolderFacts` gives a row's cells, empty while read, so the
@@ -83,7 +83,7 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
   path in every module. As Zed's git panel, one repository at a time with a picker; VS Code shows
   them all, or one in its single repository mode
   (code.visualstudio.com/docs/sourcecontrol/repos-remotes).
-- No level between all projects and a project: it would repeat the row and Notes and
+- No level between all projects and a project: it would repeat the row and its notes and
   make the depth differ per project; the menu tells which repository changed. Again if projects of
   5+ repositories outgrow it.
 - Asked at each entering, not the last shown: entering one knows which repository it

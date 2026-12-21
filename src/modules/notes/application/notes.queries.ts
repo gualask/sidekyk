@@ -82,7 +82,7 @@ export function useOpenNotes(book: string) {
 }
 
 /**
- * Forgets what is kept of some books' notes, changed outside the Notes panel (a project merged into
+ * Forgets what is kept of some books' notes, changed outside the notes shown (a project merged into
  * another): read again when they show.
  */
 export function useForgetBooks() {

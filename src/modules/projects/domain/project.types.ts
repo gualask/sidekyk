@@ -9,10 +9,8 @@ import type { ProjectInfo, ProjectLocation } from '@/shared/projects/project-inf
 export interface ProjectList {
     /** In the order they were added. */
     projects: ProjectInfo[];
-    /** The id of the project on screen: null only when there are no projects. */
+    /** The id of the project on screen, its row selected at all projects; null: the Inbox's row. */
     active: string | null;
-    /** How each project lays out its panels' tiles, by id; one never changed is not there. */
-    layouts: Record<string, TilesLayout>;
 }
 
 /**
@@ -58,14 +56,6 @@ export type Opened =
     | { kind: 'project'; id: string; folderId: string }
     | { kind: 'choice'; choice: FolderChoice }
     | { kind: 'failed'; name: string; error: AppErrorPayload };
-
-/** A project's tiles, as the user left them. */
-export interface TilesLayout {
-    /** The panels minimized to the top bar, by id. */
-    minimized: string[];
-    /** The share of the side column the upper tile takes, between 0 and 1. */
-    split: number;
-}
 
 export const PROJECTS_CHANGED_EVENT = 'projects-changed';
 

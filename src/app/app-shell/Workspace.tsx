@@ -1,93 +1,61 @@
 import { Suspense } from 'react';
-import { InboxColumn } from '@/modules/notes';
+import { INBOX_BOOK, InboxCount, NotesPane, type ProjectActions } from '@/modules/notes';
 import { useProjectKind } from '@/modules/project-folder';
-import {
-    type FolderChoice,
-    type ProjectList,
-    ProjectsOverview,
-    type TilesLayout,
-} from '@/modules/projects';
+import { type FolderChoice, type ProjectList, ProjectsColumn } from '@/modules/projects';
 import { useTranslation } from '@/shared/i18n';
 import type { PanelDefinition, PanelProps, SummaryPart } from '@/shared/panels/panel';
 import { onlyFolder, type ProjectFolder, type ProjectInfo } from '@/shared/projects/project-info';
 import { remoteMachine } from '@/shared/projects/project-place';
+import { CrashNotice } from '@/shared/ui/CrashNotice';
+import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { Preloaded } from '@/shared/ui/Preloaded';
-import { ZOOM_NAMES } from '@/shared/ui/zoom-transition';
-import { type Asked, targetFor } from '../asked';
-import { type ProjectTiles, projectTiles } from '../panels';
-import { PanelTile } from '../workspace-view/PanelTile';
-import { SideColumn } from '../workspace-view/SideColumn';
-import { MAIN_TILE_MIN_WIDTH, sideWidth, TILE_GAP } from '../workspace-view/tile-layout';
+import { type Asked, notesTargetFor, targetFor } from '../asked';
+import { rowSummaries } from '../project-views';
+import { PanelFrame } from '../workspace-view/PanelFrame';
 import type { ZoomLevel } from '../zoom-level';
 
-/** A project and its panels, at level 1 or full screen: the zoom carries it to and from its row. */
-const PROJECT_ZOOM = { viewTransitionName: ZOOM_NAMES.project };
-
-/** Level 1: the project's tiles, zoomed as the project. */
-const TILES_STYLE = { ...PROJECT_ZOOM, gap: TILE_GAP };
-
-/** The main tile fills what the side column leaves, keeping its least width while the window allows. */
-const MAIN_SIZE = { flexGrow: 1, flexBasis: 0, minWidth: `min(${MAIN_TILE_MIN_WIDTH}px, 100%)` };
-
-/** A tile of the side column fills its slot. */
-const SIDE_SIZE = { flexGrow: 1, flexBasis: 0 };
-
 /**
- * The workspace at its zoom level: all projects (the Inbox and the projects' rows), a project's
- * tiles, or one panel full screen.
+ * The workspace at its zoom level: all projects (the projects' column, the Inbox's row on top,
+ * and the selected row's notes), or the project's panel.
  */
 export function Workspace({
     list,
-    zoomed,
-    openProject,
+    selected,
+    onSelect,
+    onOpenRow,
+    focusRow,
     project,
     folder,
-    tiles,
-    level,
     panel,
+    level,
     request,
     targetTaken,
-    zoom,
-    select,
-    show,
     findInFiles,
     showFolder,
-    layout,
-    onSplit,
-    onMinimize,
     onEdit,
     onRemove,
     asked,
     onAskedTaken,
-    focusInbox,
-    onInboxFocused,
-    inboxNote,
-    onInboxNoteRevealed,
 }: {
     list: ProjectList;
-    /** The project whose row the zoom grows from. */
-    zoomed: string | null;
-    /** Shows a project's panels, asking first which folder of several. */
-    openProject: (projectId: string) => void;
+    /** The row selected at all projects: a project's id, or null for the Inbox's. */
+    selected: string | null;
+    onSelect: (row: string | null) => void;
+    /** Enters a row: a project's panel, or the notes' field of a row without (the Inbox). */
+    onOpenRow: (row: string | null) => void;
+    /** Changed, the row selected takes the focus. */
+    focusRow: number;
     project: ProjectInfo | null;
     /** The project's folder on screen; null without folder. */
     folder: ProjectFolder | null;
-    /** The project's panels; null with no project, or while its folder's kind is read. */
-    tiles: ProjectTiles | null;
+    /** The project's panel; null with no project, or while its folder's kind is read. */
+    panel: PanelDefinition | null;
     level: ZoomLevel;
-    /** Full screen at level 2 (and at level 1 with one panel), the selected tile at level 1. */
-    panel: PanelDefinition;
-    /** What a panel was asked to show, until it takes it. */
+    /** What the notes or the panel were asked to show, until they take it. */
     request: Asked | null;
     targetTaken: PanelProps['targetTaken'];
-    zoom: (level: ZoomLevel, panel?: PanelDefinition) => void;
-    select: (panel: PanelDefinition) => void;
-    show: PanelProps['show'];
     findInFiles: PanelProps['findInFiles'];
     showFolder: PanelProps['showFolder'];
-    layout: TilesLayout;
-    onSplit: (split: number) => void;
-    onMinimize: (panel: PanelDefinition) => void;
     /** Asks to change a project's name and folders. */
     onEdit: (project: ProjectInfo) => void;
     /** Asks to remove a project. */
@@ -95,97 +63,107 @@ export function Workspace({
     /** A folder given on the command line to ask about, until the New project dialog takes it. */
     asked: FolderChoice | null;
     onAskedTaken: () => void;
-    /** The Inbox's field takes the focus. */
-    focusInbox: boolean;
-    onInboxFocused: () => void;
-    /** An Inbox note to bring into view. */
-    inboxNote: string | null;
-    onInboxNoteRevealed: () => void;
 }) {
-    const targetOf = (id: string) =>
-        targetFor(request, { project: project?.id ?? null, folder: folder?.id ?? null, panel: id });
-    // all projects: the Inbox, then the projects' rows, which give way first in a narrow window
+    // all projects: the projects' column, which gives way first in a narrow window, and the notes
     if (!project || level === 0) {
+        // a row selected that is gone (removed meanwhile) shows the Inbox's notes
+        const row = list.projects.find((each) => each.id === selected) ?? null;
         return (
             <div className="flex h-full">
-                <InboxColumn
-                    focusComposer={focusInbox}
-                    onComposerFocused={onInboxFocused}
-                    reveal={inboxNote}
-                    onRevealed={onInboxNoteRevealed}
-                />
-                <ProjectsOverview
+                <ProjectsColumn
                     list={list}
-                    zoomed={zoomed}
-                    onOpen={openProject}
-                    onEdit={onEdit}
-                    onRemove={onRemove}
+                    selected={row?.id ?? null}
+                    onSelect={onSelect}
+                    onOpen={onOpenRow}
+                    inbox={<InboxCount />}
+                    summary={(each, part) => (
+                        <RowSummaries project={each} folder={onlyFolder(each)} part={part} />
+                    )}
                     asked={asked}
                     onAskedTaken={onAskedTaken}
-                    summary={(row, part) => (
-                        <RowSummaries project={row} folder={onlyFolder(row)} part={part} />
-                    )}
+                    focusRequest={focusRow}
+                />
+                <RowNotes
+                    project={row}
+                    actions={{
+                        open: row && row.folders.length > 0 ? () => onOpenRow(row.id) : null,
+                        edit: () => {
+                            if (row) onEdit(row);
+                        },
+                        remove: () => {
+                            if (row) onRemove(row);
+                        },
+                    }}
+                    request={request}
+                    targetTaken={targetTaken}
                 />
             </div>
         );
     }
-    if (!tiles) return <WaitingPanels folder={folder} />;
-    // what every panel of the project gets, wherever it shows
-    const onScreen = { project, folder, targetTaken, show, findInFiles, showFolder };
-    // full screen, and a project's one panel at level 1
-    if (level === 2 || tiles.side.length === 0) {
-        return (
-            <div className="flex h-full" style={PROJECT_ZOOM}>
-                <PanelTile {...onScreen} panel={panel} target={targetOf(panel.id)} selected />
-            </div>
-        );
-    }
-    const { main } = tiles;
-    // the side column's tiles not minimized; without them, the main tile takes the whole width
-    const side = tiles.side.filter((tile) => !layout.minimized.includes(tile.id));
-    const column = sideWidth(tiles.side);
+    if (!panel) return <WaitingPanels folder={folder} />;
+    const target = targetFor(request, {
+        project: project.id,
+        folder: folder?.id ?? null,
+        panel: panel.id,
+    });
     return (
-        <div className="flex h-full p-2" style={TILES_STYLE}>
-            <PanelTile
-                {...onScreen}
-                panel={main}
-                target={targetOf(main.id)}
-                selected={main === panel}
-                tile={MAIN_SIZE}
-                onZoomIn={() => zoom(2, main)}
-                onSelect={() => select(main)}
-            />
-            {side.length > 0 ? (
-                <SideColumn
-                    // another setting for its width, another column: a drag's state is the width's
-                    key={column.sidebar}
-                    width={column}
-                    panels={tiles.side}
-                    shown={side}
-                    split={layout.split}
-                    onSplit={onSplit}
-                    tile={(tile, tileFit) => (
-                        <PanelTile
-                            {...onScreen}
-                            panel={tile}
-                            target={targetOf(tile.id)}
-                            selected={tile === panel}
-                            tile={SIDE_SIZE}
-                            tileFit={tileFit}
-                            onZoomIn={() => zoom(2, tile)}
-                            onMinimize={() => onMinimize(tile)}
-                            onSelect={() => select(tile)}
-                        />
-                    )}
-                />
-            ) : null}
-        </div>
+        <PanelFrame
+            panel={panel}
+            project={project}
+            folder={folder}
+            target={target}
+            targetTaken={targetTaken}
+            findInFiles={findInFiles}
+            showFolder={showFolder}
+        />
     );
 }
 
 /**
- * What a project's panels tell on its row at all projects, from what its folder is: nothing until
- * that is read, which the rows ask without starting a WSL distro.
+ * The notes of the row selected at all projects, apart from the rest of the window: if they
+ * break, they break alone, and another row tries again.
+ */
+function RowNotes({
+    project,
+    actions,
+    request,
+    targetTaken,
+}: {
+    project: ProjectInfo | null;
+    actions: ProjectActions;
+    request: Asked | null;
+    targetTaken: PanelProps['targetTaken'];
+}) {
+    const i18n = useTranslation();
+    const book = project?.id ?? INBOX_BOOK;
+    return (
+        <ErrorBoundary
+            resetKey={book}
+            fallback={({ error, retry }) => (
+                <div className="flex min-w-80 flex-1 bg-ui-surface">
+                    <CrashNotice
+                        i18n={i18n}
+                        title={i18n.t('crash.panel')}
+                        hint={i18n.t('crash.panelHint')}
+                        error={error}
+                        action={{ label: i18n.t('crash.retry'), run: retry }}
+                    />
+                </div>
+            )}
+        >
+            <NotesPane
+                project={project}
+                actions={actions}
+                target={notesTargetFor(request, book)}
+                targetTaken={targetTaken}
+            />
+        </ErrorBoundary>
+    );
+}
+
+/**
+ * What a project tells on its row at all projects, from what its folders are: nothing until that
+ * is read, which the rows ask without starting a WSL distro.
  */
 function RowSummaries({
     project,
@@ -200,7 +178,7 @@ function RowSummaries({
     const folderKind = useProjectKind(project.folders, { freshOnShow: true });
     if (folderKind.waiting) return null;
     const repository = folderKind.kind === 'repository';
-    return projectTiles(folderKind.kind).summaries.map(({ id, summary }) => (
+    return rowSummaries(folderKind.kind).map(({ id, summary }) => (
         <Suspense key={id} fallback={null}>
             <Preloaded of={summary} props={{ project, folder, part, repository }} />
         </Suspense>
@@ -208,17 +186,14 @@ function RowSummaries({
 }
 
 /**
- * A project's panels before its folder's kind is read, as they wait for what they read: nothing
+ * A project's panel before its folder's kind is read, as it waits for what it reads: nothing
  * drawn, but for a WSL project, whose first read may start Sidekyk's helper in its distro.
  */
 function WaitingPanels({ folder }: { folder: ProjectFolder | null }) {
     const { t } = useTranslation();
     const machine = folder ? remoteMachine(folder) : null;
     return (
-        <div
-            className="flex h-full items-center justify-center text-sm text-ui-text-muted"
-            style={PROJECT_ZOOM}
-        >
+        <div className="flex h-full items-center justify-center text-sm text-ui-text-muted">
             {machine ? t('projects.starting', { distro: machine }) : null}
         </div>
     );

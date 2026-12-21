@@ -12,9 +12,9 @@ Windows yet, `ROADMAP.md`). Containers will reuse the helper
   indicator: a Windows and a WSL clone of one repository are
   otherwise two `shop`s.
 - A stopped distro starts only from its project's Start button, whatever way the
-  project is opened (its row, `↵`, `[`/`]`, a note found). Its row: "Ubuntu is not running." Level 1:
-  Notes, and a Start panel as the main tile ("Start Ubuntu", then "Starting Ubuntu…"; no key)
-  until the folder's panels take its place. Palette: no files; `⌘F` says the distro is not
+  project is opened (its row, `↵`, `[`/`]`, the palette). Its row: "Ubuntu is not running." Level 1:
+  the Start panel ("Start Ubuntu", then "Starting Ubuntu…"; no key) until Files takes its place;
+  its notes stay at level 0. Palette: no files; `⌘F` says the distro is not
   running. A distro already running opens at once, "Starting Ubuntu…" while its helper starts. One
   stopped while on screen starts again at the next read. `sidekyk <folder>` resolves the folder in
   its distro, starting it.

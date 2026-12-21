@@ -46,7 +46,6 @@ export function fixtureProjectList(scenario: Scenario): FixtureProjects {
     let list: ProjectList = {
         projects,
         active: projects[0]?.id ?? null,
-        layouts: {},
     };
     let onScreen: string | null = null;
     return {
@@ -102,11 +101,9 @@ export function fixtureProjectsPort(
         notes.drop(projectId);
         const remaining = current.projects.filter((p) => p.id !== projectId);
         const next = remaining[index] ?? remaining.at(-1) ?? null;
-        const { [projectId]: _gone, ...layouts } = current.layouts;
         return update({
             projects: remaining,
             active: current.active === projectId ? (next?.id ?? null) : current.active,
-            layouts,
         });
     };
     const projectsChanged = new Set<() => void>();
@@ -189,7 +186,8 @@ export function fixtureProjectsPort(
                 ),
             });
         },
-        activateProject: async (projectId) => update({ ...list(), active: project(projectId).id }),
+        activateProject: async (projectId) =>
+            update({ ...list(), active: projectId === null ? null : project(projectId).id }),
         removeProject: async (projectId) => removeProject(projectId),
         // in `problems`, the moved folder is found next to where it was; it keeps its id
         relocateFolder: async (folderId) => {
@@ -277,8 +275,6 @@ export function fixtureProjectsPort(
                 active: wasActive ? into : list().active,
             });
         },
-        setProjectLayout: async (projectId, layout) =>
-            update({ ...list(), layouts: { ...list().layouts, [project(projectId).id]: layout } }),
         onProjectsChanged: (listener) => {
             projectsChanged.add(listener);
             // once as the listening starts, as the backend's adapter

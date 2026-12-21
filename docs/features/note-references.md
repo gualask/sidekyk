@@ -19,8 +19,8 @@ hashes): `../../ROADMAP.md`, Notes.
     name is a file) and `example.com/index.html`; a click says the file is not found.
   - Addresses: `http://` and `https://`. Brackets, quotes and punctuation around a reference are
     left out; a parenthesis the address opened is kept (`…/A_(b)`).
-- Files only in the notes of the project on screen, while its folder's Files panel shows (not in
-  the Inbox, nor while its WSL distro is stopped); addresses in every note.
+- Files only in the notes of the project on screen (at level 0 its row selected), while its folder
+  shows in Files (not in the Inbox, nor while its WSL distro is stopped); addresses in every note.
 - A card shows them in the accent's color, underlined under the pointer, the tooltip saying where
   each leads. A click opens it; a click elsewhere edits the note. While editing they are tinted;
   `⌘`-click (Ctrl elsewhere) opens one, `⌥↵` (Alt+Enter) the one at the caret, from the keyboard
@@ -32,11 +32,11 @@ hashes): `../../ROADMAP.md`, Notes.
   the reference opens the list again. A line is typed after the path (`:42`), which ends the
   list. Not offered: a file deleted (the list still has it) and a path with a space, which would
   end the reference there.
-- A file opens in Files full screen, three lines above its lines, which are marked (an accent bar
+- A file opens in Files at level 1, three lines above its lines, which are marked (an accent bar
   and tint) until another file is picked, also after leaving Files and coming back; a changed
   file in the diff's view chosen (Full file marks every line named, Changes those its hunks
   show). A Markdown or SVG file in its preview opens at the lines,
-  unmarked (the marks are the code's). `Esc` goes back. Lines past the file's end: an unchanged
+  unmarked (the marks are the code's). `Esc` goes back to the notes. Lines past the file's end: an unchanged
   file opens at its top, a changed one at its first change.
 - A project of several folders: the folder on screen first. A file only another folder has opens
   there, that folder coming on screen; several ask which, the folder dialog offering only those.
@@ -66,8 +66,8 @@ hashes): `../../ROADMAP.md`, Notes.
 - Files: `fileTarget(path, hunk, find, lines)`. The lines go into the selection, its one owner
   (`Selection.lines`), dropped by any other file picked: they stay marked across a remount, and the
   viewer opens on them as it mounts, and again at each request (a count keys it). `Pane` turns them
-  into rows (`rowsOfLines`), `DiffList` marks them. The request goes with the zoom to Files full
-  screen and is taken once (`../architecture.md`, Panel requests).
+  into rows (`rowsOfLines`), `DiffList` marks them. The request goes with the zoom to Files and
+  is taken once (`../architecture.md`, Frontend: requests).
 - `ReferenceLayer`: the field's text again over it, transparent, `pointer-events: none`, with the
   field's font, padding and wrapping (`getComputedStyle`), its box (`ResizeObserver`) and its
   scroll; entities as `<mark>` tinted. An empty span at the `@` anchors `FileMenu`, a portal: a
@@ -82,7 +82,7 @@ hashes): `../../ROADMAP.md`, Notes.
 - A file gone is not shown dimmed: that would check every reference of every card
   shown, again at every change. It is checked on a click; the maintainer asked for no tracking
   of moves, only no failure.
-- Files full screen: the lines a note names are the file's as it is now, and full screen shows
+- Files at level 1: the lines a note names are the file's as it is now, and the whole width shows
   most of them. A change in the diff's view chosen, not forced whole: one viewer, one view
   across files.
 - Suggestions from the folder on screen, its paths relative to it: what the agent

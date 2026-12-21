@@ -185,14 +185,40 @@ pub struct Settings {
     pub note_lines: NoteLines,
 }
 
-/// The sidebars' widths as stored, without the Changes panel's list, which the Files panel's one
-/// sidebar replaced: it keeps the tree's width (`files`).
+/// The sidebars gone, whose widths are left out as the settings are read and stored no more: the
+/// Changes panel's list (Files' one sidebar keeps the tree's, `files`), the tiles' side column,
+/// the Notes panel's lists and the Inbox column (the projects' column at level 0 has its own,
+/// `projects`, from its default). A list of those gone, not of those there are: a sidebar added to
+/// the window needs nothing here.
+const SIDEBARS_GONE: [&str; 4] = ["changes", "column", "notes", "inbox"];
+
+/// The sidebars' widths as stored, without those of the sidebars gone.
 fn sidebar_widths<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<BTreeMap<String, u32>, D::Error> {
     let mut widths = BTreeMap::<String, u32>::deserialize(deserializer)?;
-    widths.remove("changes");
+    widths.retain(|sidebar, _| !SIDEBARS_GONE.contains(&sidebar.as_str()));
     Ok(widths)
+}
+
+/// Takes into `read`, the settings as this version read them from `stored`, the widths of the
+/// sidebars gone, as if read: a store writing the changes from what it read then leaves them out
+/// with the settings' next change.
+pub fn take_sidebars_gone(stored: &serde_json::Value, read: &mut serde_json::Value) {
+    let stored = stored
+        .get("sidebarWidths")
+        .and_then(serde_json::Value::as_object);
+    let read = read
+        .get_mut("sidebarWidths")
+        .and_then(serde_json::Value::as_object_mut);
+    let (Some(stored), Some(read)) = (stored, read) else {
+        return;
+    };
+    for sidebar in SIDEBARS_GONE {
+        if let Some(width) = stored.get(sidebar) {
+            read.insert(sidebar.to_string(), width.clone());
+        }
+    }
 }
 
 /// The panels take the defaults of how they show things before the settings are read
@@ -337,13 +363,19 @@ mod tests {
     }
 
     #[test]
-    fn the_changes_list_width_is_dropped_as_the_settings_are_read() {
-        let stored = serde_json::json!({ "sidebarWidths": { "changes": 300, "files": 320 } });
+    fn the_widths_of_the_sidebars_gone_are_dropped_as_the_settings_are_read() {
+        let stored = serde_json::json!({ "sidebarWidths": {
+            "changes": 300, "column": 360, "notes": 240, "inbox": 380, "files": 320, "projects": 350
+        } });
+        let read = serde_json::from_value::<Settings>(stored).unwrap();
         assert_eq!(
-            serde_json::from_value::<Settings>(stored)
-                .unwrap()
-                .sidebar_widths,
-            BTreeMap::from([("files".to_string(), 320)])
+            read.sidebar_widths,
+            BTreeMap::from([("files".to_string(), 320), ("projects".to_string(), 350)])
+        );
+        // and written without them
+        assert_eq!(
+            serde_json::to_value(&read).unwrap()["sidebarWidths"],
+            serde_json::json!({ "files": 320, "projects": 350 })
         );
     }
 

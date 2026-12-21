@@ -11,12 +11,13 @@ import {
 
 /**
  * What a destination field sends somewhere: a note of a book or a whole list of a project (the
- * Move dialog), or a note being written (the quick note), which starts for the Inbox.
+ * Move dialog), or a note being written (the quick note, the `⌘N` box, a capture), which starts
+ * for `book`: the Inbox, or a project on the list it opens on.
  */
 export type MoveSubject =
     | { kind: 'note'; book: string; note: Note }
     | { kind: 'list'; book: string; list: NoteList }
-    | { kind: 'new' };
+    | { kind: 'new'; book: string };
 
 /** What the Move dialog moves: a note of a book, or a whole list of a project. */
 export type Moving = Exclude<MoveSubject, { kind: 'new' }>;
@@ -88,11 +89,12 @@ export interface MoveState {
 }
 
 /**
- * The chip a field starts with: a project note's own project (its other lists come first), the
- * Inbox for a note being written, none for an Inbox note or a list.
+ * The chip a field starts with: a project note's own project (its other lists come first), a note
+ * being written's book (a project gets the list it opens on as its chip once read, `settled`),
+ * none for an Inbox note or a list.
  */
 export function initialMove(subject: MoveSubject, books: readonly MoveBook[]): MoveState {
-    const own = subject.kind === 'new' ? INBOX_BOOK : subject.kind === 'note' ? subject.book : null;
+    const own = subject.kind === 'list' ? null : subject.book;
     return { chip: books.find((book) => book.book === own) ?? null, list: null, query: '' };
 }
 
@@ -190,9 +192,9 @@ export function typed(state: MoveState, query: string): MoveState {
 }
 
 /**
- * A field left half chosen (the quick note's, on leaving it): with no book chosen it goes back to
- * `before`; a project chosen without a list gets the one it opens on as its chip, once read;
- * nothing typed stays.
+ * A field left half chosen (a note box's, on leaving it): with no book chosen it goes back to
+ * `before`; a project chosen without a list gets the one it opens on as its chip, once read (as
+ * the `⌘N` box starts); nothing typed stays.
  */
 export function settled(
     state: MoveState,
@@ -214,6 +216,8 @@ export interface Move {
     list: ListTarget;
     /** The book, or the list when the note stays in its book. */
     name: string;
+    /** For a note being written, the list chosen, which its toast names after the book. */
+    listName: string | null;
 }
 
 export function listTarget(list: ListChoice | null): ListTarget {
@@ -226,7 +230,9 @@ export function listTarget(list: ListChoice | null): ListTarget {
 /**
  * Where a field's chips send the subject: into the list chosen, else the one the book opens on.
  * Null without a book, or where the note is already: a note being written for the Inbox, which
- * it is added to; a note sent into its own project's open list (once the lists are read).
+ * it is added to; a note sent into its own project's open list (once the lists are read). Its
+ * toast names the book; a note being written's, the list chosen too; a note moved within its own
+ * project's, the list alone.
  */
 export function moveOf(
     subject: MoveSubject,
@@ -236,14 +242,21 @@ export function moveOf(
     const { chip, list } = state;
     if (!chip || (subject.kind === 'new' && chip.book === INBOX_BOOK)) return null;
     const to = chip.book;
-    // within the note's own project the toast names the list, elsewhere the project
     const stays = noteHome(subject, to);
-    if (list) return { to, list: listTarget(list), name: stays ? choiceName(list) : chip.name };
-    if (!stays) return { to, list: listTarget(null), name: chip.name };
+    if (list) {
+        const named = choiceName(list);
+        return {
+            to,
+            list: listTarget(list),
+            name: stays ? named : chip.name,
+            listName: subject.kind === 'new' ? named : null,
+        };
+    }
+    if (!stays) return { to, list: listTarget(null), name: chip.name, listName: null };
     if (!chipNotes || subject.kind !== 'note') return null;
     const open = openListOf(chipNotes);
     if (subject.note.list === open.id) return null;
-    return { to, list: listTarget(null), name: open.name };
+    return { to, list: listTarget(null), name: open.name, listName: null };
 }
 
 /** What `↵` does in the Move dialog: a move, the chip completed (the note's own project), or nothing. */

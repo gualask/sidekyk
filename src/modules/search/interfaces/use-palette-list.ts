@@ -4,7 +4,7 @@ import type { Translator } from '@/shared/i18n';
 import { useContentSearch } from '../application/content-search';
 import { useSearch } from '../application/search.queries';
 import { contentRows } from '../domain/content-rows';
-import type { PaletteBook, PalettePanel, PaletteRow } from '../domain/palette-items';
+import type { PaletteBook, PaletteRow } from '../domain/palette-items';
 import { paletteRows } from '../domain/palette-rows';
 
 const ROW_HEIGHT = { group: 28, item: 34, more: 30, file: 28 } as const;
@@ -22,9 +22,7 @@ export function usePaletteRows({
     contents,
     filesOf,
     projectId,
-    projectName,
     currentFile,
-    panels,
     books,
     i18n,
 }: {
@@ -32,14 +30,11 @@ export function usePaletteRows({
     contents: boolean;
     filesOf: string | null;
     projectId: string | null;
-    projectName: string | null;
     currentFile: string | null;
-    panels: readonly PalettePanel[];
     books: (book: string) => PaletteBook;
     i18n: Translator;
 }) {
-    const titles = useMemo(() => panels.map((panel) => panel.title), [panels]);
-    const names = useSearch(query, titles, projectId, !contents);
+    const names = useSearch(query, projectId, !contents);
     const found = useContentSearch(contents ? filesOf : null, query);
     const { items, rows } = useMemo(() => {
         if (contents)
@@ -49,16 +44,9 @@ export function usePaletteRows({
         // inside a project, every list and note found is its own
         const rowBooks = projectId ? null : books;
         return shown
-            ? paletteRows(
-                  shown.results,
-                  panels,
-                  projectName,
-                  shown.query.trim() !== '',
-                  rowBooks,
-                  i18n,
-              )
+            ? paletteRows(shown.results, shown.query.trim() !== '', rowBooks, i18n)
             : { items: [], rows: [] };
-    }, [contents, found, currentFile, names.data, panels, projectName, projectId, books, i18n]);
+    }, [contents, found, currentFile, names.data, projectId, books, i18n]);
     return { names: names.data, found, items, rows };
 }
 

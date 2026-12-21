@@ -1,14 +1,11 @@
-import { type ComponentProps, useCallback, useMemo } from 'react';
-import { INBOX_BOOK, notesPanel, notesTarget } from '@/modules/notes';
+import { type ComponentProps, useCallback } from 'react';
+import { INBOX_BOOK, notesTarget } from '@/modules/notes';
 import { filesPanel, fileTarget, useShownFile } from '@/modules/project-folder';
 import type { ProjectList } from '@/modules/projects';
 import type { loadCommandPalette, PaletteActions, PaletteBook } from '@/modules/search';
-import { type Translator, useTranslation } from '@/shared/i18n';
-import type { PanelDefinition } from '@/shared/panels/panel';
+import { useTranslation } from '@/shared/i18n';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { remoteMachine } from '@/shared/projects/project-place';
-import { type ProjectTiles, panelById, panelShortcut } from '../panels';
-import type { useProjectEntry } from '../project-entry';
 import type { Navigation } from './navigation';
 
 type PaletteProps = ComponentProps<
@@ -23,41 +20,35 @@ export type PaletteContent = Omit<
 
 /**
  * What the command palette offers from where the window is, and where each thing it finds opens:
- * the project on screen's panels, files and notes, or at all projects every book's.
+ * the project on screen's files and notes, or at all projects every book's.
  */
 export function usePaletteContent({
     open,
     list,
     project,
     folder,
-    tiles,
-    repository,
+    hasFiles,
     stopped,
     nav,
-    enter,
+    select,
     openProject,
-    revealInboxNote,
 }: {
     /** The palette is open: only then is the file shown worked out. */
     open: boolean | null;
     list: ProjectList | undefined;
     project: ProjectInfo | null;
     folder: ProjectFolder | null;
-    tiles: ProjectTiles | null;
-    /** The folder on screen is a repository. */
-    repository: boolean;
+    /** The folder on screen shows in Files: read, its WSL distro not stopped. */
+    hasFiles: boolean;
     /** The folder's WSL distro is stopped. */
     stopped: boolean;
-    nav: Navigation;
-    enter: ReturnType<typeof useProjectEntry>['enter'];
+    nav: Pick<Navigation, 'level' | 'toPanel' | 'toNotes'>;
+    /** Selects a row at all projects: a project's, or null for the Inbox's. */
+    select: (row: string | null) => void;
     openProject: (projectId: string) => void;
-    /** Brings an Inbox note into view in its column. */
-    revealInboxNote: (note: string | null) => void;
 }): PaletteContent {
     const i18n = useTranslation();
-    const { level, zoom, show, fullScreenPanels, openFullScreen } = nav;
-    // a project's own, at its panels
-    const panels = useMemo(() => offeredPanels(fullScreenPanels, i18n), [fullScreenPanels, i18n]);
+    const { level, toPanel, toNotes } = nav;
     // the file shown, whose lines found come first: worked out only while the palette is open
     const shownFile = useShownFile(level > 0 ? (folder?.id ?? null) : null);
     // the books of the lists and notes the palette finds at all projects
@@ -73,52 +64,25 @@ export function usePaletteContent({
     );
     const actions: PaletteActions = {
         openProject,
-        openPanel: (id) => {
-            const next = panelById(id);
-            if (next) openFullScreen(next);
-        },
-        // in Files: a repository's where it is, its main tile or full screen; a folder without
-        // git's full screen, its tile being the tree alone
+        // in Files, the project's panel
         openFile: (path, find) => {
-            const asked = fileTarget(path, find ?? null);
-            if (repository) show(filesPanel.id, asked);
-            else if (tiles?.panels.includes(filesPanel)) zoom(2, filesPanel, asked);
+            if (hasFiles) toPanel(filesPanel, fileTarget(path, find ?? null));
         },
-        // in Notes, at the same zoom; at all projects, an Inbox note in its column, a project's
-        // in its panels, Notes selected
+        // at all projects, the row of their book selected: the Inbox's, or the project's
         openNotes: (book, notesList, note) => {
-            if (book === INBOX_BOOK) revealInboxNote(note);
-            else if (level > 0 && book === project?.id) {
-                show(notesPanel.id, notesTarget(notesList, note));
-            } else {
-                const of = { project: book, folder: null };
-                enter(book, () => zoom(1, notesPanel, notesTarget(notesList, note), of));
-            }
+            select(book === INBOX_BOOK ? null : book);
+            toNotes(book, notesTarget(notesList, note));
         },
     };
 
     return {
         projectName: project?.name ?? null,
         projectId: level > 0 ? (project?.id ?? null) : null,
-        filesFolder: tiles?.panels.includes(filesPanel) ? (folder?.id ?? null) : null,
+        filesFolder: hasFiles ? (folder?.id ?? null) : null,
         // the distro to start before the project's files are searched, while it is stopped
         stoppedDistro: stopped && folder ? remoteMachine(folder) : null,
         currentFile: open ? shownFile() : null,
-        panels,
         books,
         actions,
     };
-}
-
-/**
- * The panels the palette offers, by their titles in the UI's language: a panel no key opens
- * stands in for others (Start), with nothing to go to.
- */
-function offeredPanels(offered: readonly PanelDefinition[], i18n: Translator) {
-    return offered.flatMap((each) => {
-        const shortcut = panelShortcut(each);
-        return shortcut
-            ? [{ id: each.id, title: i18n.t(each.title), icon: each.icon, shortcut }]
-            : [];
-    });
 }

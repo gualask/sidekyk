@@ -1,5 +1,4 @@
 export { useFolderOnScreen, useRelocateFolder } from './application/project-folders';
-export { DEFAULT_TILES_LAYOUT, useProjectLayout } from './application/project-layout';
 export { type ProjectsPort, ProjectsProvider } from './application/projects.port';
 export {
     useActivateProject,
@@ -14,10 +13,9 @@ export {
     PROJECTS_CHANGED_EVENT,
     type ProjectList,
     type ProjectsChangedEvent,
-    type TilesLayout,
 } from './domain/project.types';
-export { activeProject, neighbourProject } from './domain/project-list';
-export { ProjectsOverview } from './interfaces/ProjectsOverview';
+export { neighbourProject, neighbourRow } from './domain/project-list';
+export { ProjectsColumn } from './interfaces/ProjectsColumn';
 
 /** A project's name and folders, to change; loaded with its first opening. */
 export const loadEditProjectDialog = () => import('./interfaces/EditProjectDialog');

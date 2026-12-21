@@ -5,11 +5,8 @@ import type { SearchResults } from './search.types';
 
 const en = createTranslator('en', 'en');
 
-const PANELS = [{ id: 'files', title: 'Files', icon: () => null, shortcut: '1' }];
-
 const NONE: SearchResults = {
     projects: [],
-    panels: [],
     files: [],
     moreFiles: 0,
     lists: [],
@@ -27,6 +24,15 @@ const file = (
     highlights: [],
 });
 
+const project = (name: string, score: number): SearchResults['projects'][number] => ({
+    id: `/dev/${name}`,
+    name,
+    folders: [{ id: `/dev/${name}`, kind: 'local', root: `/dev/${name}` }],
+    avatar: { color: 1, letters: null },
+    score,
+    highlights: [],
+});
+
 const note = (id: string, score: number): SearchResults['notes'][number] => ({
     book: '/dev/shop',
     id,
@@ -39,27 +45,8 @@ const note = (id: string, score: number): SearchResults['notes'][number] => ({
 });
 
 describe('paletteRows', () => {
-    it('with nothing typed, puts the projects or the panels under their title', () => {
-        const projects = paletteRows(
-            {
-                ...NONE,
-                projects: [
-                    {
-                        id: '/dev/shop',
-                        name: 'shop',
-                        folders: [{ id: '/dev/shop', kind: 'local', root: '/dev/shop' }],
-                        avatar: { color: 1, letters: null },
-                        score: 0,
-                        highlights: [],
-                    },
-                ],
-            },
-            [],
-            null,
-            false,
-            null,
-            en,
-        );
+    it('with nothing typed, puts the projects under their title', () => {
+        const projects = paletteRows({ ...NONE, projects: [project('shop', 0)] }, false, null, en);
         expect(projects.rows).toEqual([
             { kind: 'group', label: 'Projects' },
             {
@@ -75,19 +62,6 @@ describe('paletteRows', () => {
                 index: 0,
             },
         ]);
-
-        const panels = paletteRows(
-            { ...NONE, panels: [{ index: 0, score: 0, highlights: [] }] },
-            PANELS,
-            'shop',
-            false,
-            null,
-            en,
-        );
-        expect(panels.rows.map((row) => (row.kind === 'group' ? row.label : row.kind))).toEqual([
-            'Panels in shop',
-            'item',
-        ]);
     });
 
     it('typed, mixes the kinds by score, with no titles, the files left counted last', () => {
@@ -98,8 +72,6 @@ describe('paletteRows', () => {
                 moreFiles: 3,
                 notes: [note('a', 60)],
             },
-            PANELS,
-            'shop',
             true,
             null,
             en,
@@ -126,8 +98,6 @@ describe('paletteRows', () => {
                 files: [file('src/watcher.rs', 80), file('src/watcher/filter.rs', 70)],
                 notes: [note('a', 100), note('b', 95), note('c', 90), note('d', 85)],
             },
-            PANELS,
-            'shop',
             true,
             null,
             en,
@@ -142,24 +112,22 @@ describe('paletteRows', () => {
         ]);
     });
 
-    it('typed, breaks a tie by kind: a panel, a list, a file, then a note', () => {
+    it('typed, breaks a tie by kind: a project, a list, a file, then a note', () => {
         const { items } = paletteRows(
             {
                 ...NONE,
-                panels: [{ index: 0, score: 50, highlights: [] }],
+                projects: [project('changes', 50)],
                 files: [file('changes.md', 50)],
                 lists: [
                     { book: '/dev/shop', id: 'l1', name: 'Changes log', score: 50, highlights: [] },
                 ],
                 notes: [note('a', 50)],
             },
-            PANELS,
-            'shop',
             true,
             null,
             en,
         );
-        expect(items.map((item) => item.kind)).toEqual(['panel', 'list', 'file', 'note']);
+        expect(items.map((item) => item.kind)).toEqual(['project', 'list', 'file', 'note']);
     });
 
     it('shows a note by its first line, or by the part where the words are', () => {
@@ -174,8 +142,6 @@ describe('paletteRows', () => {
                     },
                 ],
             },
-            PANELS,
-            'shop',
             true,
             null,
             en,
@@ -199,8 +165,6 @@ describe('paletteRows', () => {
                 ],
                 notes: [note('a', 80), { ...note('b', 70), book: 'inbox' }],
             },
-            [],
-            null,
             true,
             books,
             en,
@@ -217,8 +181,6 @@ describe('paletteRows', () => {
                 ],
                 notes: [note('a', 80)],
             },
-            [],
-            'shop',
             true,
             null,
             en,
@@ -228,32 +190,5 @@ describe('paletteRows', () => {
                 item.kind === 'note' || item.kind === 'list' ? item.hint : null,
             ),
         ).toEqual([null, 'General']);
-    });
-
-    it('names a panel by its definition and skips one it does not know', () => {
-        const { items } = paletteRows(
-            {
-                ...NONE,
-                panels: [
-                    { index: 0, score: 40, highlights: [[0, 2]] },
-                    { index: 5, score: 30, highlights: [] },
-                ],
-            },
-            PANELS,
-            'shop',
-            true,
-            null,
-            en,
-        );
-        expect(items).toEqual([
-            {
-                kind: 'panel',
-                id: 'files',
-                icon: PANELS[0].icon,
-                shortcut: '1',
-                label: 'Files',
-                highlights: [[0, 2]],
-            },
-        ]);
     });
 });

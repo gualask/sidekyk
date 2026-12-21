@@ -1,6 +1,7 @@
 # Notes
 
-Cards in lists, per project and in the Inbox, stored in the app's data. Images
+Cards in lists, per project and in the Inbox, at level 0 beside the projects' column
+(`overview.md`), stored in the app's data. Images
 in notes: `note-images.md`; files and addresses in their text: `note-references.md`. Sync:
 `../../.cflow/plans/notes-sync.md`.
 
@@ -14,22 +15,25 @@ in notes: `note-images.md`; files and addresses in their text: `note-references.
 - A card is filled (`--ui-surface-raised`, a step off the panel) with a soft shadow, no border;
   under the pointer a step further (`--ui-surface-raised-hover`) and its shadow deeper, since a
   click edits it. Edited, or with an image dragged over it, it has an accent border. The same
-  card in a project's Notes and in the Inbox.
+  card in a project's notes and in the Inbox.
 - Edit in place: four lines shown, all when clicked; `Esc`, `⌘↵` or a click outside closes; an
   empty card goes (Undo). Long lines wrap or scroll (setting `noteLines`, `⌥Z` in a note).
 - The field on top ("Write or paste a note…", the same in the Inbox) adds to the open list: `↵` adds, `⇧↵` a new line, a paste into the empty field
   adds at once; `⌘N` focuses it.
-- Lists by topic: on the left full screen, a menu from the header in a tile. Double click renames;
-  a list's ⋯: Rename, Move to project…, Delete (with its notes, Undo; the last list only renames).
-  A project opens on the list last open.
+- The selected row's notes, up to 760 px wide: a header, then the lists' chips, then the open
+  list's field and cards. A project's header: its avatar and name, Open (`↵`, with a folder) and
+  ⋯ (Edit, Export, Remove; `projects.md`); the Inbox's, its icon, name and what it is for.
+- Lists by topic, as chips wrapping onto more lines, each with its open notes counted: a click
+  opens one, a double click renames it in place; the open one's ⋯: Rename, Move to project…,
+  Delete (with its notes, Undo; the last list only renames). `+` names a new list in place, which
+  opens with its field focused. A project opens on the list last open.
 - Order without drag and drop: "Move to top", and "Reorder…" (a row per card with ↑, position, ↓;
   a typed position for long jumps; `⌥↑`/`⌥↓`). Done cards stay by when done.
-- Export a project's notes to Markdown from the panel's ⋯, never inside a repository. Removing a
+- Export a project's notes to Markdown from the header's ⋯, never inside a repository. Removing a
   project with notes asks: export then remove, or delete; nothing stays on disk.
-- Inbox: whatever comes to mind, to sort later; a column at level 0 left of the
-  projects. Not a project: no row, level 1, folder, removal or rename. The field on top
-  (`⌘N` at level 0), newest first. Its notes are edited, copied, moved or deleted; no lists, done
-  or order.
+- Inbox: whatever comes to mind, to sort later; the row fixed on top of the projects'
+  column. Not a project: no level 1, folder, removal or rename. The field on top, newest first.
+  Its notes are edited, copied, moved or deleted; no lists, done or order.
   From any app: the quick note (`quick-note.md`).
 - Move: one dialog from a note's ⋯ (Move…) and a list's ⋯ (Move to project…). A note
   goes between the Inbox and projects, or to another list; a list to another project, whole, into
@@ -64,8 +68,8 @@ in notes: `note-images.md`; files and addresses in their text: `note-references.
   read opens the first list; a `project.json` that does not read leaves its folder to no project,
   untouched.
 - Every book read stays in memory (`NotesStore::books`, one lock) until quit or removal: a book is
-  read the first time it is asked for (its project's Notes; the palette at all projects reads them
-  all), so files are read once per session. A change writes at once only the
+  read the first time it is asked for (its row selected, its row's count; the palette at all
+  projects reads them all), so files are read once per session. A change writes at once only the
   files it touched, whole (`write_whole`, `../architecture.md`); a failed write drops that book,
   read again at the next call. Safe because only the app writes there (single instance, every
   change through the store); a sync must write through it too. Until its first change a book's
@@ -94,8 +98,12 @@ in notes: `note-images.md`; files and addresses in their text: `note-references.
   Removing a project deletes its notes first; if they cannot go, the project stays
   (`RemoveProjectDialog`); a list that cannot be stored then fails the removal, the project left
   without notes.
-- Frontend: `NotesWorkspace` (lazy), cards virtualized with measured heights (`useCardRows`);
-  `InboxColumn` (the app places it at level 0) with the same `Composer` and `NoteCard`.
+- Frontend: `NotesPane` (`interfaces/pane/`, in the first chunk; the app places it at level 0 for
+  the row selected): `PaneHead`, then `ProjectNotes` (`ListChips`, the open list's `NoteCards`,
+  or `ReorderNotes`) or `InboxNotes`, the same `Composer` and `NoteCard` in both, cards
+  virtualized with measured heights (`useCardRows`). The project's actions come from the app
+  (`ProjectActions`): notes import no projects. What the app asks of a book (a list, a note, the
+  field focused) is a target taken once (`use-target.ts`, `../architecture.md`, Frontend).
   `useNotes` reads a book once (`['notes', book]`, never stale: only the app writes);
   `useNoteActions` changes the cache at once, then sends the change after those before it
   (`ChangeQueue`, per book); only the last answer is shown, a skipped or failed one rereads the

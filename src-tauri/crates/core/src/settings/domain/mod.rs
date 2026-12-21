@@ -7,7 +7,8 @@ mod global_shortcut;
 pub mod shortcut_keys;
 
 pub use contracts::{
-    GlobalShortcut, GlobalShortcutStatus, GlobalShortcutStatuses, Language, Settings, Theme,
+    take_sidebars_gone, GlobalShortcut, GlobalShortcutStatus, GlobalShortcutStatuses, Language,
+    Settings, Theme,
 };
 pub use global_shortcut::{GlobalShortcuts, RegisterError, ShortcutAction, ShortcutRegistrar};
 pub use shortcut_keys::ShortcutKeys;

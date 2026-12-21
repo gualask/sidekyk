@@ -11,6 +11,13 @@ import { bookChanges } from './book-changes';
 import { listActions } from './list-actions';
 
 /**
+ * What Undo does to a note just written into the Inbox and moved where it goes: puts it back into
+ * the Inbox (`back`, the quick note's: a note written from another app is never lost) or takes it
+ * away (`away`, the `⌘N` box's: no note left anywhere).
+ */
+export type AddedUndo = 'back' | 'away';
+
+/**
  * Every change to a book's notes. Each shows at once in the cache, then goes to the backend
  * after the changes made before it (`bookChanges`). What can be undone says so in a toast with
  * Undo, which undoes only that.
@@ -171,11 +178,28 @@ export function useNoteActions(book: string) {
             },
             place: (note: Note, list: string, index: number) => void place(note, list, index),
             /**
+             * Tells a note just added here where it is not shown (the `⌘N` box, into the Inbox):
+             * Undo takes it away.
+             */
+            toldAdded: (note: Note, name: string) =>
+                showToast({
+                    title: t('notes.addedTo', { name }),
+                    action: {
+                        label: t('notes.undo'),
+                        run: () => void remove(note, { undoable: false }),
+                    },
+                }),
+            /**
              * Moves a note to another book or list (the Move dialog); Undo puts it back in its
              * book, list and place. The book it went to is read again when it shows. `added`: a
-             * note just written into the Inbox for there (the quick note), as the toast says.
+             * note just written into the Inbox for there (the quick note, the `⌘N` box), as the
+             * toast says, and what its Undo does.
              */
-            moveNote: async (note: Note, { to, list, name }: Move, { added = false } = {}) => {
+            moveNote: async (
+                note: Note,
+                { to, list, name, listName }: Move,
+                { added }: { added?: AddedUndo } = {},
+            ) => {
                 update((notes) => withoutNote(notes, note.id));
                 const moved = await send(t('notes.moveFailed'), () =>
                     port.moveNote(book, note.id, to, list),
@@ -183,19 +207,25 @@ export function useNoteActions(book: string) {
                 if (!moved) return;
                 if (moved.to === book) update((notes) => withNotes(notes, [moved.note]));
                 forget(moved.to);
+                const putBack = () => {
+                    update((notes) => withNotes(notes, [note]));
+                    void send(
+                        t('notes.undoFailed'),
+                        () => port.unmoveNote(moved.to, note, book),
+                        (restored) => update((notes) => withNotes(notes, [restored])),
+                    ).then(() => forget(moved.to));
+                };
+                const takeAway = () =>
+                    void send(t('notes.undoFailed'), () =>
+                        port.deleteNote(moved.to, moved.note.id),
+                    ).then(() => forget(moved.to));
                 showToast({
-                    title: added ? t('notes.addedTo', { name }) : t('notes.moved', { name }),
-                    action: {
-                        label: t('notes.undo'),
-                        run: () => {
-                            update((notes) => withNotes(notes, [note]));
-                            void send(
-                                t('notes.undoFailed'),
-                                () => port.unmoveNote(moved.to, note, book),
-                                (restored) => update((notes) => withNotes(notes, [restored])),
-                            ).then(() => forget(moved.to));
-                        },
-                    },
+                    title: !added
+                        ? t('notes.moved', { name })
+                        : listName
+                          ? t('notes.addedToList', { name, list: listName })
+                          : t('notes.addedTo', { name }),
+                    action: { label: t('notes.undo'), run: added === 'away' ? takeAway : putBack },
                 });
             },
             remove,

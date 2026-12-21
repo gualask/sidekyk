@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use tauri::Manager;
 
-use sidekyk_core::settings::domain::Settings;
+use sidekyk_core::settings::domain::{take_sidebars_gone, Settings};
 
 use crate::shared::infrastructure::settings_file::SettingsFile;
 use crate::shared::infrastructure::stored_json::read_lenient;
@@ -20,9 +20,14 @@ pub(crate) fn save_settings(app: &tauri::AppHandle, settings: &Settings) -> anyh
     save_in(&app.state::<Arc<SettingsFile>>(), settings)
 }
 
+/// The settings stored, the widths of the sidebars gone left out, and taken as read so that the
+/// next change stores them no more (`take_sidebars_gone`).
 fn settings_in(file: &SettingsFile) -> Settings {
-    file.read(SETTINGS_KEY, read_lenient::<Settings>)
-        .unwrap_or_default()
+    let settings = file
+        .read(SETTINGS_KEY, read_lenient::<Settings>)
+        .unwrap_or_default();
+    file.amend_read(SETTINGS_KEY, take_sidebars_gone);
+    settings
 }
 
 fn save_in(file: &SettingsFile, settings: &Settings) -> anyhow::Result<()> {
@@ -63,5 +68,30 @@ mod tests {
         save_in(&file, &settings).unwrap();
         assert_eq!(stored(dir.path())["settings"]["theme"], "light");
         assert_eq!(settings_in(&SettingsFile::open(dir.path())), settings);
+    }
+
+    /// The widths of the sidebars gone are read as none, and stored no more once any setting
+    /// changes; the others stay.
+    #[test]
+    fn the_widths_of_the_sidebars_gone_leave_with_the_next_change() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join(STORE_FILE),
+            r#"{ "settings": { "sidebarWidths": { "inbox": 380, "notes": 240, "files": 300 } } }"#,
+        )
+        .unwrap();
+        let file = SettingsFile::open(dir.path());
+        let mut settings = settings_in(&file);
+        assert_eq!(
+            settings.sidebar_widths,
+            [("files".to_string(), 300)].into_iter().collect()
+        );
+
+        settings.theme = Theme::Light;
+        save_in(&file, &settings).unwrap();
+        assert_eq!(
+            stored(dir.path())["settings"]["sidebarWidths"],
+            serde_json::json!({ "files": 300 })
+        );
     }
 }

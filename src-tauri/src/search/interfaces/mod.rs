@@ -15,9 +15,9 @@ use sidekyk_core::shared::error::AppError;
 
 #[tauri::command]
 /// What was typed in the palette, ranked against the projects and the note lists and notes of the
-/// Inbox and every project at all projects, or the panels and the files, note lists and notes of
-/// the project on screen. Git runs only to list the files, when its tree is not read yet; the
-/// notes are read from disk only when not already in memory.
+/// Inbox and every project at all projects, or the files, note lists and notes of the project on
+/// screen. Git runs only to list the files, when its tree is not read yet; the notes are read from
+/// disk only when not already in memory.
 pub(crate) async fn search(
     app: tauri::AppHandle,
     request: SearchRequest,

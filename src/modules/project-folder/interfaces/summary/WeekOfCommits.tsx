@@ -1,7 +1,6 @@
 import { Tooltip } from '@base-ui/react/tooltip';
 import { useId, useMemo } from 'react';
 import { useTranslation } from '@/shared/i18n';
-import { zoomControlAt } from '@/shared/ui/zoom-transition';
 import { type ActivitySource, useCommitActivities } from '../../application/queries/commits';
 import {
     ACTIVITY_DAYS,
@@ -42,11 +41,10 @@ export function WeekOfCommits({ sources }: { sources: readonly ActivitySource[] 
         <Tooltip.Root>
             <Tooltip.Trigger
                 delay={250}
-                // above the overlay that opens the project, so that the pointer reaches it; a
-                // click still opens the project, through the row's own control
+                // above the overlay of the row's name, so that the pointer reaches it; a click
+                // selects the row, as anywhere on it
                 className={`relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent ${quiet ? BASELINE : STRIP}`}
                 aria-label={label}
-                onClick={(event) => zoomControlAt(event.currentTarget)?.click()}
             >
                 {quiet ? null : <Sparkline days={days} />}
             </Tooltip.Trigger>

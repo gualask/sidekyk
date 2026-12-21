@@ -161,7 +161,7 @@ impl Projects {
     }
 
     /// Changes the list and stores it, and nothing else: for what changes neither the folders nor
-    /// the one on screen, such as a project's name or tiles.
+    /// the one on screen, such as a project's name.
     pub fn update_stored(
         &self,
         change: impl FnOnce(&mut ProjectList) -> anyhow::Result<()>,

@@ -234,10 +234,9 @@ mod tests {
             })
         );
         // the palette over every note, as at each key typed: a word in no first line, read in all
-        let request: sidekyk_core::search::domain::SearchRequest = serde_json::from_value(
-            serde_json::json!({ "query": "zzqx", "panels": ["Notes"], "projectId": root }),
-        )
-        .unwrap();
+        let request: sidekyk_core::search::domain::SearchRequest =
+            serde_json::from_value(serde_json::json!({ "query": "zzqx", "projectId": root }))
+                .unwrap();
         println!(
             "palette over 1,000 notes: {:?}",
             median(50, || {

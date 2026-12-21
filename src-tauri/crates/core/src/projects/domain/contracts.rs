@@ -1,7 +1,5 @@
 //! Wire contracts shared with the frontend (`src/modules/projects/domain/project.types.ts`).
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 
 use super::avatar::{Avatar, AvatarColor};
@@ -19,12 +17,9 @@ pub struct ProjectList {
     /// In the order they were added.
     #[serde(deserialize_with = "readable_projects")]
     pub projects: Vec<Project>,
-    /// The id of the project on screen: `None` only when there are no projects.
+    /// The id of the project on screen, its row selected at all projects; `None`: the Inbox's
+    /// row, no project on screen.
     pub active: Option<String>,
-    /// How each project lays out its panels' tiles, by id; one never changed is not there. It
-    /// goes with its project.
-    #[serde(default)]
-    pub layouts: BTreeMap<String, TilesLayout>,
 }
 
 /// A project: a name, its avatar, its notes, and the folders it follows
@@ -32,7 +27,7 @@ pub struct ProjectList {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
-    /// What the frontend and the app data (notes, layouts) know the project by. Made once and
+    /// What the frontend and the app data (notes) know the project by. Made once and
     /// kept: a project whose folder moves keeps its id.
     pub id: String,
     pub name: String,
@@ -224,16 +219,6 @@ pub struct FolderInside {
     pub in_project: Option<String>,
 }
 
-/// A project's tiles, as the user left them.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TilesLayout {
-    /// The panels minimized to the top bar, by id.
-    pub minimized: Vec<String>,
-    /// The share of the side column the upper tile takes, between 0 and 1.
-    pub split: f64,
-}
-
 /// Emitted when the list changed without the frontend asking, such as a folder given on the
 /// command line while the app runs. The frontend reads the list again.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -301,13 +286,6 @@ pub(super) mod tests {
                 },
             ],
             active: Some("0123456789abcdef".into()),
-            layouts: BTreeMap::from([(
-                "0123456789abcdef".into(),
-                TilesLayout {
-                    minimized: vec!["files".into()],
-                    split: 0.4,
-                },
-            )]),
         };
         let json = serde_json::json!({
             "projects": [
@@ -343,8 +321,7 @@ pub(super) mod tests {
                     "avatar": { "color": 2, "letters": null }
                 }
             ],
-            "active": "0123456789abcdef",
-            "layouts": { "0123456789abcdef": { "minimized": ["files"], "split": 0.4 } }
+            "active": "0123456789abcdef"
         });
         assert_eq!(serde_json::to_value(&list).unwrap(), json);
         assert_eq!(serde_json::from_value::<ProjectList>(json).unwrap(), list);
@@ -469,10 +446,16 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_list_stored_before_layouts_reads_without_them() {
-        let json = serde_json::json!({ "projects": [], "active": null });
-        let list = serde_json::from_value::<ProjectList>(json).unwrap();
-        assert!(list.layouts.is_empty());
+    fn a_list_stored_with_the_tiles_layouts_reads_without_them() {
+        let json = serde_json::json!({
+            "projects": [],
+            "active": null,
+            "layouts": { "0123456789abcdef": { "minimized": ["files"], "split": 0.4 } }
+        });
+        assert_eq!(
+            serde_json::from_value::<ProjectList>(json).unwrap(),
+            ProjectList::default()
+        );
     }
 
     #[test]

@@ -2,6 +2,10 @@
 @import "./shared/ui/theme.css";
 @import "./shared/ui/primitives.css";
 
+/* Once a key was pressed in the window (`shared/ui/first-key.ts`): a focus given by script before
+   any input draws no ring, which WebKit and Chromium draw for it. */
+@custom-variant keys (:root[data-keys] &);
+
 /* The app's font, Plus Jakarta Sans (SIL OFL 1.1): every weight of each style. The same files
    the backend measures a diagram's labels with and cuts into its SVG (`modules/diagram/fonts.rs`
    in the core), so a diagram's text is the page's. */
@@ -56,8 +60,8 @@ body {
     overflow: hidden;
 }
 
-/* Zoom transitions (View Transitions, see `shared/ui/zoom-transition.ts`): a project grows from
-   its row at all projects and a panel from its tile; the rest fades. */
+/* Zoom transitions (View Transitions, see `shared/ui/zoom-transition.ts`): the column on the left
+   and what fills the rest turn into the other level's; the top bar fades. */
 ::view-transition-group(*) {
     animation-duration: 320ms;
     animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -66,11 +70,12 @@ body {
 ::view-transition-new(root) {
     animation-duration: 200ms;
 }
-/* a minimized tile and its chip in the top bar are one element to the eye: they stretch, not fade */
-::view-transition-old(zoom-panel-files),
-::view-transition-new(zoom-panel-files),
-::view-transition-old(zoom-panel-notes),
-::view-transition-new(zoom-panel-notes) {
+/* both keep the window's height while their width changes: they stretch, never shrink to keep
+   their proportions */
+::view-transition-old(zoom-side),
+::view-transition-new(zoom-side),
+::view-transition-old(zoom-content),
+::view-transition-new(zoom-content) {
     height: 100%;
     width: 100%;
     object-fit: fill;

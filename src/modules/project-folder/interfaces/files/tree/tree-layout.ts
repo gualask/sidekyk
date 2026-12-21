@@ -13,7 +13,7 @@ export const TREE_PADDING_RIGHT = 10;
 
 /**
  * The width that shows every row the tree has whole, from its font's width, in `element`: the
- * sidebar or the tile it fills, its rows laid out in its `[data-rows]` list, in their font.
+ * sidebar it fills, its rows laid out in its `[data-rows]` list, in their font.
  */
 export function fittingWidth(rows: readonly TreeRow[], element: HTMLElement): number {
     const list = element.querySelector<HTMLElement>('[data-rows]');

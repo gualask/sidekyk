@@ -39,21 +39,30 @@ and the Move dialog: `notes.md`.
   (`capture-window.md`) the note's shortcut does nothing.
 - The layout under the note keeps its state (level, project, scroll) and none of its keys act
   while the note shows.
+- `⌘N` at level 1: the same note in a box over the project's panel, 560 px at the top center,
+  its destination starting at each opening at the project and the list it opens on. `Esc` or a
+  click outside closes without adding, keeping what was typed for the next `⌘N`. Its toast's
+  Undo deletes the note, none left in the Inbox; into the Inbox it says so too ("Added to
+  Inbox"). At level 0 `⌘N` focuses the selected row's field (`notes.md`).
 
 ## How it is built
 
 - One window, one WebView: the main window's own page switches between a compact view (the note,
   or the capture window) and the layout, kept mounted and hidden (`CompactHost`,
-  `notes/ui/QuickNote.tsx`). One owner for the window's views and their policies
+  `notes/interfaces/note-box/QuickNote.tsx`). One owner for the window's views and their policies
   (`desktop/application/compact_window.rs`: a stage `Off | Open { view, before, painted } | Restoring`): a way
   of showing the window closes the note but leaves the capture window in front; `⌘W` closes the
   note, and is the capture window's `Esc` (`closeAsked`). The note shares the Inbox
   field's logic (`useNoteDraft`) and drops (`useColumnImages`), and Move's destination field
   (`DestinationField`, `useDestination`, `domain/destination.ts`: subject `new`, `settled` when
   the field is left).
-- A note goes into the Inbox, then where its chips say through the Inbox's `moveNote` with the
-  `Move` they make (`moveOf`): a list to make, the images and the toast with Undo are Move's,
-  the toast saying "Added to …". Undo and a failed move leave the note in the Inbox.
+- One box for both (`NoteBox`): the quick note keeps where it goes between openings, the `⌘N`
+  box (`NewNoteBox`, a dialog kept mounted, `fresh`) starts at its project. A note goes into the
+  Inbox, then where its chips say through the Inbox's `moveNote` with the `Move` they make
+  (`moveOf`): a list to make, the images and the toast with Undo are Move's, the toast saying
+  "Added to …", with the list when one is named. Undo by `AddedUndo`: the quick note's puts the
+  note back into the Inbox (a note written from another app is never lost), the box's deletes it;
+  a failed move leaves it in the Inbox.
 - A hidden webview never paints, and a window shown before its page painted shows the frame
   before it. So the backend (`desktop/application/compact_window.rs`) turns the window transparent
   (`NSWindow.alphaValue` 0), changes its frame (`compact_frame.rs`) and shows it, then tells the

@@ -2,13 +2,10 @@ import { IconHelp, IconSearch, IconSettings } from '@tabler/icons-react';
 import { lazy, Suspense } from 'react';
 import { ProjectFacts } from '@/modules/project-folder';
 import { useTranslation } from '@/shared/i18n';
-import type { PanelDefinition } from '@/shared/panels/panel';
 import { withKeys } from '@/shared/platform/keys';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { RemoteTag } from '@/shared/projects/RemoteTag';
 import { KeyCap } from '@/shared/ui/KeyCaps';
-import { ZOOM_NAMES } from '@/shared/ui/zoom-transition';
-import { panelShortcut } from '../panels';
 import type { Problem } from '../problems';
 import { useTitleBarOverlaid } from '../providers';
 import type { ZoomLevel } from '../zoom-level';
@@ -20,23 +17,21 @@ const ProblemsButton = lazy(() =>
 );
 
 /**
- * The window's top bar: where you are (all projects, a project, a panel), the way back, the
- * panels minimized, the command palette, the problems that last, if any, the settings and the shortcuts. On macOS it is also the
- * title bar: the traffic lights sit in its first 78 pixels, and its empty parts drag the window.
+ * The window's top bar: where you are (all projects, a project and its folder), the way back, the
+ * command palette, the problems that last, if any, the settings and the shortcuts. On macOS it is
+ * also the title bar: the traffic lights sit in its first 78 pixels, and its empty parts drag the
+ * window.
  */
 export function TopBar({
     level,
     project,
     folder,
-    panel,
     problems,
     onZoom,
     onOpenSettings,
     onOpenPalette,
     helpOpen,
     onToggleHelp,
-    minimized,
-    onRestore,
     facts,
     onShowFolder,
     onEditFolders,
@@ -46,17 +41,13 @@ export function TopBar({
     project: ProjectInfo | null;
     /** The project's folder on screen; null without folder. */
     folder: ProjectFolder | null;
-    panel: PanelDefinition;
     problems: Problem[];
     onZoom: (level: ZoomLevel) => void;
     onOpenSettings: () => void;
     onOpenPalette: () => void;
     helpOpen: boolean;
     onToggleHelp: () => void;
-    /** The panels waiting in the top bar, at a project's panels. */
-    minimized: readonly PanelDefinition[];
-    onRestore: (panel: PanelDefinition) => void;
-    /** A repository's panels are on screen: Files' snapshot has the facts. */
+    /** A repository's panel is on screen: Files' snapshot has the facts. */
     facts: boolean;
     /** Shows another folder of the project on screen. */
     onShowFolder: (folderId: string) => void;
@@ -79,7 +70,6 @@ export function TopBar({
                 level={level}
                 project={project}
                 folder={folder}
-                panel={panel}
                 onZoom={onZoom}
                 onShowFolder={onShowFolder}
                 onEditFolders={onEditFolders}
@@ -88,9 +78,6 @@ export function TopBar({
                 <ProjectFacts folder={folder} fromSnapshot onSwitchBranch={onSwitchBranch} />
             ) : null}
             <div className="ml-auto flex items-center gap-1.5">
-                {minimized.length > 0 ? (
-                    <MinimizedChips minimized={minimized} onRestore={onRestore} />
-                ) : null}
                 <button
                     type="button"
                     className="flex h-[26px] items-center gap-1.5 rounded-[7px] border border-ui-border pr-1.5 pl-2 text-xs text-ui-text-muted transition-colors hover:border-ui-border-hover hover:text-ui-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent-muted"
@@ -130,12 +117,11 @@ export function TopBar({
     );
 }
 
-/** Where you are: all projects, the project and its folder on screen, the panel full screen. */
+/** Where you are: all projects, or the project and its folder on screen. */
 function Breadcrumb({
     level,
     project,
     folder,
-    panel,
     onZoom,
     onShowFolder,
     onEditFolders,
@@ -143,7 +129,6 @@ function Breadcrumb({
     level: ZoomLevel;
     project: ProjectInfo | null;
     folder: ProjectFolder | null;
-    panel: PanelDefinition;
     onZoom: (level: ZoomLevel) => void;
     onShowFolder: (folderId: string) => void;
     onEditFolders: () => void;
@@ -158,16 +143,14 @@ function Breadcrumb({
             <Crumb onClick={level === 0 ? undefined : () => onZoom(0)}>
                 {t('common.allProjects')}
             </Crumb>
-            {project && level >= 1 ? (
+            {project && level === 1 ? (
                 <>
                     {separator}
-                    <Crumb onClick={level === 1 ? undefined : () => onZoom(1)}>
-                        {project.name}
-                    </Crumb>
+                    <Crumb>{project.name}</Crumb>
                     <RemoteTag folder={folder} />
                 </>
             ) : null}
-            {project && folder && level >= 1 && project.folders.length > 1 ? (
+            {project && folder && level === 1 && project.folders.length > 1 ? (
                 <>
                     {separator}
                     <FolderMenu
@@ -176,12 +159,6 @@ function Breadcrumb({
                         onShow={onShowFolder}
                         onEdit={onEditFolders}
                     />
-                </>
-            ) : null}
-            {level === 2 ? (
-                <>
-                    {separator}
-                    <Crumb>{t(panel.title)}</Crumb>
                 </>
             ) : null}
         </nav>
@@ -205,39 +182,5 @@ function Crumb({ onClick, children }: { onClick?: () => void; children: string }
         >
             {children}
         </button>
-    );
-}
-
-/** The panels waiting in the top bar, each a chip that brings its tile back. */
-function MinimizedChips({
-    minimized,
-    onRestore,
-}: {
-    minimized: readonly PanelDefinition[];
-    onRestore: (panel: PanelDefinition) => void;
-}) {
-    const { t } = useTranslation();
-    return (
-        <nav className="mr-1 flex items-center gap-1.5" aria-label={t('topBar.minimized')}>
-            {minimized.map((panel) => (
-                <button
-                    key={panel.id}
-                    type="button"
-                    // the chip and the tile are one element to the eye: the zoom flies one
-                    // into the other
-                    style={{ viewTransitionName: ZOOM_NAMES.panel(panel.id) }}
-                    className="flex h-[26px] items-center gap-1.5 rounded-[7px] border border-ui-border bg-ui-surface-subtle px-2.5 text-xs font-semibold text-ui-text-secondary hover:border-ui-border-hover hover:text-ui-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent-muted"
-                    // a tile that waits there is a side one, which a key opens
-                    title={t('topBar.restore', {
-                        panel: t(panel.title),
-                        key: panelShortcut(panel) ?? '',
-                    })}
-                    onClick={() => onRestore(panel)}
-                >
-                    <panel.icon size={13} stroke={1.75} className="text-ui-text-muted" />
-                    {t(panel.title)}
-                </button>
-            ))}
-        </nav>
     );
 }

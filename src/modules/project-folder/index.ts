@@ -39,7 +39,6 @@ export {
 export { fileTarget } from './domain/targets';
 export { lineCheck } from './domain/text/syntax';
 export { changeMarkOf } from './domain/tree/file-tree';
-export { FILES_SIDEBAR, FILES_SIDEBAR_WIDTH } from './interfaces/files/sidebar-layout';
 export { FOLDER_COLUMNS } from './interfaces/folder-columns';
 export { FolderFacts, ProjectFacts } from './interfaces/ProjectFacts';
 export { filesPanel, startPanel } from './panel';

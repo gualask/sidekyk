@@ -9,7 +9,7 @@ The files of a folder without git by their last change.
   session. Headings as a file manager by date modified: Today, Yesterday, Previous 7 days,
   Previous 30 days, Earlier, each with its count. A row: name, its folder muted, the time
   (`14:32` today and yesterday, `Mon 18:05` in the week, then the date, with its year when not
-  this one), the whole date in the tooltip. Keys, picking and the tile as the tree's. Files
+  this one), the whole date in the tooltip. Keys and picking as the tree's. Files
   deleted are not listed.
 
 ## How it is built

@@ -11,7 +11,7 @@ mod stored;
 pub use avatar::{Avatar, AvatarColor};
 pub use contracts::{
     FolderChange, FolderChoice, Location, Opened, Project, ProjectFolder, ProjectList,
-    ProjectsChangedEvent, TilesLayout, PROJECTS_CHANGED_EVENT,
+    ProjectsChangedEvent, PROJECTS_CHANGED_EVENT,
 };
 pub use place::{distro_key, same_distro, FoundFolder, NameCase};
-pub use stored::leave_out_made_on_reading;
+pub use stored::{leave_out_made_on_reading, take_left_behind};

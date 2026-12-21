@@ -29,9 +29,12 @@ export {
 } from './domain/notes.types';
 export { newNoteTarget, notesTarget } from './domain/targets';
 export { CaptureWindow } from './interfaces/capture-window/CaptureWindow';
-export { InboxColumn } from './interfaces/InboxColumn';
-export { QuickNote } from './interfaces/QuickNote';
-export { notesPanel } from './panel';
+export { InboxCount } from './interfaces/InboxCount';
+export { NewNoteBox } from './interfaces/note-box/NewNoteBox';
+export { QuickNote } from './interfaces/note-box/QuickNote';
+export { NotesPane } from './interfaces/pane/NotesPane';
+export type { ProjectActions } from './interfaces/pane/PaneHead';
+export { notesSummary } from './row-summary';
 
 /** Asks about a project's notes before it is removed; loaded with the first removal. */
 export const loadRemoveProjectDialog = () => import('./interfaces/RemoveProjectDialog');

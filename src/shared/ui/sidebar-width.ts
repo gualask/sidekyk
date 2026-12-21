@@ -45,8 +45,8 @@ export function fittedWidth(box: HTMLElement, room: number, needed: number): num
 export interface SidebarWidth {
     /** The sidebar's width, leaving the content beside it its room. */
     style: CSSProperties;
-    /** Drags the sidebar's edge: the right one, or the left one of a sidebar on the right. */
-    drag: (event: PointerEvent<HTMLElement>, box: HTMLElement, side: 'left' | 'right') => void;
+    /** Drags the sidebar's right edge. */
+    drag: (event: PointerEvent<HTMLElement>, box: HTMLElement) => void;
     /** Fits the sidebar to what it shows, at the width given; a second fit goes back. */
     fit: (fitting: number, box: HTMLElement) => void;
     /** Back to its default width. */
@@ -54,15 +54,14 @@ export interface SidebarWidth {
 }
 
 /**
- * A sidebar's width: the one stored once dragged, else its default (pixels, or a CSS width such as
- * a share of what holds the sidebar). A drag moves the sidebar's
- * edge itself, with no render, and stores the width shown when the button comes up; a double click
- * fits what it shows, a second one goes back. The layout bounds the width (the content beside
- * keeps its room): what is stored is what it allowed.
+ * A sidebar's width, in pixels: the one stored once dragged, else its default. A drag moves the
+ * sidebar's edge itself, with no render, and stores the width shown when the button comes up; a
+ * double click fits what it shows, a second one goes back. The layout bounds the width (the
+ * content beside keeps its room): what is stored is what it allowed.
  */
 export function useSidebarWidth(
     sidebar: string,
-    { initial, min }: { initial: number | string; min: number },
+    { initial, min }: { initial: number; min: number },
 ): SidebarWidth {
     const context = useContext(SidebarWidthsContext);
     if (!context) {
@@ -94,14 +93,13 @@ export function useSidebarWidth(
 
     return {
         style: { width: value, maxWidth: `calc(100% - ${CONTENT_MIN_WIDTH}px)` },
-        drag: (event, box, side) => {
+        drag: (event, box) => {
             const from = event.clientX;
             const start = shown(box);
-            const sign = side === 'right' ? 1 : -1;
             // a click is no drag: the clicks of a double click leave the width before a fit alone
             trackDrag(
                 event,
-                (pointer) => resize(box, start + sign * (pointer.clientX - from)),
+                (pointer) => resize(box, start + pointer.clientX - from),
                 (moved) => {
                     if (!moved) return;
                     const last = shown(box);

@@ -1,6 +1,6 @@
 import type { Translator } from '@/shared/i18n';
 import { projectFolder } from '@/shared/projects/project-info';
-import type { PaletteBook, PaletteItem, PalettePanel, PaletteRow } from './palette-items';
+import type { PaletteBook, PaletteItem, PaletteRow } from './palette-items';
 import type { SearchResults } from './search.types';
 
 /** Typed, this many of each kind come first, so a kind found by the dozen hides no other. */
@@ -19,35 +19,31 @@ interface RankedGroup {
 
 /**
  * The items, in the order the list shows them, and the rows that show them. With nothing typed,
- * where to go under its title (the projects, or the panels); typed, one list by score, the best
- * two of each kind first, equal scores a name chosen (project, panel, list), then a file, then a
- * note. `books` names the books of the lists and notes found at all projects; null inside a
- * project, whose own they all are.
+ * where to go: the projects under their title; typed, one list by score, the best two of each
+ * kind first, equal scores a name chosen (project, list), then a file, then a note. `books` names
+ * the books of the lists and notes found at all projects; null inside a project, whose own they
+ * all are.
  */
 export function paletteRows(
     results: SearchResults,
-    panels: readonly PalettePanel[],
-    projectName: string | null,
     typed: boolean,
     books: ((book: string) => PaletteBook) | null,
     i18n: Translator,
 ): { items: PaletteItem[]; rows: PaletteRow[] } {
     const projects = foundProjects(results.projects);
-    const panelsFound = foundPanels(results.panels, panels);
-    const groups = typed
+    const groups: RankedGroup[] = typed
         ? [
               {
                   label: null,
                   found: byScore([
                       projects,
-                      panelsFound,
                       foundLists(results.lists, books),
                       foundFiles(results.files),
                       foundNotes(results.notes, books, i18n),
                   ]),
               },
           ]
-        : placesToGo(projects, panelsFound, projectName, i18n);
+        : [{ label: i18n.t('palette.projects'), found: projects }];
     const { items, rows } = rowsOf(groups);
     if (results.moreFiles > 0) rows.push({ kind: 'more', count: results.moreFiles });
     return { items, rows };
@@ -65,27 +61,6 @@ function foundProjects(found: SearchResults['projects']): Ranked[] {
         },
         score: project.score,
     }));
-}
-
-function foundPanels(found: SearchResults['panels'], panels: readonly PalettePanel[]): Ranked[] {
-    return found.flatMap((match): Ranked[] => {
-        const panel = panels[match.index];
-        return panel
-            ? [
-                  {
-                      item: {
-                          kind: 'panel',
-                          id: panel.id,
-                          icon: panel.icon,
-                          shortcut: panel.shortcut,
-                          label: panel.title,
-                          highlights: match.highlights,
-                      },
-                      score: match.score,
-                  },
-              ]
-            : [];
-    });
 }
 
 function foundLists(
@@ -151,23 +126,6 @@ function byScore(kinds: readonly Ranked[][]): Ranked[] {
     return ranked.sort(
         (a, b) => Number(b.first) - Number(a.first) || b.score - a.score || a.kind - b.kind,
     );
-}
-
-/** With nothing typed: the projects, then the panels, each under its title. */
-function placesToGo(
-    projects: Ranked[],
-    panels: Ranked[],
-    projectName: string | null,
-    { t }: Translator,
-): RankedGroup[] {
-    const name = projectName ?? '';
-    return [
-        { label: t('palette.projects'), found: projects },
-        {
-            label: projectName ? t('palette.panelsIn', { name }) : t('palette.panels'),
-            found: panels,
-        },
-    ];
 }
 
 /** A group with nothing found shows no row, not even its title. */

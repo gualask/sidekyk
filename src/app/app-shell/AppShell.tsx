@@ -1,17 +1,12 @@
-import { useEffect, useMemo } from 'react';
-import { NoteReferencesProvider, newNoteTarget, notesPanel, useCaptures } from '@/modules/notes';
+import { useEffect, useMemo, useState } from 'react';
+import { NoteReferencesProvider, useCaptures } from '@/modules/notes';
 import {
     filesPanel,
     useFolderKind,
     useReadFolderAgain,
     useRepositoryChangeSubscription,
 } from '@/modules/project-folder';
-import {
-    activeProject,
-    useProjectLayout,
-    useProjects,
-    useRelocateFolder,
-} from '@/modules/projects';
+import { neighbourProject, neighbourRow, useProjects, useRelocateFolder } from '@/modules/projects';
 import { useSettingsWhenRead, useUpdateNotice } from '@/modules/settings';
 import { errorMessage } from '@/shared/errors/app-error';
 import { useTranslation } from '@/shared/i18n';
@@ -20,18 +15,18 @@ import { whenIdle } from '@/shared/ui/when-idle';
 import { zoomControlAt } from '@/shared/ui/zoom-transition';
 import { CompactHost } from '../CompactHost';
 import { useAppNoteReferences } from '../note-references';
-import { deepestLevel, projectTiles, SUMMARIES } from '../panels';
 import { useProblems } from '../problems';
 import { useProjectEntry } from '../project-entry';
+import { preloadRowSummaries, projectPanel } from '../project-views';
 import { useShowWindowWhen } from '../providers';
 import { TopBar } from '../top-bar/TopBar';
 import { useWorkspaceKeys } from '../workspace-view/workspace-keys';
 import { useZoomGestures } from '../workspace-view/zoom-gestures';
-import type { ZoomLevel } from '../zoom-level';
 import { preloadDialogs } from './dialogs/dialog-chunks';
 import { useDialogs } from './dialogs/dialogs';
 import { ShellDialogs } from './dialogs/ShellDialogs';
 import { useNavigation } from './navigation';
+import { useOpening } from './opening';
 import { useOverviewAsks } from './overview-asks';
 import { usePaletteContent } from './palette-content';
 import { Workspace } from './Workspace';
@@ -41,44 +36,35 @@ export function AppShell() {
     useRepositoryChangeSubscription();
     const projects = useProjects();
     const i18n = useTranslation();
-    const project = projects.data ? activeProject(projects.data) : null;
-    // its folder on screen, which its panels of files read, and the ways into a project
-    const entry = useProjectEntry(projects.data, project);
-    const { folder } = entry;
+    // the project and folder on screen, which its panel reads, and the ways into a project
+    const entry = useProjectEntry(projects.data);
+    const { project, folder } = entry;
     // what that folder is: read without starting a stopped WSL distro, which its Start panel starts
     const folderKind = useFolderKind(folder);
-    // the project's panels, from what it has; none at all projects without projects, and not yet
+    // the project's panel, from what its folder is; none without project or folder, and not yet
     // while its folder's kind is read
-    const tiles =
+    const panel =
         project && !folderKind.waiting
-            ? projectTiles(folderKind.stopped ? 'stopped' : folderKind.kind)
+            ? projectPanel(folderKind.stopped ? 'stopped' : folderKind.kind)
             : null;
-    // a repository on screen: its facts in the top bar, a file from the palette in its main tile
-    const repository = tiles !== null && !folderKind.stopped && folderKind.kind === 'repository';
-    // how the project lays out its tiles: which wait in the top bar, the side column's split
-    const [layout, changeLayout] = useProjectLayout(project?.id ?? null);
-    const nav = useNavigation({
-        list: projects.data,
-        project,
-        folder,
-        tiles,
-        layout,
-        changeLayout,
-    });
-    const { level, panel, zoom, show } = nav;
+    // the folder on screen read, its distro not stopped: Files shows it, the palette finds in it
+    const hasFiles = panel !== null && !folderKind.stopped;
+    // a repository on screen: its facts in the top bar
+    const repository = hasFiles && folderKind.kind === 'repository';
+    const nav = useNavigation({ list: projects.data, project, folder });
+    const { level, zoom } = nav;
     // the window, created hidden, shows with the workspace laid out, not an empty shell, and in
     // the language of the settings
     const settingsRead = useSettingsWhenRead() !== undefined;
     useShowWindowWhen(!projects.isPending && settingsRead);
     const dialogs = useDialogs();
-
-    // a project's panels, or the panel already full screen
-    const openProject = (projectId: string) => {
-        const from = level;
-        entry.enter(projectId, () => {
-            if (from === 0) nav.toPanels();
-        });
-    };
+    // the row selected at all projects takes the focus as this changes
+    const [focusRow, setFocusRow] = useState(0);
+    const { openProject, openRow, newNote } = useOpening({
+        entry,
+        nav,
+        openNoteBox: () => dialogs.setNoteBox(true),
+    });
     const asks = useOverviewAsks({ enter: entry.enter, nav });
     const readAgain = useReadFolderAgain();
     const { mutate: relocate } = useRelocateFolder({ readAgain, open: openProject });
@@ -92,26 +78,22 @@ export function AppShell() {
     );
     const problems = useProblems(projects.data, dialogs.openSettings, fixProject);
 
-    // a capture with no place of its own goes to the project whose panels show, before any is
-    // chosen
-    useCaptures(() => (level > 0 && project ? project.id : null));
+    // a capture with no place of its own goes to the row selected, a project's or the Inbox's,
+    // before any is chosen
+    useCaptures(() => entry.selected);
     useUpdateNotice();
 
-    // a file a note names: in Files full screen, at its lines; in another folder of the project
-    // when only that one has it, which comes on screen first (asked which, when several do)
+    // a file a note names: in Files, at its lines; in another folder of the project when only
+    // that one has it, which comes on screen first (asked which, when several do)
     const noteReferences = useAppNoteReferences({
-        project: level > 0 ? project : null,
+        project,
         folder,
-        hasFiles: tiles?.panels.includes(filesPanel) ?? false,
+        hasFiles,
         openInFiles: (fileAsked, folderId, among) => {
             if (!project) return;
-            if (folderId === null && among === null) {
-                zoom(2, filesPanel, fileAsked);
-                return;
-            }
-            // that folder on screen first; picked among several, whichever is
+            // the folder on screen, or that one first; picked among several, whichever is
             const of = { project: project.id, folder: folderId };
-            entry.enter(project.id, () => zoom(2, filesPanel, fileAsked, of), folderId, among);
+            entry.enter(project.id, () => nav.toPanel(filesPanel, fileAsked, of), folderId, among);
         },
     });
 
@@ -120,49 +102,51 @@ export function AppShell() {
         list: projects.data,
         project,
         folder,
-        tiles,
-        repository,
+        hasFiles,
         stopped: folderKind.stopped,
         nav,
-        enter: entry.enter,
+        select: entry.select,
         openProject,
-        revealInboxNote: asks.revealInboxNote,
     });
 
-    // every project has its panels (level 1), whatever its folder turns out to be; entering one
-    // of several folders asks which
-    const zoomIn = () => {
-        if (project && level === 0) openProject(project.id);
-        else if (project && level < (tiles ? deepestLevel(tiles) : 1)) {
-            zoom((level + 1) as ZoomLevel);
-        }
-    };
-
     useWorkspaceKeys({
-        list: projects.data,
-        // at all projects the row selected; below, the project's panels, a folder asked for
-        switchProject: (projectId) =>
-            level === 0 ? entry.select(projectId) : openProject(projectId),
-        zoomIn,
+        // at all projects the rows, the Inbox's included, round; at a project's panel, the
+        // projects with a folder
+        switchProject: (step) => {
+            const list = projects.data;
+            if (!list) return false;
+            if (level === 0) {
+                const next = neighbourRow(list, entry.selected, step, true);
+                if (next === undefined) return false;
+                entry.select(next);
+                return true;
+            }
+            const next = neighbourProject(list, step);
+            if (next) openProject(next);
+            return next !== null;
+        },
+        // at all projects, `↵` enters the row selected, or focuses its notes' field
+        zoomIn: () => {
+            if (level === 0) openRow(entry.selected);
+        },
+        // a field left at all projects gives the focus back to the row selected
+        fieldLeft: () => {
+            if (level === 0) setFocusRow((count) => count + 1);
+        },
         zoomOut: nav.zoomOut,
-        // full screen, from a project's panels or another panel
-        openPanel: nav.openFullScreen,
-        moveTile: nav.moveTile,
         toggleSettings: dialogs.toggleSettings,
         togglePalette: dialogs.togglePalette,
         toggleHelp: dialogs.toggleHelp,
-        // in Notes at the same zoom, its field ready; at all projects, in the Inbox
-        newNote: () => {
-            if (level > 0) show(notesPanel.id, newNoteTarget());
-            else asks.focusComposer();
-        },
+        newNote,
     });
     useZoomGestures({
-        // what is under the pointer zooms in as its own control would, so the zoom grows from it
+        // at all projects, the row under the pointer zooms in as its `›` would, else the row
+        // selected: a project with a folder has its panel, whatever the folder turns out to be
+        // (one of several asks which)
         zoomInAt: (target) => {
             const control = zoomControlAt(target);
             if (control) control.click();
-            else zoomIn();
+            else if (level === 0 && entry.selected !== null) openProject(entry.selected);
         },
         zoomOut: nav.zoomOut,
     });
@@ -173,7 +157,7 @@ export function AppShell() {
         () =>
             whenIdle(() => {
                 preloadDialogs();
-                for (const { summary } of SUMMARIES) void summary.preload();
+                preloadRowSummaries();
             }),
         [],
     );
@@ -185,20 +169,13 @@ export function AppShell() {
                     level={level}
                     project={project}
                     folder={folder}
-                    panel={panel}
                     problems={problems}
                     onZoom={zoom}
                     onOpenSettings={dialogs.toggleSettings}
                     onOpenPalette={() => dialogs.togglePalette('names')}
                     helpOpen={dialogs.helpOpen}
                     onToggleHelp={dialogs.toggleHelp}
-                    minimized={
-                        level === 1 && tiles
-                            ? tiles.side.filter((tile) => layout.minimized.includes(tile.id))
-                            : []
-                    }
-                    onRestore={nav.restore}
-                    facts={level >= 1 && repository}
+                    facts={level === 1 && repository}
                     onShowFolder={entry.showFolder}
                     onEditFolders={() => dialogs.setEditing(project)}
                     onSwitchBranch={() => dialogs.setBranching(folder)}
@@ -213,38 +190,32 @@ export function AppShell() {
                         <NoteReferencesProvider value={noteReferences}>
                             <Workspace
                                 list={projects.data}
-                                zoomed={entry.zoomed}
-                                openProject={openProject}
+                                selected={entry.selected}
+                                onSelect={entry.select}
+                                onOpenRow={openRow}
+                                focusRow={focusRow}
                                 project={project}
                                 folder={folder}
-                                tiles={tiles}
+                                panel={panel}
                                 level={level}
-                                panel={level === 1 ? nav.selectedTile : panel}
                                 request={nav.request}
                                 targetTaken={nav.targetTaken}
-                                zoom={zoom}
-                                select={nav.select}
-                                layout={layout}
-                                onSplit={(split) =>
-                                    changeLayout((current) => ({ ...current, split }))
-                                }
-                                onMinimize={nav.minimize}
-                                show={show}
                                 findInFiles={dialogs.findInFiles}
                                 showFolder={entry.showFolder}
                                 onEdit={dialogs.setEditing}
                                 onRemove={dialogs.setRemoving}
                                 asked={asks.asked}
                                 onAskedTaken={asks.takeAsked}
-                                focusInbox={asks.focusInbox}
-                                onInboxFocused={asks.inboxFocused}
-                                inboxNote={asks.inboxNote}
-                                onInboxNoteRevealed={asks.inboxRevealed}
                             />
                         </NoteReferencesProvider>
                     ) : null}
                 </main>
-                <ShellDialogs dialogs={dialogs} picker={entry.picker} palette={palette} />
+                <ShellDialogs
+                    dialogs={dialogs}
+                    picker={entry.picker}
+                    palette={palette}
+                    project={project?.id ?? null}
+                />
             </div>
         </CompactHost>
     );

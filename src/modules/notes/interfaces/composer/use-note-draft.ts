@@ -17,7 +17,7 @@ function release(pending: readonly PendingImages[]) {
 }
 
 /**
- * A note being written in a field that makes notes (on top of notes, the quick note): `↵` adds it,
+ * A note being written in a field that makes notes (on top of notes, a note's box): `↵` adds it,
  * `⇧↵` breaks the line, a paste into the empty field adds it at once. Images pasted or dropped
  * into the empty field add a note of them at once; with text there, they wait for `↵`. The field
  * keeps the text until a note is made of it, and the images until they are added: a failure
@@ -83,7 +83,7 @@ export function useNoteDraft({
         pending,
         /** Whether there is a note to add: text, or images waiting. */
         written: text.trim() !== '' || pending.length > 0,
-        /** Adds the note as `↵` in the field does, from elsewhere (the quick note's destination). */
+        /** Adds the note as `↵` in the field does, from elsewhere (a note box's destination). */
         submit: () => void add(text, pending),
         /** Puts a text in the field, as typing would: a suggestion picked. */
         setText,

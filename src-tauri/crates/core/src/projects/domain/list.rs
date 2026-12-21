@@ -1,28 +1,19 @@
-//! The list of projects: found, added, merged, edited, laid out, put on screen and removed. A
-//! project's folders change in `list_folders`.
+//! The list of projects: found, added, merged, edited, put on screen and removed. A project's
+//! folders change in `list_folders`.
 
 use super::avatar::{Avatar, AvatarColor};
-use super::contracts::{Location, Opened, Project, ProjectFolder, ProjectList, TilesLayout};
+use super::contracts::{Location, Opened, Project, ProjectFolder, ProjectList};
 use super::place::{FoundFolder, NameCase};
 use crate::shared::error::{user_facing, UserFacingErrorCode};
 
-/// A stored layout is the frontend's: panel ids are short words, and a project has a few panels.
-const MAX_PANEL_ID: usize = 32;
-const MAX_MINIMIZED: usize = 8;
-/// The split a stored layout that is not a number takes.
-const EVEN_SPLIT: f64 = 0.5;
-
 impl ProjectList {
-    /// A stored list made consistent: no project twice, and an active project whenever there is
-    /// one, so a file edited by hand cannot leave the app without a project on screen.
+    /// A stored list made consistent: no project twice, and a project on screen that is one of
+    /// them, or none (the Inbox's row), so a file edited by hand cannot name one that is gone.
     pub fn normalized(mut self) -> Self {
         let mut seen = std::collections::HashSet::new();
         self.projects.retain(|p| seen.insert(p.id.clone()));
-        let projects = &self.projects;
-        self.layouts
-            .retain(|id, _| projects.iter().any(|p| &p.id == id));
         if self.active().is_none() {
-            self.active = self.projects.first().map(|p| p.id.clone());
+            self.active = None;
         }
         self
     }
@@ -111,7 +102,7 @@ impl ProjectList {
     }
 
     /// A new project of this name, following `folders` (none, one or several), last; the one on
-    /// screen stays, unless there was none. A folder is one project's: one already followed is
+    /// screen stays, or the Inbox's row. A folder is one project's: one already followed is
     /// refused, and so are folders on two machines or one inside another.
     pub fn add(
         &mut self,
@@ -128,9 +119,6 @@ impl ProjectList {
         }
         let project = Project::new(name, folders, self.next_color());
         self.projects.push(project.clone());
-        if self.active.is_none() {
-            self.active = Some(project.id.clone());
-        }
         Ok(project)
     }
 
@@ -182,35 +170,20 @@ impl ProjectList {
         Ok(())
     }
 
-    pub fn activate(&mut self, id: &str) -> anyhow::Result<()> {
-        self.find(id)?;
-        self.active = Some(id.to_string());
-        Ok(())
-    }
-
-    /// Keeps how a project lays out its tiles: the split within its bounds, each panel once.
-    pub fn set_layout(&mut self, id: &str, layout: TilesLayout) -> anyhow::Result<()> {
-        self.find(id)?;
-        let mut seen = std::collections::HashSet::new();
-        let mut minimized = layout.minimized;
-        minimized.retain(|id| id.len() <= MAX_PANEL_ID && seen.insert(id.clone()));
-        minimized.truncate(MAX_MINIMIZED);
-        let split = if layout.split.is_finite() {
-            layout.split.clamp(0.0, 1.0)
-        } else {
-            EVEN_SPLIT
-        };
-        self.layouts
-            .insert(id.to_string(), TilesLayout { minimized, split });
+    /// Puts a project on screen, or none: the Inbox's row selected.
+    pub fn activate(&mut self, id: Option<&str>) -> anyhow::Result<()> {
+        if let Some(id) = id {
+            self.find(id)?;
+        }
+        self.active = id.map(String::from);
         Ok(())
     }
 
     /// Forgets a project; its repository is left as it is. When it was on screen, the one after
-    /// it takes its place, or the one before it when it was the last.
+    /// it takes its place, or the one before it when it was the last, or the Inbox's row.
     pub fn remove(&mut self, id: &str) -> anyhow::Result<()> {
         let index = self.index_of(id)?;
         self.projects.remove(index);
-        self.layouts.remove(id);
         if self.active.as_deref() == Some(id) {
             let next = self.projects.get(index).or(self.projects.last());
             self.active = next.map(|p| p.id.clone());
@@ -265,7 +238,6 @@ pub(super) mod tests {
         ProjectList {
             projects: roots.iter().map(|r| project(r)).collect(),
             active: active.map(String::from),
-            layouts: Default::default(),
         }
     }
 
@@ -311,8 +283,8 @@ pub(super) mod tests {
         assert!(projects.add("  ", vec![], CASE).is_err());
 
         let mut empty = ProjectList::default();
-        let first = empty.add("Casa", vec![], CASE).unwrap();
-        assert_eq!(empty.active, Some(first.id));
+        empty.add("Casa", vec![], CASE).unwrap();
+        assert_eq!(empty.active, None);
     }
 
     #[test]
@@ -400,7 +372,6 @@ pub(super) mod tests {
     #[test]
     fn a_project_merged_brings_its_folders_and_goes() {
         let mut projects = list(&["/api", "/web", "/ops"], Some("/web"));
-        projects.set_layout("/web", layout(0.3)).unwrap();
         projects.merge("/api", "/web", CASE).unwrap();
         assert_eq!(roots(&projects), ["/api", "/ops"]);
         let folders: Vec<&str> = projects.projects[0]
@@ -410,7 +381,6 @@ pub(super) mod tests {
             .collect();
         assert_eq!(folders, ["/api", "/web"]);
         assert_eq!(projects.active.as_deref(), Some("/api"));
-        assert!(projects.layouts.is_empty());
         assert!(projects.merge("/api", "/api", CASE).is_err());
         assert!(projects.merge("/api", "/gone", CASE).is_err());
 
@@ -461,15 +431,23 @@ pub(super) mod tests {
     #[test]
     fn only_a_known_project_can_be_activated() {
         let mut projects = list(&["/a", "/b"], Some("/a"));
-        projects.activate("/b").unwrap();
+        projects.activate(Some("/b")).unwrap();
         assert_eq!(projects.active().map(|p| p.id.as_str()), Some("/b"));
 
-        let error = projects.activate("/elsewhere").unwrap_err();
+        let error = projects.activate(Some("/elsewhere")).unwrap_err();
         assert_eq!(
             user_facing_code(&error),
             Some(UserFacingErrorCode::ProjectNotFound)
         );
         assert_eq!(projects.active.as_deref(), Some("/b"));
+    }
+
+    #[test]
+    fn the_inboxs_row_selected_puts_no_project_on_screen() {
+        let mut projects = list(&["/a", "/b"], Some("/a"));
+        projects.activate(None).unwrap();
+        assert_eq!(projects, list(&["/a", "/b"], None));
+        assert!(projects.active().is_none());
     }
 
     #[test]
@@ -495,36 +473,15 @@ pub(super) mod tests {
 
     #[test]
     fn a_stored_list_is_made_consistent() {
+        // a project gone from the list leaves the Inbox's row selected, never another project
         let stored = list(&["/a", "/b", "/a"], Some("/gone"));
-        assert_eq!(stored.normalized(), list(&["/a", "/b"], Some("/a")));
+        assert_eq!(stored.normalized(), list(&["/a", "/b"], None));
         assert_eq!(list(&[], Some("/gone")).normalized(), list(&[], None));
-    }
-
-    pub(crate) fn layout(split: f64) -> TilesLayout {
-        TilesLayout {
-            minimized: vec!["notes".into(), "notes".into()],
-            split,
-        }
-    }
-
-    #[test]
-    fn a_layout_is_kept_within_bounds_and_goes_with_its_project() {
-        let mut projects = list(&["/a", "/b"], Some("/a"));
-        projects.set_layout("/a", layout(7.0)).unwrap();
-        projects.set_layout("/b", layout(f64::NAN)).unwrap();
-        assert_eq!(projects.layouts["/a"].split, 1.0);
-        assert_eq!(projects.layouts["/a"].minimized, ["notes"]);
-        assert_eq!(projects.layouts["/b"].split, 0.5);
-        assert!(projects.set_layout("/gone", layout(0.5)).is_err());
-
-        projects.remove("/a").unwrap();
-        assert!(!projects.layouts.contains_key("/a"));
-    }
-
-    #[test]
-    fn a_stored_layout_of_no_project_is_dropped() {
-        let mut stored = list(&["/a"], Some("/a"));
-        stored.layouts.insert("/gone".into(), layout(0.5));
-        assert!(stored.normalized().layouts.is_empty());
+        // the Inbox's row stays selected
+        assert_eq!(list(&["/a"], None).normalized(), list(&["/a"], None));
+        assert_eq!(
+            list(&["/a", "/b"], Some("/b")).normalized(),
+            list(&["/a", "/b"], Some("/b"))
+        );
     }
 }

@@ -10,8 +10,6 @@ use crate::projects::domain::Project;
 #[serde(rename_all = "camelCase")]
 pub struct SearchRequest {
     pub query: String,
-    /// The panels' titles, in their order: the frontend defines the panels.
-    pub panels: Vec<String>,
     /// The id of the project whose files are searched: the one on screen, none when all projects
     /// show.
     pub project_id: Option<String>,
@@ -27,17 +25,6 @@ pub struct ProjectMatch {
     /// them by it.
     pub score: u32,
     /// In the name.
-    pub highlights: Vec<Highlight>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PanelMatch {
-    /// The panel's position in the request.
-    pub index: u32,
-    /// As `ProjectMatch::score`.
-    pub score: u32,
-    /// In the title.
     pub highlights: Vec<Highlight>,
 }
 
@@ -82,15 +69,14 @@ pub struct NoteMatch {
     pub snippet: Option<Snippet>,
 }
 
-/// The matches, best first in each group. Projects only when no project is searched, with the
-/// lists and notes of every book; a project's own files, lists and notes when one is: one leaves a
-/// project by zooming out, not by searching. With nothing typed: every project or panel, no files,
-/// lists or notes.
+/// The matches, best first in each group. Typed: the projects, with the lists and notes of every
+/// book, when no project is searched; a project's own files, lists and notes when one is, no other
+/// project. With nothing typed: every project, inside one too (where to go), no files, lists or
+/// notes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResults {
     pub projects: Vec<ProjectMatch>,
-    pub panels: Vec<PanelMatch>,
     pub files: Vec<FileMatch>,
     /// The files that matched past the ones sent.
     pub more_files: u32,
@@ -108,7 +94,6 @@ mod tests {
     fn request_and_results_use_the_frontend_field_names() {
         let request: SearchRequest = serde_json::from_value(serde_json::json!({
             "query": "tot",
-            "panels": ["Changes"],
             "projectId": "/r"
         }))
         .unwrap();
@@ -116,7 +101,6 @@ mod tests {
             request,
             SearchRequest {
                 query: "tot".into(),
-                panels: vec!["Changes".into()],
                 project_id: Some("/r".into()),
             }
         );
@@ -140,11 +124,6 @@ mod tests {
                 },
                 score: 30,
                 highlights: vec![[0, 1]],
-            }],
-            panels: vec![PanelMatch {
-                index: 0,
-                score: 0,
-                highlights: vec![],
             }],
             files: vec![
                 FileMatch {
@@ -193,7 +172,6 @@ mod tests {
                     "score": 30,
                     "highlights": [[0, 1]]
                 }],
-                "panels": [{ "index": 0, "score": 0, "highlights": [] }],
                 "files": [
                     { "path": "src/total.ts", "mark": "added", "score": 70, "highlights": [[4, 7]] },
                     { "path": "README.md", "mark": null, "score": 0, "highlights": [] }

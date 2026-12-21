@@ -23,12 +23,12 @@ import type { Destination } from './use-destination';
 type FieldKeyEvent = Parameters<NonNullable<ComponentProps<typeof PickerField>['onKeyDown']>>[0];
 
 /**
- * The field that chooses where something goes, as Move and the quick note have it: the chips
+ * The field that chooses where something goes, as Move and a note's box have it: the chips
  * (the book, then its list) before what is typed, suggestions ranked as the palette ranks names.
  * `Tab` makes the suggestion chosen a chip; Backspace on the empty field takes the last chip
  * away, as × does; typing over a chip that ends the way (a list, the Inbox) chooses again in its
  * place; `↵` calls `onEnter` with the suggestion chosen, if any. The suggestions show under the
- * field, always (a dialog), or in a popup above it while `popup` says (the quick note).
+ * field, always (a dialog), or in a popup by it while `popup` says (a note's box).
  */
 export function DestinationField({
     destination,
@@ -116,8 +116,10 @@ function fieldKey(
         event.preventBaseUIHandler();
         onEnter(destination.highlighted);
     } else if (event.key === 'Escape' && onEscape) {
+        // the field's alone: a dialog around it (the `⌘N` box) stays open
         event.preventDefault();
         event.preventBaseUIHandler();
+        event.stopPropagation();
         onEscape();
     }
 }

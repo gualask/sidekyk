@@ -10,8 +10,6 @@ import type { ProjectInfo } from '@/shared/projects/project-info';
 /** What the command palette asks for, at every key typed. */
 export interface SearchRequest {
     query: string;
-    /** The panels' titles, in their order: the frontend defines the panels. */
-    panels: string[];
     /** The project whose files are searched: the one on screen, none when all projects show. */
     projectId: string | null;
 }
@@ -21,15 +19,6 @@ interface ProjectMatch extends ProjectInfo {
     /** How well it matched, comparable with the query's other matches: the palette mixes them. */
     score: number;
     /** In the name. */
-    highlights: Highlight[];
-}
-
-interface PanelMatch {
-    /** The panel's position in the request. */
-    index: number;
-    /** As `ProjectMatch.score`. */
-    score: number;
-    /** In the title. */
     highlights: Highlight[];
 }
 
@@ -86,13 +75,13 @@ interface NoteMatch {
 }
 
 /**
- * The matches, best first in each group. Projects only when no project is searched, with the
- * lists and notes of every book; a project's own files, lists and notes when one is. With nothing
- * typed: every project or panel, no files, lists or notes.
+ * The matches, best first in each group. Typed: the projects, with the lists and notes of every
+ * book, when no project is searched; a project's own files, lists and notes when one is, no other
+ * project. With nothing typed: every project, inside one too (where to go), no files, lists or
+ * notes.
  */
 export interface SearchResults {
     projects: ProjectMatch[];
-    panels: PanelMatch[];
     files: FileMatch[];
     /** The files that matched past the ones sent. */
     moreFiles: number;

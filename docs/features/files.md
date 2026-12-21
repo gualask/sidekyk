@@ -8,7 +8,7 @@ its tree, any other folder's tree or Recent (`recent.md`), and the viewer beside
 - Sidebar header: a title ("8 changed" in the list and the filtered tree, a file in two groups
   counted once; "Files" in the whole tree; "Recent"), the view switch as icons, in a repository's
   tree the filter (on/off), in the tree collapse-all; switch and filter hidden while a commit is
-  open (`history.md`). One width for every view, in a tile and full screen.
+  open (`history.md`). One width for every view.
 - A repository's view (list or tree) and filter: one choice for the app, in the settings
   (`repositoryView`, `onlyChanged`), changed only from the panel; first run the list, the filter
   on. A folder without git: tree or Recent per project for the session.
@@ -25,9 +25,9 @@ its tree, any other folder's tree or Recent (`recent.md`), and the viewer beside
   An opened ignored folder lists what it holds, all dimmed, no compact folders (that would read
   every folder listed). Ignored files open in the viewer; the palette, Recent and the searches
   leave them out, as VS Code's search does.
-- A repository's Files is the main tile, sidebar and viewer; a folder without git's tile is the
-  tree alone, a file picked opening Files full screen (click, `Space`, `↵`; `j`/`k` move the file
-  `↵` opens). In a tile a file moved to is the one shown; full screen `↵` opens it.
+- Files is the sidebar and the viewer, a repository's and a folder without git's alike. In the
+  list a file moved to (`j`/`k`) is the one shown; in the tree and Recent a click, `Space` or `↵`
+  opens it.
 - One selection across views, as VS Code's explorer follows the editor: the list selects the file,
   the tree reveals it (a deleted one too), Recent selects it; switching view keeps it. A file
   picked in the tree opens its working tree's diff when staged and changed again. The filter

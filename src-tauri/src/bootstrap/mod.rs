@@ -201,7 +201,6 @@ fn commands() -> impl Fn(::tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
         crate::projects::interfaces::edit_project,
         crate::projects::interfaces::activate_project,
         crate::notes::interfaces::projects::remove_project,
-        crate::projects::interfaces::set_project_layout,
         crate::projects::interfaces::relocate_folder,
         crate::projects::interfaces::show_project_folder,
         crate::projects::interfaces::add_project_folder,

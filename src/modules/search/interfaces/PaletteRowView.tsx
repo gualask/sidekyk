@@ -7,7 +7,6 @@ import { type Translator, useTranslation } from '@/shared/i18n';
 import { FolderPath } from '@/shared/projects/FolderPath';
 import { ProjectAvatar } from '@/shared/projects/ProjectAvatar';
 import { RemoteTag } from '@/shared/projects/RemoteTag';
-import { KeyCap } from '@/shared/ui/KeyCaps';
 import { MatchedText } from '@/shared/ui/MatchedText';
 import type { PaletteItem, PaletteRow } from '../domain/palette-items';
 
@@ -152,9 +151,9 @@ function RowStart({ item }: { item: PaletteItem }) {
 
 const KIND_ICONS = { file: IconFile, list: IconList, note: IconNote };
 
-/** A panel (its tile's icon), a file, a list, a note. */
+/** A file, a list, a note. */
 function KindIcon({ item }: { item: Exclude<PaletteItem, { kind: 'line' | 'project' }> }) {
-    const Icon = item.kind === 'panel' ? item.icon : KIND_ICONS[item.kind];
+    const Icon = KIND_ICONS[item.kind];
     return (
         <Icon
             size={16}
@@ -165,12 +164,11 @@ function KindIcon({ item }: { item: Exclude<PaletteItem, { kind: 'line' | 'proje
 }
 
 /**
- * What a row says on its right: a panel's key, how a file changed, a note's list (and project, at
+ * What a row says on its right: how a file changed, a note's list (and project, at
  * all projects), a list's project at all projects, a project's machine when not this one.
  */
 function hint(item: PaletteItem, t: Translator['t']) {
     if (item.kind === 'project') return <RemoteTag folder={item.folder} />;
-    if (item.kind === 'panel') return <KeyCap keys={item.shortcut} />;
     if (item.kind === 'note' || item.kind === 'list') return item.hint;
     if (item.kind !== 'file' || !item.mark) return null;
     return <span className={CHANGE_MARK_TONE[item.mark]}>{t(CHANGE_MARK_WORD[item.mark])}</span>;

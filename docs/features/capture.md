@@ -7,7 +7,7 @@ An area of the screen captured from any app, the crop for a note in the capture 
 ## Behaviour
 
 - Entries: the global shortcut "Capture an area of the screen" (Settings, default `⌃⌥C`,
-  provisional), the tray's Capture, an icon at the right of a Notes field (the Inbox's too),
+  provisional), the tray's Capture, an icon at the right of a notes field (the Inbox's too),
   "Add capture" in a note's ⋯ and an icon after the images of a card being edited, the capture
   window's +. Where each one's note goes: `capture-window.md`. A capture already on: the shortcut
   does nothing.

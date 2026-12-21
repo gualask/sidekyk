@@ -22,7 +22,6 @@ export const tauriProjects: ProjectsPort = {
     removeProjectFolder: (projectId, folderId) =>
         invoke('remove_project_folder', { projectId, folderId }),
     mergeProjects: (into, from) => invoke('merge_projects', { into, from }),
-    setProjectLayout: (projectId, layout) => invoke('set_project_layout', { projectId, layout }),
     onProjectsChanged: (listener) =>
         onTauriEvent<ProjectsChangedEvent>(PROJECTS_CHANGED_EVENT, () => listener(), listener),
 };

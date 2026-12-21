@@ -1,10 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import type { PanelProps } from '@/shared/panels/panel';
 import type { ProjectFolder } from '@/shared/projects/project-info';
 import { useSessionState } from '@/shared/ui/session-state';
+import { ZOOM_NAMES } from '@/shared/ui/zoom-transition';
 import { useCommitView } from '../../application/commit-view';
 import { useCommitFileFind, useFileFind } from '../../application/find';
 import { useLinkedAnchor } from '../../application/linked-anchor';
@@ -41,8 +41,7 @@ import { useFilesKeys } from './use-files-keys';
  * settings), and below them its recent commits: a commit opened shows its files in their place.
  * A folder without git lists its tree, or its files by their last change (Recent), per project for
  * the session. One file shown across the views: the list selects it, the tree reveals it, Recent
- * selects it. In a tile a folder without git's panel is its tree alone, a file picked opening the
- * panel full screen.
+ * selects it. The zoom turns the projects' column into the sidebar, the notes into the viewer.
  */
 export function FilesWorkspace({ folder, ...props }: PanelProps) {
     // its panel shows only for a project with a folder
@@ -53,13 +52,9 @@ function Files({
     project,
     folder,
     header,
-    tileFit,
     target,
     targetTaken,
-    place,
-    selected: hasKeys,
     findInFiles,
-    zoomIn,
     showFolder,
 }: Omit<PanelProps, 'folder'> & { folder: ProjectFolder }) {
     const i18n = useTranslation();
@@ -118,12 +113,6 @@ function Files({
         if (path) reveal(path);
     }, [path]);
 
-    // a file picked shows beside the sidebar; from a folder without git's tile, full screen
-    const pick = (picked: string) => {
-        openFile(picked);
-        if (!repository) zoomIn?.();
-    };
-
     // a file asked for from outside: the palette, a note; revealed again even when it is the file
     // shown already, as the keyboard may have left it
     useShownTarget(target, targetTaken, (shown) => {
@@ -134,8 +123,6 @@ function Files({
         if (shown.lines) askLines();
     });
     const stepFile = useFilesKeys({
-        active: hasKeys,
-        place,
         view,
         commitView,
         files,
@@ -143,7 +130,6 @@ function Files({
         tree,
         recent,
         setChange: selectChange,
-        pick,
         openFile,
         openAt,
     });
@@ -195,7 +181,7 @@ function Files({
             recent={recent}
             marks={marks}
             label={i18n.t('files.of', { name: project.name })}
-            onPick={pick}
+            onPick={openFile}
         />
     );
     const cut =
@@ -206,27 +192,6 @@ function Files({
         viewed
             ? fittingRowsWidth(commitView.files.data?.files ?? [], element, i18n)
             : fittingOf(view, files, tree, recent, element, i18n);
-    useTileFit(tileFit, box, fitting);
-
-    if (place === 'tile' && !repository) {
-        // a folder without git's tile is its tree alone, its buttons in the tile's header; the app
-        // sets its width, the sidebar's (one setting)
-        return (
-            <section ref={box} className="flex h-full w-full flex-col bg-ui-surface">
-                {header
-                    ? createPortal(
-                          <>
-                              <span className="flex-1" />
-                              {actions}
-                          </>,
-                          header,
-                      )
-                    : null}
-                {tooMany}
-                <div className="min-h-0 flex-1">{listing}</div>
-            </section>
-        );
-    }
 
     const commits = repository ? (
         <RecentCommits
@@ -265,7 +230,10 @@ function Files({
                 >
                     {listing}
                 </FilesSidebar>
-                <main className="min-w-0 flex-1 bg-ui-surface-subtle">
+                <main
+                    className="min-w-0 flex-1 bg-ui-surface-subtle"
+                    style={{ viewTransitionName: ZOOM_NAMES.content }}
+                >
                     <ShownFile
                         folderId={folderId}
                         repository={repository}
@@ -336,26 +304,6 @@ function fittingOf(
     if (view === 'list') return fittingRowsWidth(files, element, i18n);
     if (view === 'tree') return fittingWidth(tree.rows, element);
     return recentFittingWidth(recent.listed.rows, recent.listed.formats, element);
-}
-
-/**
- * In a tile, the tile's splitter fits the sidebar with it (`tileFit`), as its own edge does: with
- * what the view shows when the splitter asks.
- */
-function useTileFit(
-    tileFit: PanelProps['tileFit'],
-    box: RefObject<HTMLElement | null>,
-    fitting: (element: HTMLElement) => number,
-) {
-    const latest = useRef(fitting);
-    useEffect(() => {
-        latest.current = fitting;
-    });
-    useEffect(() => {
-        if (!tileFit) return;
-        tileFit(() => (box.current ? latest.current(box.current) : 0));
-        return () => tileFit(null);
-    }, [tileFit, box]);
 }
 
 /** What the panel says over its sidebar and viewer: a read that failed, a list cut short. */

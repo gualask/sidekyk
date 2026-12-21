@@ -9,9 +9,9 @@ import { errorToast, useShowToast } from '@/shared/ui/toasts';
 
 /**
  * Where a note's references lead (`docs/features/note-references.md`): the files of the folder
- * on screen, whose Files panel shows them. A file opens in Files full screen at its lines; one the
- * folder does not have opens in the project's other folder that has it (asked which when several
- * do); one none has (moved, deleted) says so. Addresses open in the browser.
+ * on screen, whose Files panel shows them. A file opens in Files at its lines; one the folder does
+ * not have opens in the project's other folder that has it (asked which when several do); one
+ * none has (moved, deleted) says so. Addresses open in the browser.
  */
 export function useAppNoteReferences({
     project,
@@ -19,15 +19,15 @@ export function useAppNoteReferences({
     hasFiles,
     openInFiles,
 }: {
-    /** The project whose panels show, if any. */
+    /** The project on screen, at all projects its row selected; none for the Inbox's. */
     project: ProjectInfo | null;
     /** Its folder on screen. */
     folder: ProjectFolder | null;
     /** The folder has its Files panel: it reads without starting a WSL distro. */
     hasFiles: boolean;
     /**
-     * Shows a file in Files full screen, its target given: in the folder on screen, or once
-     * another folder of the project is on screen (`folderId`), or one of those `among`, asked.
+     * Shows a file in Files, its target given: in the folder on screen, or once another folder of
+     * the project is on screen (`folderId`), or one of those `among`, asked.
      */
     openInFiles: (
         target: PanelTarget,

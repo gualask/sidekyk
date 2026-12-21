@@ -1,10 +1,9 @@
 import { useTranslation } from '@/shared/i18n';
-import type { PanelProps } from '@/shared/panels/panel';
 import { useWindowKeys } from '@/shared/ui/hooks/use-window-keys';
 import { isOwnKey } from '@/shared/ui/keys';
 import { useShowToast } from '@/shared/ui/toasts';
 import type { useCommitView } from '../../application/commit-view';
-import { leftToTiles, listMove } from '../../domain/keys';
+import { listMove } from '../../domain/keys';
 import type { ChangedFile } from '../../domain/project-folder.types';
 import { fileKey } from '../../domain/tree/file-groups';
 import { changesInRows, treeMove } from '../../domain/tree/file-tree';
@@ -21,18 +20,15 @@ interface NextFile {
 }
 
 /**
- * The keys of Files while its panel is selected (`active`), in the view shown: the list's
- * (`listMove`) through the changed files or the commit's, the tree's (`treeMove`), Recent's
- * (`recentMove`), but in a tile those it leaves to the workspace (`leftToTiles`). Before the
- * workspace's keys, so that `↵` opens what the tree or Recent selects instead of zooming, and
- * `Esc` leaves a commit before it zooms out. In a tile, and in the list, a file moved to is the
- * one shown (`openFile`). The step it returns, for `n`/`p` past a file's last or first change,
- * opens the next or previous changed file in the order shown (the list's, or the tree's rows) on
- * its first change or its last, a word saying so at either end.
+ * The keys of Files, in the view shown: the list's (`listMove`) through the changed files or the
+ * commit's, the tree's (`treeMove`), Recent's (`recentMove`). Before the workspace's keys, so that
+ * `↵` opens what the tree or Recent selects, and `Esc` leaves a commit before it zooms out. In the
+ * list a file moved to is the one shown (`setChange`, `commitView.open`). The step it returns, for
+ * `n`/`p` past a file's last or first change, opens the next or previous changed file in the order
+ * shown (the list's, or the tree's rows) on its first change or its last, a word saying so at
+ * either end.
  */
 export function useFilesKeys({
-    active,
-    place,
     view,
     commitView,
     files,
@@ -40,12 +36,9 @@ export function useFilesKeys({
     tree,
     recent,
     setChange,
-    pick,
     openFile,
     openAt,
 }: {
-    active: boolean;
-    place: PanelProps['place'];
     view: FilesView;
     commitView: ReturnType<typeof useCommitView>;
     /** The changed files, in the list's order. */
@@ -56,8 +49,6 @@ export function useFilesKeys({
     recent: RecentListState;
     /** Shows a change of the list. */
     setChange: (file: ChangedFile) => void;
-    /** Opens a file as `↵` does. */
-    pick: (path: string) => void;
     /** Shows a file by its path. */
     openFile: (path: string) => void;
     /** Opens the file shown under a key on one of its hunks, -1 its last. */
@@ -93,8 +84,7 @@ export function useFilesKeys({
     const moveInRecent = (key: string): boolean => {
         const move = recentMove(recent.listed.rows, recent.selected, key);
         if (!move) return false;
-        if (move.kind === 'open') pick(move.path);
-        else if (place === 'tile') openFile(move.path);
+        if (move.kind === 'open') openFile(move.path);
         else recent.select(move.path);
         return true;
     };
@@ -102,8 +92,7 @@ export function useFilesKeys({
         const move = treeMove(tree.rows, tree.selected, key);
         if (!move) return false;
         if (move.kind === 'toggle') tree.toggle(move.path);
-        else if (move.kind === 'open') pick(move.path);
-        else if (place === 'tile' && !move.folder) openFile(move.path);
+        else if (move.kind === 'open') openFile(move.path);
         else tree.select(move.path);
         return true;
     };
@@ -113,14 +102,13 @@ export function useFilesKeys({
     };
     useWindowKeys(
         (event) => {
-            if (!active || event.defaultPrevented || !isOwnKey(event)) return;
+            if (event.defaultPrevented || !isOwnKey(event)) return;
             // `Esc` is progressive: it leaves the commit before it zooms out
             if (event.key === 'Escape' && viewed) {
                 event.preventDefault();
                 commitView.leave();
                 return;
             }
-            if (place === 'tile' && leftToTiles(event.key)) return;
             if (move(event.key)) event.preventDefault();
         },
         { capture: true },

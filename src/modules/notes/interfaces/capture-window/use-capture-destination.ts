@@ -3,10 +3,14 @@ import type { CaptureWhere } from '../../application/captures';
 import { useNotes } from '../../application/notes.queries';
 import { type CaptureDraft, chipsPlace, placeState } from '../../domain/capture-draft';
 import type { MoveSubject } from '../../domain/destination';
+import { INBOX_BOOK } from '../../domain/notes.types';
 import { type Destination, useDestination } from '../destination-field/use-destination';
 
-/** What a capture's new note is, for the destination field: a note being written. */
-const NEW_NOTE: MoveSubject = { kind: 'new' };
+/**
+ * What a capture's new note is, for the destination field: a note being written, for the Inbox
+ * until its draft says where (`placeState`).
+ */
+const NEW_NOTE: MoveSubject = { kind: 'new', book: INBOX_BOOK };
 
 /**
  * The destination field of a draft going to a place: on that place once its book's lists are

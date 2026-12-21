@@ -1,10 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
-import { neighbourProject, type ProjectList } from '@/modules/projects';
 import { type PaletteMode, paletteModeForKey } from '@/modules/search';
-import type { PanelDefinition } from '@/shared/panels/panel';
 import { shortcutKey } from '@/shared/platform/shortcut';
 import { isField, isInOverlay, isKeyTaken } from '@/shared/ui/keys';
-import { panelForKey } from '../panels';
 
 /** A control that `↵` already presses: the key is its, not a zoom. */
 const PRESSABLE = 'button, a[href], [role="button"], [role="radio"], [role="menuitem"]';
@@ -20,14 +17,12 @@ function isPlain(event: KeyboardEvent): boolean {
 
 /** What the workspace's keys do. */
 interface WorkspaceKeys {
-    list: ProjectList | undefined;
-    /** Goes to the project before or after the one on screen (`[`, `]`). */
-    switchProject: (projectId: string) => void;
+    /** Goes to the row or project before or after the one on screen (`[`, `]`); false if none. */
+    switchProject: (step: -1 | 1) => boolean;
     zoomIn: () => void;
+    /** A field was left with `Esc`. */
+    fieldLeft: () => void;
     zoomOut: () => void;
-    openPanel: (panel: PanelDefinition) => void;
-    /** Selects the tile beside the selected one; false where there are no tiles. */
-    moveTile: (step: -1 | 1) => boolean;
     toggleSettings: () => void;
     togglePalette: (mode: PaletteMode) => void;
     toggleHelp: () => void;
@@ -36,11 +31,10 @@ interface WorkspaceKeys {
 
 /**
  * The workspace's keyboard: `↵` zooms in and `Esc` out (after leaving a field: `Esc` is
- * progressive), `1`-`9` open a panel full screen, `←` and `→` move among a project's tiles, `[`
- * and `]` switch project, `⌘,` (`Ctrl+,`) opens the settings, `⌘K` (`Ctrl+K`) the command palette
- * to go somewhere and `⌘F` (`Ctrl+F`) to find in the files, also from inside the palette, `⌘N`
- * (`Ctrl+N`) a new note, also from a field, and `?` the shortcuts. Keys a field, a dialog or a
- * menu takes are left to it.
+ * progressive), `[` and `]` switch row or project, `⌘,` (`Ctrl+,`) opens the settings, `⌘K`
+ * (`Ctrl+K`) the command palette to go somewhere and `⌘F` (`Ctrl+F`) to find in the files, also
+ * from inside the palette, `⌘N` (`Ctrl+N`) a new note, also from a field, and `?` the shortcuts.
+ * Keys a field, a dialog or a menu takes are left to it.
  */
 export function useWorkspaceKeys(actions: WorkspaceKeys) {
     const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -53,6 +47,7 @@ export function useWorkspaceKeys(actions: WorkspaceKeys) {
         }
         if (event.key === 'Escape' && isField(event.target)) {
             event.target.blur();
+            actions.fieldLeft();
             return;
         }
         if (isKeyTaken(event.target) || !isPlain(event)) return;
@@ -86,20 +81,10 @@ function plainKey(event: KeyboardEvent, actions: WorkspaceKeys): boolean {
         actions.zoomIn();
         return true;
     }
-    if (key === 'ArrowLeft' || key === 'ArrowRight')
-        return actions.moveTile(key === 'ArrowRight' ? 1 : -1);
     if (key === '?') {
         actions.toggleHelp();
         return true;
     }
-    if (key === '[' || key === ']') {
-        const next = actions.list ? neighbourProject(actions.list, key === ']' ? 1 : -1) : null;
-        if (!next) return false;
-        actions.switchProject(next);
-        return true;
-    }
-    const panel = panelForKey(key);
-    if (!panel) return false;
-    actions.openPanel(panel);
-    return true;
+    if (key === '[' || key === ']') return actions.switchProject(key === ']' ? 1 : -1);
+    return false;
 }

@@ -20,8 +20,8 @@ rule (`AGENTS.md`); out of scope: `docs/product.md`.
 
 ## Projects with optional folders
 
-`.cflow/plans/project-folders.md`: a project is notes and zero or more folders, panels from what it
-has. Built: `docs/features/project-folders.md` (several folders, one on screen).
+`.cflow/plans/project-folders.md`: a project is notes and zero or more folders, its panel from
+what it has. Built: `docs/features/project-folders.md` (several folders, one on screen).
 
 - [ ] Search inside documents (PDF, Office): text extraction, likely an index; decide with measures
       (`.cflow/plans/project-folders.md`)

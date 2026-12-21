@@ -5,7 +5,6 @@ import { MACOS } from '@/shared/platform/macos';
 import { useWindowKeys } from '@/shared/ui/hooks/use-window-keys';
 import { KeyCap } from '@/shared/ui/KeyCaps';
 import { isKeyTaken } from '@/shared/ui/keys';
-import { PANEL_KEYS } from '../../panels';
 
 /** A shortcut: what it does, and its combinations (`shared/platform/keys.ts`), each a key cap. */
 interface Shortcut {
@@ -15,10 +14,10 @@ interface Shortcut {
     also?: MessageKey;
 }
 
-/** A group of shortcuts under its title; `panels`: the keys that open each panel. */
+/** A group of shortcuts under its title. */
 interface Section {
     title: MessageKey;
-    shortcuts: (Shortcut | 'panels')[];
+    shortcuts: Shortcut[];
 }
 
 /** In the card's order: moving around first, then finding, then each panel's own keys. */
@@ -31,9 +30,7 @@ const SECTIONS: Section[] = [
                 keys: ['Enter', 'Escape'],
                 also: MACOS ? 'shortcuts.zoomAlsoMac' : 'shortcuts.zoomAlso',
             },
-            { label: 'shortcuts.tiles', keys: ['ArrowLeft', 'ArrowRight'] },
             { label: 'shortcuts.list', keys: ['j', 'k'], also: 'shortcuts.listAlso' },
-            'panels',
             { label: 'shortcuts.projects', keys: ['[', ']'] },
         ],
     },
@@ -164,17 +161,11 @@ function ShortcutsSection({ section }: { section: Section }) {
     );
 }
 
-/** A shortcut as the card shows it, in the UI's language; `panels` lists every panel's key. */
-function shortcutRow(shortcut: Shortcut | 'panels', t: Translator['t']) {
-    return shortcut === 'panels'
-        ? {
-              label: PANEL_KEYS.map((panel) => t(panel.title)).join(', '),
-              keys: PANEL_KEYS.map((panel) => panel.shortcut),
-              also: undefined,
-          }
-        : {
-              label: t(shortcut.label),
-              keys: shortcut.keys,
-              also: shortcut.also ? t(shortcut.also) : undefined,
-          };
+/** A shortcut as the card shows it, in the UI's language. */
+function shortcutRow(shortcut: Shortcut, t: Translator['t']) {
+    return {
+        label: t(shortcut.label),
+        keys: shortcut.keys,
+        also: shortcut.also ? t(shortcut.also) : undefined,
+    };
 }

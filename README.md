@@ -10,9 +10,9 @@ idle when it sits in the background.
 
 ## Features
 
-- Several repositories as projects: see them all as cards (branch, changes, waiting notes), zoom
-  from all projects to a project's panels to one panel full screen, `[` and `]` to the one before
-  or after.
+- Several repositories as projects: see them all in a column (branch, changes, the week of
+  commits), each one's notes beside it; zoom into a project's files and back, `[` and `]` to the
+  one before or after.
 - Files: the changes grouped as changes, new files and staged, or the project's tree, filtered to
   them or whole; diff or full file, syntax colored, refreshed when files or refs change on disk;
   recent commits; a scrollbar that maps the changes; `n`/`p` from change to change across files;
@@ -20,8 +20,9 @@ idle when it sits in the background.
 - Copy on click: a line, a hunk or a selection goes to the clipboard through your template
   (`path:lines`, then the text, by default), ready to paste to Codex, Claude Code or any other
   agent.
-- One palette: `⌘K` by name (projects, panels, files, notes), `⌘F` in the files' contents.
-- Notes per project, as cards in lists; export to Markdown.
+- One palette: `⌘K` by name (projects, files, lists, notes), `⌘F` in the files' contents.
+- Notes per project, as cards in lists, and an Inbox for whatever comes to mind; a new note over
+  any view (`⌘N`); export to Markdown.
 - In the background: a tray icon, a global shortcut to show or hide, no work while hidden.
 
 ## Docs

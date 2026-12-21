@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeStep, leftToTiles, listMove } from './keys';
+import { changeStep, listMove } from './keys';
 
 describe('listMove', () => {
     it('moves with the arrows and Vim’s j/k, opens with ↵ and Space', () => {
@@ -15,13 +15,6 @@ describe('listMove', () => {
 
     it('is nothing for any other key, an inherited name included', () => {
         expect(['J', 'ArrowLeft', 'n', 'toString'].map(listMove)).toEqual([null, null, null, null]);
-    });
-});
-
-describe('leftToTiles', () => {
-    it('leaves the arrows and ↵ to the workspace, the letters and Space to the list', () => {
-        expect(['ArrowUp', 'ArrowLeft', 'Enter'].every(leftToTiles)).toBe(true);
-        expect(['j', 'k', ' '].some(leftToTiles)).toBe(false);
     });
 });
 
