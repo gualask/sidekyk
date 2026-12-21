@@ -193,9 +193,7 @@ pub struct Note {
     /// a note moved between two others takes a value between theirs.
     pub position: f64,
     pub text: String,
-    /// Milliseconds since the Unix epoch, as every time here.
-    pub created: u64,
-    /// When its text last changed.
+    /// When its text last changed, in milliseconds since the Unix epoch, as every time here.
     pub edited: u64,
     /// When it was marked done, or `None` while open.
     pub done: Option<u64>,
@@ -316,7 +314,6 @@ mod tests {
             list: "fedcba9876543210".into(),
             position: -1.5,
             text: "Try the rail".into(),
-            created: 1,
             edited: 2,
             done: None,
             images: Vec::new(),
@@ -342,7 +339,6 @@ mod tests {
                     "list": "fedcba9876543210",
                     "position": -1.5,
                     "text": "Try the rail",
-                    "created": 1,
                     "edited": 2,
                     "done": null,
                     "images": []
@@ -536,9 +532,11 @@ mod tests {
             version: STORED_VERSION,
             note: note(),
         };
-        let json = serde_json::to_value(&stored).unwrap();
+        let mut json = serde_json::to_value(&stored).unwrap();
         assert_eq!(json["version"], 1);
         assert_eq!(json["text"], "Try the rail");
+        // a field no longer kept, in the files that have it
+        json["created"] = 1.into();
         assert_eq!(serde_json::from_value::<StoredNote>(json).unwrap(), stored);
     }
 }

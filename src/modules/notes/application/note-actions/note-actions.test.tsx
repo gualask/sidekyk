@@ -15,7 +15,6 @@ const WRITTEN: Note = {
     list: 'inbox',
     position: 0,
     text: 'buy bulbs',
-    created: 0,
     edited: 0,
     done: null,
     images: [],

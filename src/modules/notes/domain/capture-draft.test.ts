@@ -37,7 +37,6 @@ const note: Note = {
     list: 'l1',
     position: 0,
     text: 'the menu',
-    created: 0,
     edited: 0,
     done: null,
     images: [image('i1', [mark('A'), mark('B')])],

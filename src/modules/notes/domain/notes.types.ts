@@ -101,7 +101,6 @@ export interface Note {
     /** Its place among the open notes of its list, lowest on top; only the order means anything. */
     position: number;
     text: string;
-    created: number;
     /** When its text last changed. */
     edited: number;
     /** When it was marked done, or null while open. */

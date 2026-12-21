@@ -39,7 +39,6 @@ const note: Note = {
     list: 'todo',
     position: 0,
     text: 'buy bulbs',
-    created: 0,
     edited: 0,
     done: null,
     images: [],

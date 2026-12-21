@@ -24,7 +24,6 @@ function note(id: string, position: number, extra: Partial<Note> = {}): Note {
         list: 'g',
         position,
         text: id,
-        created: 0,
         edited: 0,
         done: null,
         images: [],

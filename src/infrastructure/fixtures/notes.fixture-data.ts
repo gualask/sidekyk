@@ -120,7 +120,6 @@ function bookOf(rows: [string, string, number, number | null][], images: Fixture
             list: list.id,
             position: index,
             text,
-            created: now - age,
             edited: now - age,
             done: doneAge === null ? null : now - doneAge,
             images: (NOTE_IMAGES[text] ?? []).map(images.served),

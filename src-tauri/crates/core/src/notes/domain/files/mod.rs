@@ -4,7 +4,7 @@
 //! <folder>/project.json   { version, id }      the project's id (`root` before ids)
 //! <folder>/lists.json     { version, lists: [{ id, name }] }   the user's order
 //! <folder>/state.json     { version, openList }                this machine only
-//! <folder>/<id>.json      { version, id, list, position, text, created, edited, done, images }
+//! <folder>/<id>.json      { version, id, list, position, text, edited, done, images }
 //! <folder>/<image>.<ext>   an image of a note, as given (png, jpg, gif, webp)
 //! <folder>/<image>.thumb.png   its thumbnail
 //! ```

@@ -24,7 +24,6 @@ impl NoteBook {
             list: list.into(),
             position,
             text,
-            created: now,
             edited: now,
             done: None,
             images: Vec::new(),

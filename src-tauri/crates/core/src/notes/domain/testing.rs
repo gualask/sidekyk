@@ -9,7 +9,6 @@ pub(crate) fn test_note(id: &str, list: &str, text: &str) -> Note {
         list: list.into(),
         position: 0.0,
         text: text.into(),
-        created: 0,
         edited: 0,
         done: None,
         images: Vec::new(),

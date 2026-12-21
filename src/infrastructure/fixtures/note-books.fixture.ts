@@ -54,7 +54,6 @@ export function addedNote(book: Book, list: string, text: string): Note {
         list,
         position: positionAt(openNotes(book.notes, list), '', 0),
         text,
-        created: now,
         edited: now,
         done: null,
         images: [],
