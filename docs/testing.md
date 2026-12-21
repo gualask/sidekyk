@@ -114,18 +114,19 @@ A Linux container standing in for a WSL distro on the Mac (Colima), to try the h
   versions, lifecycle, inotify, Linux git, a uid-1000 account); not `wsl.exe` and its distro list,
   `\\wsl.localhost\` paths, the copy into the distro, a distro starting, `CREATE_NO_WINDOW`, WSL1,
   ARM64.
-- Setup: `brew install colima docker docker-compose`; `~/.docker/config.json` needs
+- Setup: `brew install colima docker docker-buildx docker-compose`; `~/.docker/config.json` needs
   `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]`. Without Colima the current
   Docker context is used.
 - VM: Colima profile `sidekyk`, 1 CPU, 512 MiB, disks 4 GiB data and 4 GiB system (thin, ~870 MB
   used), made by the first `up` or `test`; the user's Docker context is given back. `test` grows it
-  to 4 CPUs and 3 GiB while building. A disk only grows (shrink: `colima delete --profile sidekyk
+  to 2 CPUs and 3 GiB while building: two jobs, as four linkers at once ran out of memory even in
+  4 GiB. A disk only grows (shrink: `colima delete --profile sidekyk
   --data`). On the Mac the VM takes its whole memory once its cache fills it (524 MB at 512 MiB);
   the script runs `fstrim` before each stop (a 3.1 GB disk file for 1.2 GB used, 2026-10-21). A VM
   made before 2026-10-21 resolved names through `192.168.5.3`, which stopped answering: delete and
   `up` again.
 - Image (`tests/container/`): Ubuntu 24.04 pinned by digest, git, inotify-tools and the Rust
-  toolchain (`RUST_VERSION`, the Mac's), 1.23 GB, the engine's arch (aarch64 on Apple Silicon:
+  toolchain (`RUST_VERSION`, the Mac's), 1.25 GB, the engine's arch (aarch64 on Apple Silicon:
   `aarch64-unknown-linux-musl`). Account `ubuntu` (uid 1000). Repository `/home/ubuntu/project` on
   a named volume (`seed.sh`: two commits, one change of each kind, an ignored `build/`), kept until
   `down`.
@@ -144,7 +145,7 @@ scripts/container-fixture.sh down     # removes fixture and repository (--colima
 
 - `test`: `cargo test -p sidekyk-core -p sidekyk-agent` on Linux git and inotify, the Linux half of
   `ci.yml` without CI. Sources mounted read-only, crates from the Mac's `~/.cargo/registry`, builds
-  in `src-tauri/target/linux` (262 MB). First build 39 s, then 8 s; from a stopped VM ~2 min.
+  in `src-tauri/target/linux` (1.2 GB). First build 8 min; then, from a stopped VM, 1 min.
 - `helper`: `crates/agent/tests/container.rs` with the real Linux helper (the one `test` built, or
   `build.yml`'s static `sidekyk-agent-linux-arm64`), installed in `~/.sidekyk-server/` through
   `docker exec -i`, then read, watched (an edit inside, a write under ignored `build/`), told the

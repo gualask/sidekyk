@@ -7,7 +7,7 @@
 # `docker image inspect ubuntu:24.04 --format '{{index .RepoDigests 0}}'`.
 #
 # ubuntu:24.04 (24.04.5 LTS), git 2.43
-FROM ubuntu@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
+FROM ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 # git for the repository, inotify-tools for `watch`: the events a watcher inside would see. gcc
 # and the C library's headers for the crates that build C (oniguruma), curl for rustup.
@@ -18,7 +18,7 @@ RUN apt-get update \
 # Rust at the version the Mac builds with, the minimal profile (no docs, no clippy). The crates'
 # sources come from the Mac's ~/.cargo/registry and the builds go to src-tauri/target/linux on the
 # Mac, both mounted by `test`: nothing grows inside the image or the VM.
-ARG RUST_VERSION=1.99.0
+ARG RUST_VERSION=1.100.1
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
 	| sh -s -- -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" \

@@ -12,7 +12,8 @@ project=/home/ubuntu/project
 # disk than the VM has, and the root disk is set only when the VM is created.
 colima_profile=sidekyk
 fixture_size=(1 512)
-build_size=(4 3072)
+# two CPUs, so two jobs: four linkers at once run out of memory
+build_size=(2 3072)
 colima_disks=(--disk 4)
 colima_new_disks=(--root-disk 4)
 
@@ -52,9 +53,6 @@ The repository is $project on a named volume: it survives restarts of the
 fixture and of Colima; only 'down' removes it.
 EOF
 }
-
-# The image compose names after the project and the service.
-image=sidekyk-fixture-distro
 
 compose() { docker compose --project-directory "$fixture_dir" -f "$fixture_dir/docker-compose.yml" "$@"; }
 
@@ -120,17 +118,12 @@ ensure_docker() {
 
 fixture_running() { [ -n "$(compose ps -q distro 2>/dev/null)" ]; }
 
-# Builds the image; the one a change of the Dockerfile replaced is removed, so the VM keeps one
-# image. Its untagged layers are the build cache (no BuildKit here): kept, a rebuild without
-# changes downloads nothing.
+# Builds the image, then removes the build cache of the one a change of the Dockerfile replaced:
+# the VM's disk has no room for a third. The cache in use stays, so a rebuild without changes
+# downloads nothing.
 build_image() {
-	local before after
-	before=$(docker images -q "$image" 2>/dev/null)
 	compose build || return
-	after=$(docker images -q "$image")
-	if [ -n "$before" ] && [ "$before" != "$after" ]; then
-		docker rmi "$before" >/dev/null 2>&1 || true
-	fi
+	docker builder prune --force >/dev/null || true
 }
 
 require_fixture() { fixture_running || die "fixture not running: scripts/container-fixture.sh up"; }
