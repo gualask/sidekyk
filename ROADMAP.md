@@ -6,12 +6,6 @@ A built item leaves this file for `docs/features/` (`docs/README.md`). Every ite
 repositories read-only (but the branch switch, `docs/features/history.md`) and follows the golden
 rule (`AGENTS.md`); out of scope: `docs/product.md`.
 
-## App
-
-- [ ] Waiting for notify 9 stable (9.0.0-rc.7 on 2026-10-31), with its `notify-debouncer-mini`
-      (0.8): installed as soon as it is out, before anything else; on Windows the system's
-      dropped events become a rescan (notify-rs#964; `docs/git-and-watching.md`, Watching)
-
 ## Notes
 
 - [ ] Optional Google Drive sync/backup (`.cflow/plans/notes-sync.md`)

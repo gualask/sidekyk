@@ -70,8 +70,8 @@ data flow they feed: `architecture.md`, Data flow; the crates and layers: `backe
   `check-ignore` calls them visible. `watch/ignored.rs` drops paths under a folder holding a
   `.git` (the disk asked once per folder of a batch, +1 ms on 5,000 paths), as Linux by not
   watching them.
-- Events the system dropped (`IN_Q_OVERFLOW`, `MustScanSubDirs`): notify's pathless
-  event, which the debouncer drops, goes as `Changed::Unknown`: git dir and any path may have
-  changed, folders rescanned on Linux, the project marked if hidden. Windows: notify 8.2.1 loses
-  both forms (a 0-byte completion; `ERROR_NOTIFY_ENUM_DIR`, which also ends the watch), 9.0.0-rc.5
-  rescans (notify-rs#964).
+- Events the system dropped (`IN_Q_OVERFLOW`, `MustScanSubDirs`, on Windows a full buffer): the
+  debouncer's `Rescan` goes as `Changed::Unknown`: git dir and any path may have changed, folders
+  rescanned on Linux, the project marked if hidden.
+- Reads are no change: the debouncer's default event mask leaves them out, as git's own reads
+  (`check-ignore`, `status`) would else report themselves on Linux.

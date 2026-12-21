@@ -12,7 +12,7 @@ serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
 thiserror = "2"
-notify-debouncer-mini = "0.7"
+notify-debouncer-mini = "0.8"
 tracing.workspace = true
 # The palette's fuzzy matching (fzf's scoring). Without `unicode-segmentation`, a match's indices
 # count code points, which `modules/search` turns into the frontend's UTF-16 offsets.

@@ -1,18 +1,13 @@
 //! Watches a project's folder and a repository's git dir, and reports what changed after a quiet
 //! period, at most once per `REPORT_INTERVAL` while changes go on.
 
-use std::fmt;
-use std::io;
 use std::path::Path;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
-use notify_debouncer_mini::notify::{
-    self, Config, Event, EventHandler, EventKind, PathsMut, RecommendedWatcher, RecursiveMode,
-    Watcher, WatcherKind,
-};
-use notify_debouncer_mini::{new_debouncer_opt, DebounceEventResult, Debouncer};
+use notify_debouncer_mini::notify::{self, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_mini::{new_debouncer, DebounceEventResult, DebouncedEventBatch, Debouncer};
 
 use super::watch_reports::report_throttled;
 use crate::project_folder::domain::{Changed, FolderAdded, FolderWatcher, PerFolderWatch, Watch};
@@ -73,10 +68,10 @@ impl FolderWatcher for LocalFolderWatcher {
 }
 
 /// The debouncer that sends each batch of changes after `QUIET_PERIOD`. Its thread holds the
-/// sender: once the watch drops, the reports end.
-fn debouncer(batches: Sender<Changed>) -> notify::Result<Debouncer<ChangesOnly>> {
-    let config = notify_debouncer_mini::Config::default().with_timeout(QUIET_PERIOD);
-    new_debouncer_opt::<_, ChangesOnly>(config, move |result: DebounceEventResult| {
+/// sender: once the watch drops, the reports end. Its default leaves the reads out, which inotify
+/// reports: every git command run on the repository would refresh the app again, without end.
+fn debouncer(batches: Sender<Changed>) -> notify::Result<Debouncer<RecommendedWatcher>> {
+    new_debouncer(QUIET_PERIOD, move |result: DebounceEventResult| {
         if let Some(changed) = changed(result) {
             let _ = batches.send(changed);
         }
@@ -84,7 +79,7 @@ fn debouncer(batches: Sender<Changed>) -> notify::Result<Debouncer<ChangesOnly>>
 }
 
 /// A watch that watches no folder yet: the caller adds them one at a time.
-fn one_folder_each(debouncer: Debouncer<ChangesOnly>) -> Watch {
+fn one_folder_each(debouncer: Debouncer<RecommendedWatcher>) -> Watch {
     let shared = Arc::new(Mutex::new(debouncer));
     let folders = OneFolderEach(Arc::downgrade(&shared));
     Watch {
@@ -95,7 +90,7 @@ fn one_folder_each(debouncer: Debouncer<ChangesOnly>) -> Watch {
 
 /// A watch of the tree at `root`, and of the git dir's when it is elsewhere.
 fn watch_trees(
-    mut debouncer: Debouncer<ChangesOnly>,
+    mut debouncer: Debouncer<RecommendedWatcher>,
     root: &Path,
     git_dir: Option<&Path>,
 ) -> anyhow::Result<Watch> {
@@ -112,7 +107,7 @@ fn watch_trees(
 }
 
 /// Adds folders to a watch while it lasts, without keeping it alive.
-struct OneFolderEach(Weak<Mutex<Debouncer<ChangesOnly>>>);
+struct OneFolderEach(Weak<Mutex<Debouncer<RecommendedWatcher>>>);
 
 impl PerFolderWatch for OneFolderEach {
     fn add(&self, folder: &Path) -> FolderAdded {
@@ -139,9 +134,13 @@ impl PerFolderWatch for OneFolderEach {
 /// What a batch of the debouncer tells, if anything.
 fn changed(result: DebounceEventResult) -> Option<Changed> {
     match result {
-        Ok(events) if events.is_empty() => None,
-        Ok(events) => Some(Changed::Paths(events.into_iter().map(|e| e.path).collect())),
-        Err(error) if is_events_lost(&error) => {
+        Ok(DebouncedEventBatch::Events(events)) if events.is_empty() => None,
+        Ok(DebouncedEventBatch::Events(events)) => {
+            Some(Changed::Paths(events.into_iter().map(|e| e.path).collect()))
+        }
+        // the system dropped events, its queue full; or, as the enum may grow, a batch unknown
+        // here: either way anything may have changed
+        Ok(_) => {
             tracing::info!("the system dropped the watcher's events");
             Some(Changed::Unknown)
         }
@@ -152,82 +151,9 @@ fn changed(result: DebounceEventResult) -> Option<Changed> {
     }
 }
 
-/// The system dropped events, its queue full (inotify's `IN_Q_OVERFLOW`, FSEvents'
-/// `MustScanSubDirs`; Windows from notify 9: `docs/git-and-watching.md`, Watching). notify sends an
-/// event without paths, which the debouncer drops: it goes as this error, which the debouncer hands
-/// on at once.
-#[derive(Debug)]
-struct EventsLost;
-
-impl fmt::Display for EventsLost {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the system dropped events")
-    }
-}
-
-impl std::error::Error for EventsLost {}
-
-fn is_events_lost(error: &notify::Error) -> bool {
-    matches!(&error.kind, notify::ErrorKind::Io(error)
-        if error.get_ref().is_some_and(|inner| inner.is::<EventsLost>()))
-}
-
-/// An event of the system as the debouncer gets it: a read dropped, events the system dropped
-/// as `EventsLost`.
-fn sift(event: notify::Result<Event>) -> Option<notify::Result<Event>> {
-    match event {
-        Ok(Event {
-            kind: EventKind::Access(_),
-            ..
-        }) => None,
-        Ok(event) if event.need_rescan() => {
-            Some(Err(notify::Error::io(io::Error::other(EventsLost))))
-        }
-        event => Some(event),
-    }
-}
-
-/// The system's watcher without the reads. inotify reports a file opened, or closed unwritten
-/// (`IN_OPEN`, `IN_CLOSE_NOWRITE`): every git command run on the repository would report its own
-/// reads and refresh the app again, without end. The debouncer drops an event's kind, so they are
-/// dropped before it.
-struct ChangesOnly(RecommendedWatcher);
-
-impl Watcher for ChangesOnly {
-    fn new<F: EventHandler>(mut event_handler: F, config: Config) -> notify::Result<Self> {
-        let changes = move |event: notify::Result<Event>| {
-            if let Some(event) = sift(event) {
-                event_handler.handle_event(event);
-            }
-        };
-        RecommendedWatcher::new(changes, config).map(Self)
-    }
-
-    fn watch(&mut self, path: &Path, recursive_mode: RecursiveMode) -> notify::Result<()> {
-        self.0.watch(path, recursive_mode)
-    }
-
-    fn unwatch(&mut self, path: &Path) -> notify::Result<()> {
-        self.0.unwatch(path)
-    }
-
-    fn paths_mut<'me>(&'me mut self) -> Box<dyn PathsMut + 'me> {
-        self.0.paths_mut()
-    }
-
-    fn configure(&mut self, option: Config) -> notify::Result<bool> {
-        self.0.configure(option)
-    }
-
-    fn kind() -> WatcherKind {
-        RecommendedWatcher::kind()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use notify::event::{AccessKind, CreateKind, Flag};
     use std::path::PathBuf;
 
     /// Past a batch held by the report interval, the quiet period and the system's own delay.
@@ -243,23 +169,13 @@ mod tests {
 
     #[test]
     fn events_the_system_dropped_reach_the_caller_as_unknown() {
-        // how notify tells an overflow: no path, a flag
-        let overflow = Event::new(EventKind::Other).set_flag(Flag::Rescan);
-        let Some(Err(error)) = sift(Ok(overflow)) else {
-            panic!("an overflow goes on as an error");
-        };
-        assert!(is_events_lost(&error));
-        assert_eq!(changed(Err(error)), Some(Changed::Unknown));
-
-        // a read stops here, a write goes on as it came, another error is no overflow
-        assert!(sift(Ok(Event::new(EventKind::Access(AccessKind::Any)))).is_none());
-        let created =
-            Event::new(EventKind::Create(CreateKind::File)).add_path(PathBuf::from("/r/a.ts"));
-        assert!(matches!(
-            sift(Ok(created)),
-            Some(Ok(event)) if event.paths == [PathBuf::from("/r/a.ts")]
-        ));
+        assert_eq!(
+            changed(Ok(DebouncedEventBatch::Rescan)),
+            Some(Changed::Unknown)
+        );
+        // an error is no overflow, an empty batch no change
         assert_eq!(changed(Err(notify::Error::generic("gone"))), None);
+        assert_eq!(changed(Ok(DebouncedEventBatch::Events(Vec::new()))), None);
     }
 
     /// Where the system watches one folder at a time, the folders the tests write in.
