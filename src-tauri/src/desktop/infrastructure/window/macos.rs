@@ -75,10 +75,8 @@ pub(super) fn pointer() -> (f64, f64) {
 /// a display gone.
 pub(super) fn display_middle(display: u32) -> Option<(f64, f64)> {
     let bounds = CGDisplayBounds(display);
-    (bounds.size.width > 0.0 && bounds.size.height > 0.0).then(|| {
-        (
-            bounds.origin.x + bounds.size.width / 2.0,
-            bounds.origin.y + bounds.size.height / 2.0,
-        )
-    })
+    (bounds.size.width > 0.0 && bounds.size.height > 0.0).then_some((
+        bounds.origin.x + bounds.size.width / 2.0,
+        bounds.origin.y + bounds.size.height / 2.0,
+    ))
 }
