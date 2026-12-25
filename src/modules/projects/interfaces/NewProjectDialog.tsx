@@ -28,13 +28,13 @@ import { FolderList, NameField } from './project-fields';
  * them, a project each, or itself. `↵` creates. Loaded with its first opening.
  */
 export function NewProjectDialog({
-    picked = null,
+    picked,
     onCreated,
     onOpenProject,
     onClose,
 }: {
     /** A folder already picked, as a folder given on the command line: the dialog starts on it. */
-    picked?: FolderChoice | null;
+    picked: FolderChoice | null;
     /** The new project, now selected: show it. */
     onCreated: (projectId: string) => void;
     /** Shows the project the folder picked already is. */

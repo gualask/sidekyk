@@ -3,14 +3,14 @@ import { useTranslation } from '@/shared/i18n';
 import { diagramUrl } from '../../../../domain/preview/diagram';
 import type { DrawnDiagram, InvalidDiagram } from '../../../../domain/project-folder.types';
 
-/** A drawn diagram as an image, at its own size unless `className` says otherwise. */
+/** A drawn diagram as an image; its size comes from `className` and `style`, else it is its own. */
 export function DiagramImage({
     diagram,
     className,
     style,
 }: {
     diagram: DrawnDiagram;
-    className?: string;
+    className: string;
     style?: CSSProperties;
 }) {
     const i18n = useTranslation();

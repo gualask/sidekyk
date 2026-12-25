@@ -6,7 +6,7 @@ import type { FileFinder } from '../../../application/find';
 import { useProjectFolderSettings } from '../../../application/project-folder-settings';
 import type { CopySource } from '../../../domain/diff/copied';
 import type { DiffHunk } from '../../../domain/diff/diff-parser';
-import { type DiffRow, rowsOfLines } from '../../../domain/diff/diff-rows';
+import { type DiffRow, rowOfLine, rowsOfLines } from '../../../domain/diff/diff-rows';
 import type { FileLines } from '../../../domain/targets';
 import type { FileSyntax } from '../../../domain/text/syntax';
 import { diffLayout, FIND_BAR_SPACE, hunkAsked } from '../diff/diff-layout';
@@ -36,13 +36,6 @@ export function Notice({ children }: { children: ReactNode }) {
     );
 }
 
-/** The row of a file's line: the first at or past it; null for none. */
-function rowOfLine(rows: readonly DiffRow[], line: number | null): number | null {
-    if (line === null) return null;
-    const index = rows.findIndex((row) => row.kind === 'line' && (row.line.newNumber ?? 0) >= line);
-    return index < 0 ? null : index;
-}
-
 /**
  * The viewer, the same for a diff, a whole file with its changes and a file's text: its rows, of
  * which only those on screen render, then what it has to say (`children`), and in the panel's
@@ -59,8 +52,8 @@ export function Pane({
     hunks,
     widest,
     openOn,
-    openOnLine = null,
-    marked = null,
+    openOnLine,
+    marked,
     linesAbove,
     finder,
     syntax,
@@ -79,9 +72,9 @@ export function Pane({
     /** The hunk to open on; the first if null. */
     openOn: number | null;
     /** A file's line to open on instead, its preview's place. */
-    openOnLine?: number | null;
+    openOnLine: number | null;
     /** A file's lines marked, by their numbers now: those a note names. */
-    marked?: FileLines | null;
+    marked: FileLines | null;
     /** Lines left above that hunk, so it shows where it sits. */
     linesAbove: number;
     finder: FileFinder;
@@ -120,12 +113,15 @@ export function Pane({
         uncolored,
         findBar: find,
     });
-    const { matches, index, stepMatch } = useFindReading(find, rows);
+    const { matches, index, goneTo, stepMatch } = useFindReading(find, rows);
     const field = useRef<HTMLInputElement>(null);
     usePaneKeys({ finder, field, reader, onPastEnd });
 
     const topSpace = find ? FIND_BAR_SPACE : 0;
-    const openOnRow = useMemo(() => rowOfLine(rows, openOnLine), [rows, openOnLine]);
+    const openOnRow = useMemo(
+        () => (openOnLine === null ? null : rowOfLine(rows, openOnLine)),
+        [rows, openOnLine],
+    );
     const markedRows = useMemo(() => (marked ? rowsOfLines(rows, marked) : null), [rows, marked]);
     return (
         <div className="flex h-full flex-col">
@@ -154,7 +150,7 @@ export function Pane({
                             wrapper ? 'overflow-x-hidden' : 'overflow-x-auto'
                         }`}
                     >
-                        {scrollElement && rows.length > 0 ? (
+                        {scrollElement && wrapper !== undefined && rows.length > 0 ? (
                             <DiffList
                                 source={source}
                                 rows={rows}
@@ -170,7 +166,9 @@ export function Pane({
                                 current={current}
                                 onCurrent={setStepped}
                                 found={
-                                    find && matches.length > 0 ? { matches, current: index } : null
+                                    find && matches.length > 0
+                                        ? { matches, current: index, goneTo }
+                                        : null
                                 }
                                 topSpace={topSpace}
                                 syntax={syntax}

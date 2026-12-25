@@ -18,8 +18,8 @@ use crate::project_folder::domain::{
 use crate::project_folder::domain::{
     load_file_content, load_file_stamp, load_file_tree, load_folder_size, load_ignored_directory,
     load_image, load_recent_files, repository_name, resolve_repository, Changed, DiskChange,
-    FileContent, FolderAdded, FolderInfo, FolderWatcher, Hiding, IgnoredPaths, PerFolderWatch,
-    TreeEntry, Visible, Watch, WatchedFolders, MAX_IMAGE_BYTES,
+    FileContent, FolderInfo, FolderWatcher, Hiding, IgnoredPaths, PerFolderWatch, TreeEntry,
+    Visible, Watch, WatchedFolders, MAX_IMAGE_BYTES,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
@@ -1670,13 +1670,13 @@ impl RecordingFolders {
 }
 
 impl PerFolderWatch for RecordingFolders {
-    fn add(&self, folder: &Path) -> FolderAdded {
+    fn add(&self, folder: &Path) -> bool {
         let mut added = self.added.lock().unwrap();
         if added.len() == self.limit {
-            return FolderAdded::Full;
+            return false;
         }
         added.push(folder.to_path_buf());
-        FolderAdded::Watched
+        true
     }
 }
 
@@ -1743,18 +1743,24 @@ fn the_folders_watched_are_those_git_does_not_ignore_and_the_git_dir_s_that_coun
     assert_eq!(times("new"), 1);
     assert_eq!(times("new/deep"), 1);
     assert_eq!(times("new/node_modules"), 0);
-    // removed, then made again: watched again, as its watches went with it
+    // put in the place of the one there, all in one batch, which names it and what it holds: its
+    // watches went with the one before
     std::fs::remove_dir_all(root.join("new")).unwrap();
-    folders.add_created(&backend, &[Path::new("new")]);
     write(root, "new/deep/c.ts", "");
-    folders.add_created(&backend, &[Path::new("new")]);
-    assert_eq!(times("new/deep"), 2);
+    let batch = ["new/deep", "new", "new/deep/c.ts"].map(Path::new);
+    folders.add_created(&backend, &batch);
+    assert_eq!(times("new"), 2);
+    assert_eq!(times("new/deep"), 2, "walked once, from the folder above");
+
+    // a branch whose name has a folder
+    git(root, &["branch", "feat/x"]);
+    folders.watch_git_dir(&backend);
+    assert_eq!(times(".git/refs/heads/feat"), 1);
 
     // the rules changed while nobody looked
     write(root, ".gitignore", "node_modules/\n");
     folders.add_missed(&backend, &[root.join(".gitignore")]);
     assert_eq!(times("target/debug"), 1);
-    assert_eq!(times("src"), 1);
 }
 
 #[test]
@@ -1784,10 +1790,7 @@ fn folder_by_folder_a_new_folder_is_watched_and_ignored_ones_never_are() {
     let dir = scratch_repo();
     write(dir.path(), ".gitignore", "build/\n");
     std::fs::create_dir(dir.path().join("build")).unwrap();
-    let repositories = LocalFolders::new(
-        Arc::new(LocalFolderBackend::default()),
-        Arc::new(LocalFolderWatcher::per_folder()),
-    );
+    let repositories = watching_each_folder();
     let info = repositories.resolve(dir.path()).unwrap();
     let root = Path::new(&info.root);
     let received = watch_on_screen(&repositories, &info);
@@ -1815,6 +1818,101 @@ fn folder_by_folder_a_new_folder_is_watched_and_ignored_ones_never_are() {
         std::thread::sleep(Duration::from_millis(100));
     }
     written_and_told(&received, root, "later/inner/y.ts");
+    repositories.watch(None, Box::new(|_| {}));
+}
+
+/// `LocalFolders` watching one folder at a time, as on Linux.
+fn watching_each_folder() -> Arc<LocalFolders> {
+    LocalFolders::new(
+        Arc::new(LocalFolderBackend::default()),
+        Arc::new(LocalFolderWatcher::per_folder()),
+    )
+}
+
+#[test]
+fn folder_by_folder_one_replaced_or_made_by_a_branch_goes_on_telling() {
+    let dir = scratch_repo();
+    let repositories = watching_each_folder();
+    let info = repositories.resolve(dir.path()).unwrap();
+    let root = Path::new(&info.root);
+    let received = watch_on_screen(&repositories, &info);
+    settle(&received);
+
+    // as a build that empties its folder, or a checkout: gone and back within one batch
+    std::fs::remove_dir_all(root.join("src")).unwrap();
+    write(root, "src/deep/a.ts", "");
+    settle(&received);
+    write(root, "src/deep/a.ts", "x\n");
+    let event = received.recv_timeout(DEADLINE).unwrap();
+    let paths = event.paths.unwrap_or_default();
+    assert!(
+        paths.iter().any(|path| path == "src/deep/a.ts"),
+        "{paths:?}"
+    );
+    settle(&received);
+
+    // the commits of a branch checked out elsewhere change only its ref
+    let moved = |branch: &str, to: &str| {
+        git(root, &["branch", "-f", branch, to]);
+        let event = received.recv_timeout(DEADLINE).unwrap();
+        assert!(event.git_dir, "{event:?}");
+        settle(&received);
+    };
+    git(root, &["commit", "-q", "--allow-empty", "-m", "second"]);
+    settle(&received);
+    moved("feat/x", "HEAD~1");
+    moved("feat/x", "HEAD");
+    // made while hidden, moved once the window shows
+    repositories.set_visible(false);
+    git(root, &["branch", "fix/y", "HEAD~1"]);
+    let started = Instant::now();
+    while repositories.set_visible(true).is_none() {
+        repositories.set_visible(false);
+        assert!(started.elapsed() < DEADLINE, "the branch was never marked");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    settle(&received);
+    moved("fix/y", "HEAD");
+    repositories.watch(None, Box::new(|_| {}));
+}
+
+#[test]
+fn a_folder_back_after_it_was_missing_is_watched_as_it_reads_or_the_window_shows() {
+    missing_folder_watched(LocalFolders::new(
+        Arc::new(LocalFolderBackend::default()),
+        Arc::new(LocalFolderWatcher::default()),
+    ));
+}
+
+#[test]
+fn a_folder_back_after_it_was_missing_is_watched_one_folder_at_a_time_as_on_linux() {
+    missing_folder_watched(watching_each_folder());
+}
+
+fn missing_folder_watched(repositories: Arc<LocalFolders>) {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().canonicalize().unwrap();
+    let root = base.join("vault");
+    std::fs::create_dir(&root).unwrap();
+    let info = repositories.resolve(&root).unwrap();
+    std::fs::remove_dir(&root).unwrap();
+
+    // missing as it is opened, back as the window shows
+    let received = watch_on_screen(&repositories, &info);
+    repositories.set_visible(false);
+    write(&root, "a.md", "");
+    repositories.set_visible(true);
+    written_and_told(&received, &root, "a.md");
+    settle(&received);
+
+    // it goes while on screen, then it is back and the user asks for it again
+    std::fs::remove_dir_all(&root).unwrap();
+    settle(&received);
+    assert!(repositories.folder_kind(&info).is_err());
+    write(&root, "notes/b.md", "");
+    settle(&received);
+    assert_eq!(repositories.folder_kind(&info).unwrap(), FolderKind::Plain);
+    written_and_told(&received, &root, "notes/b.md");
     repositories.watch(None, Box::new(|_| {}));
 }
 

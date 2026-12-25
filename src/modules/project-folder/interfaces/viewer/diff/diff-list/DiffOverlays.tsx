@@ -2,6 +2,7 @@ import { IconCheck, IconCopy, IconCopyOff } from '@tabler/icons-react';
 import { useTranslation } from '@/shared/i18n';
 import type { CopyState } from '@/shared/ui/hooks/use-copy-to-clipboard';
 import { BRACKET_WIDTH, type DiffLayout, type Span, spanBox } from '../diff-layout';
+import { type Target, targetSpan } from '../diff-target';
 import type { Flash } from './use-row-copy';
 
 /**
@@ -16,15 +17,16 @@ export function HunkBrackets({
 }: {
     layout: DiffLayout;
     brackets: readonly { hunk: number; lines: Span }[];
-    /** The hunk a click would copy; -1 for none. */
-    hovered: number;
+    /** What a click would copy, under the pointer. */
+    hovered: Target | null;
 }) {
+    const hoveredHunk = hovered?.kind === 'hunk' ? hovered.hunk : null;
     return brackets.map(({ hunk, lines }) => (
         <div
             key={hunk}
             aria-hidden
             className={`pointer-events-none absolute left-0 ${
-                hunk === hovered ? 'text-ui-accent' : 'text-ui-text-muted opacity-50'
+                hunk === hoveredHunk ? 'text-ui-accent' : 'text-ui-text-muted opacity-50'
             }`}
             style={{ ...spanBox(layout, lines), width: BRACKET_WIDTH }}
         >
@@ -34,6 +36,34 @@ export function HunkBrackets({
             ) : null}
         </div>
     ));
+}
+
+/** The rows marked, as long as they are asked for: the lines a note names. */
+export function MarkedRows({ layout, span }: { layout: DiffLayout; span: Span }) {
+    return (
+        <div
+            aria-hidden
+            className="pointer-events-none absolute left-0 w-full border-l-2 border-ui-accent bg-ui-accent/10"
+            style={spanBox(layout, span)}
+        />
+    );
+}
+
+/** What a click would copy, under the pointer, lit up lightly, as a button would be. */
+export function HoveredTarget({ layout, target }: { layout: DiffLayout; target: Target }) {
+    const span = targetSpan(layout, target);
+    if (!span) return null;
+    return (
+        <div
+            aria-hidden
+            className={`pointer-events-none absolute left-0 w-full ring-1 ring-inset ${
+                target.kind === 'hunk'
+                    ? 'bg-ui-accent/8 ring-ui-accent'
+                    : 'bg-ui-accent/6 ring-ui-accent-muted/50'
+            }`}
+            style={spanBox(layout, span)}
+        />
+    );
 }
 
 /** What was copied flashing, and a chip at its top right saying what it was, or that it failed. */

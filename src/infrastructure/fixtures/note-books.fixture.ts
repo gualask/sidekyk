@@ -67,6 +67,14 @@ export function replace(book: Book, put: Note) {
     book.notes = [...book.notes.filter((n) => n.id !== put.id), { ...put }];
 }
 
+/** `was`, moved to `book`, as it goes back where it was: as the backend's `sent_back`. */
+export function sentBack(book: Book, was: Note, reopened: boolean): Note {
+    const now = book.notes.find((n) => n.id === was.id);
+    if (!now) return was;
+    const { list, position } = was;
+    return { ...now, list, position, done: reopened ? was.done : now.done };
+}
+
 export function takeOut(book: Book, id: string) {
     book.notes = book.notes.filter((n) => n.id !== id);
 }

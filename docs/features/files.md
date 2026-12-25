@@ -16,8 +16,8 @@ it.
   fit.
 - A repository's view and filter: one choice for the app, in the settings (`repositoryView`:
   `list` for Git, `tree` for Files; `onlyChanged`), changed only from the panel; first run Files,
-  the whole tree (the filter off: the changes have their view). A folder without git: its view
-  per project for the session, Files first.
+  the whole tree (the filter off: the changes have their view). A folder without git: its own view
+  for the session, Files first.
 - Tree as VS Code's: folders first, compact folders, change colors (amber, green new; a file takes
   its working tree's change, a folder the strongest inside) with words in the tooltip, never a
   horizontal scrollbar; collapse-all. No staging mark: the list tells the area.
@@ -25,7 +25,7 @@ it.
   holding them; a folder holding only deletions takes the modified color.
 - Filter on: only the changed files and the folders above them, compacted as in the whole tree;
   ignored entries and a large folder's count of the rest hidden; a clean repository says "No
-  changes". The folders holding changes open as the project's tree first shows in the session and
+  changes". The folders holding changes open as the folder's tree first shows in the session and
   as the filter turns on; otherwise each keeps its state across the filter.
 - What the rules hide shows dimmed, as in VS Code (`--ui-text-muted`, "ignored" in the tooltip).
   An opened ignored folder lists what it holds, all dimmed, no compact folders (that would read
@@ -33,6 +33,10 @@ it.
   leave them out, as VS Code's search does.
 - In the list a file moved to (`j`/`k`) is the one shown; in the tree and Recent a click, `Space`
   or `↵` opens it.
+- Only the user changes the file shown, whatever an agent does meanwhile: one picked stays as it
+  is staged, in its view and on the place read, and once committed, then an untouched file. Until
+  one is picked it is the first change, which stays as others come before it. The row selected
+  stays in view as rows come and go around it; a list scrolled away from it stays where it is.
 - One selection across views, as VS Code's explorer follows the editor: the list selects the
   file, the tree reveals it (a deleted one too), Recent selects it; switching view keeps it,
   revealed in the view switched to. A file picked in the tree opens its working tree's diff when staged and
@@ -79,8 +83,11 @@ it.
 - The viewer's header is Files' own row, the panes' `FileHeader` put in it through a portal; it
   shows only while a file is shown (`:empty` hides it). The sidebar's head and it share a height
   (`HEAD_ROW`), so they line up. The segments are `shared/ui/Segments.tsx`, the viewer's too.
-- Selection (`domain/selection.ts`, one per project, kept for the session): a changed file by key,
-  or a path shown as a change while it is one, the first in the list's order (`changeOf`).
+- Selection (`domain/selection.ts`, one per folder, kept for the session): none picked yet
+  (`first`, with the change shown so far), a change in its area, or a path, shown as a change while
+  it is one. A change that left its area shows in the one it is in, the first in the list's order
+  (`changeOf`), under the key it was picked with (`changeKey`), which its view and the list's
+  scroll follow (`useVirtualRows`).
 
 ## Decisions
 

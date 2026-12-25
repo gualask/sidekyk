@@ -1,16 +1,14 @@
 import { IconChevronDown } from '@tabler/icons-react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import type { NoteActions } from '../../application/note-actions/note-actions';
 import { doneNotes, openNotes } from '../../domain/notes';
 import type { Note, NoteList, ProjectNotes } from '../../domain/notes.types';
 import { Composer } from '../composer/Composer';
-import { useColumnImages } from '../use-image-drops';
 import { CardRows } from './CardRows';
 import { NoteCard } from './note-card/NoteCard';
 import type { NoteOrder } from './note-card/NoteMenu';
-import { useCardRows } from './use-card-rows';
-import { useCardStates } from './use-card-states';
+import { useCardColumn } from './use-card-column';
 import { useRevealedNote } from './use-revealed-note';
 
 /** A note's row (its place among the open ones; -1 when done), or the done ones' toggle. */
@@ -50,30 +48,20 @@ export function NoteCards({
     onMove: (note: Note) => void;
 }) {
     const [showDone, setShowDone] = useState(false);
-    const { cardState, edit } = useCardStates(book);
-    const box = useRef<HTMLDivElement>(null);
     const { t } = useTranslation();
 
     const open = useMemo(() => openNotes(notes.notes, list.id), [notes.notes, list.id]);
     const done = useMemo(() => doneNotes(notes.notes, list.id), [notes.notes, list.id]);
     const items = useMemo(() => cardItems(open, done, showDone), [open, done, showDone]);
 
-    const rows = useCardRows(items.length, (index) => {
-        const item = items[index];
-        return item.kind === 'note' ? item.note.id : 'done';
-    });
-    const { virtualizer } = rows;
-    const images = useColumnImages({
-        root: box,
+    const { box, rows, composer, cardOf } = useCardColumn({
         book,
         actions,
         list: list.id,
-        onAdded: (note) => {
-            virtualizer.scrollToOffset(0);
-            // a note of images alone opens, for its text
-            if (note.text === '') edit(note.id);
-        },
+        count: items.length,
+        rowKey: (index) => itemKey(items[index]),
     });
+    const { virtualizer } = rows;
 
     // the note brought into view, lit up for a moment; a done one unfolds its group first
     const flash = useRevealedNote({
@@ -85,7 +73,6 @@ export function NoteCards({
         onRevealed,
     });
 
-    const empty = open.length === 0 && done.length === 0;
     /** An open note among others moves to the top, or starts the reorder mode on it. */
     const orderOf = (item: NoteItem): NoteOrder | null =>
         item.index < 0 || open.length < 2
@@ -93,7 +80,7 @@ export function NoteCards({
             : {
                   top: item.index === 0,
                   moveToTop: () => {
-                      void actions.place(item.note, list.id, 0);
+                      actions.place(item.note, list.id, 0);
                       virtualizer.scrollToOffset(0);
                   },
                   reorder: () => onReorder(item.note.id),
@@ -102,14 +89,12 @@ export function NoteCards({
     return (
         <div ref={box} className="flex h-full min-w-0 flex-1 flex-col">
             <Composer
-                book={book}
-                list={list.id}
+                {...composer}
                 focus={focusComposer}
                 onFocused={onComposerFocused}
                 placeholder={t('notes.composer')}
                 label={t('notes.newNoteIn', { list: list.name })}
-                hint={empty ? t('notes.composerHint') : null}
-                {...images.composer}
+                hint={items.length === 0 ? t('notes.composerHint') : null}
             />
             <CardRows rows={rows}>
                 {(index) => {
@@ -122,15 +107,11 @@ export function NoteCards({
                         />
                     ) : (
                         <NoteCard
-                            book={book}
-                            note={item.note}
+                            {...cardOf(item.note)}
                             flash={flash === item.note.id}
-                            actions={actions}
-                            {...cardState(item.note)}
                             onDone={(done) => void actions.setDone(item.note, done)}
                             order={orderOf(item)}
                             onMove={() => onMove(item.note)}
-                            dropping={images.overCard === item.note.id}
                         />
                     );
                 }}
@@ -146,6 +127,11 @@ function cardItems(open: readonly Note[], done: readonly Note[], showDone: boole
     rows.push({ kind: 'done', count: done.length });
     if (showDone) rows.push(...done.map((note): Item => ({ kind: 'note', note, index: -1 })));
     return rows;
+}
+
+/** What names a row, so that a card keeps its place as others come and go. */
+function itemKey(item: Item): string {
+    return item.kind === 'note' ? item.note.id : 'done';
 }
 
 /** "Done (n)", which folds or unfolds the done notes. */

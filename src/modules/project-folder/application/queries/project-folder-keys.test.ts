@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FileDiffRequest } from '../../domain/project-folder.types';
 import {
-    commitKeys,
     folderOfKey,
     ignoredChangeTouches,
     projectFolderKeys,
@@ -104,15 +103,5 @@ describe('folderOfKey', () => {
         expect(folderOfKey(projectFolderKeys.formatting('p'))).toBeNull();
         expect(folderOfKey(projectFolderKeys.blob('p', 'abc'))).toBeNull();
         expect(folderOfKey(projectFolderKeys.all)).toBeNull();
-    });
-});
-
-describe('a query not asked for yet', () => {
-    it('has a key of its own, kept apart from the other queries of its folder', () => {
-        expect(projectFolderKeys.unasked('p', 'diff')).not.toEqual(
-            projectFolderKeys.unasked('p', 'file'),
-        );
-        expect(commitKeys.unasked('p', 'files')).not.toEqual(commitKeys.unasked('p', 'diff'));
-        expect(folderOfKey(projectFolderKeys.unasked('p', 'file'))).toBe('p');
     });
 });

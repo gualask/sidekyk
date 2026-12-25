@@ -2,7 +2,7 @@ import { IconChevronRight } from '@tabler/icons-react';
 import { CHANGE_MARK_TONE, CHANGE_MARK_WORD, type ChangeMark } from '@/shared/git/change-mark';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import type { TreeRow } from '../../../domain/tree/file-tree';
-import { LIST_MORE } from '../../lists/list-styles';
+import { LIST_MONO, LIST_MORE } from '../../lists/list-styles';
 import { useVirtualRows } from '../../lists/use-virtual-rows';
 import { VirtualItems } from '../../lists/VirtualItems';
 import {
@@ -53,7 +53,7 @@ function Name({ row }: { row: NamedRow }) {
 }
 
 /**
- * The files of a project as a tree, folders first, of which only the rows on screen render. A
+ * The files of a folder as a tree, folders first, of which only the rows on screen render. A
  * change colors a name as in VS Code, with no letter or mark, a deleted file struck through in its
  * folder, and an ignored entry is dimmed; the tooltip says it in words. A row that does not fit
  * ends in "…", its path in the tooltip.
@@ -77,7 +77,7 @@ export function FileTree({
         count: rows.length,
         size: () => TREE_ROW_HEIGHT,
         padding: 4,
-        selectedIndex,
+        selected: { key: selected, index: selectedIndex },
     });
 
     return (
@@ -86,7 +86,7 @@ export function FileTree({
             data-rows
             role="tree"
             aria-label={label}
-            className="h-full overflow-y-auto overflow-x-hidden font-mono text-[12.5px]"
+            className={`h-full overflow-y-auto overflow-x-hidden ${LIST_MONO}`}
         >
             <VirtualItems virtualizer={virtualizer}>
                 {(index) => {
@@ -147,7 +147,7 @@ function TreeItem({
             aria-selected={selected}
             title={title}
             onClick={onClick}
-            className={`flex h-[22px] w-full items-center text-left ${
+            className={`flex h-full w-full items-center text-left ${
                 selected ? 'bg-ui-accent-soft' : 'hover:bg-ui-surface-hover'
             }`}
             style={{ paddingLeft: indent, paddingRight: TREE_PADDING_RIGHT }}

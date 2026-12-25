@@ -66,7 +66,7 @@ impl NotesStore {
         id: &str,
         done: bool,
     ) -> anyhow::Result<Note> {
-        project_only(book, "done")?;
+        anyhow::ensure!(book.has_done(), "the Inbox has no done");
         self.change(storage, book, |notes| notes.set_done(id, done, now()))
     }
 
@@ -112,20 +112,19 @@ impl NotesStore {
         to: &Book,
         list: ListTarget,
     ) -> anyhow::Result<MovedNote> {
-        let reopen = matches!(to, Book::Inbox);
-        if reopen {
-            anyhow::ensure!(list == ListTarget::Open, "the Inbox has one list");
+        if list != ListTarget::Open {
+            project_only(to, "lists")?;
         }
         let note = if from.key() == to.key() {
             self.change(storage, from, |notes| {
                 let note = notes.find(id)?.clone();
-                notes.receive(note, list, new_list_id(notes), reopen)
+                notes.receive(note, list, new_list_id(notes), to.has_done())
             })?
         } else {
             self.exchange(storage, from, to, |giving, taking| {
                 let note = giving.find(id)?.clone();
                 let new_list = new_list_id(taking);
-                let (note, took) = taking.receive(note, list, new_list, reopen)?;
+                let (note, took) = taking.receive(note, list, new_list, to.has_done())?;
                 Ok((note, giving.take_out(id), took))
             })?
         };
@@ -135,7 +134,8 @@ impl NotesStore {
         })
     }
 
-    /// Puts a moved note back in `home` as `original` was, and takes it out of `at` (undo).
+    /// Puts a moved note back in the list and place `original` had in `home`, as it is by then
+    /// (`sent_back`), and takes it out of `at` (undo).
     pub fn unmove_note(
         &self,
         storage: &dyn NotesStorage,
@@ -144,11 +144,13 @@ impl NotesStore {
         home: &Book,
     ) -> anyhow::Result<Note> {
         if at.key() == home.key() {
-            return self.restore_note(storage, home, original);
+            return self.change(storage, home, |notes| {
+                notes.restore(notes.sent_back(original, at.has_done()))
+            });
         }
         let id = original.id.clone();
         self.exchange(storage, at, home, |giving, taking| {
-            let (note, took) = taking.restore(original)?;
+            let (note, took) = taking.restore(giving.sent_back(original, at.has_done()))?;
             Ok((note, giving.take_out(&id), took))
         })
     }
@@ -301,6 +303,43 @@ mod tests {
         assert_eq!(texts(&store, &storage, &shop(), &general), ["a", "b", "c"]);
         assert!(store.notes(&storage, &docs()).unwrap().notes.is_empty());
         assert_eq!(moved.to, "/dev/docs");
+    }
+
+    #[test]
+    fn an_undone_move_keeps_what_was_written_since() {
+        let storage = MemoryStorage::default();
+        let store = NotesStore::default();
+        let general = store.notes(&storage, &shop()).unwrap().open_list;
+        let id = store
+            .add_note(&storage, &shop(), &general, "a".into())
+            .unwrap()
+            .id;
+        // the Inbox opens it: it goes back done
+        let was = store.set_note_done(&storage, &shop(), &id, true).unwrap();
+        let release = ListTarget::New {
+            name: "Release".into(),
+        };
+        for (to, list) in [
+            (Book::Inbox, ListTarget::Open),
+            (docs(), ListTarget::Open),
+            (shop(), release),
+        ] {
+            store.move_note(&storage, &shop(), &id, &to, list).unwrap();
+            let text = format!("a, then in {}", to.key());
+            let now = store
+                .set_note_text(&storage, &to, &id, text.clone())
+                .unwrap();
+            let back = store
+                .unmove_note(&storage, &to, was.clone(), &shop())
+                .unwrap();
+            let expected = Note {
+                text,
+                edited: now.edited,
+                ..was.clone()
+            };
+            assert_eq!(back, expected);
+            assert_eq!(store.notes(&storage, &shop()).unwrap().notes, [back]);
+        }
     }
 
     #[test]

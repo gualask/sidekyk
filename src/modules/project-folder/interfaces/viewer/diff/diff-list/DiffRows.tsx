@@ -7,6 +7,7 @@ import { type LineSpans, textParts } from '../../../../domain/text/syntax';
 import { TONE_CLASS } from '../../text/syntax-tones';
 import {
     BRACKET_WIDTH,
+    HUNK_ROW_HEIGHT,
     LINE_ROW_HEIGHT,
     NUMBER_WIDTH,
     SIGN_WIDTH,
@@ -89,12 +90,13 @@ export function HunkHeaderRow({
             type="button"
             onClick={onCopy}
             title={t('view.copyHunk')}
-            className={`flex h-6 w-full cursor-pointer items-center gap-3 bg-ui-diff-hunk-bg px-4 text-left text-ui-diff-hunk-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent-muted focus-visible:ring-inset ${
+            className={`flex w-full cursor-pointer items-center gap-3 bg-ui-diff-hunk-bg px-4 text-left text-ui-diff-hunk-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent-muted focus-visible:ring-inset ${
                 first ? '' : 'border-t border-ui-border'
             }`}
+            style={{ height: HUNK_ROW_HEIGHT }}
         >
             {/* cut at the edge while lines wrap; otherwise the list is as wide as the widest */}
-            <span className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
+            <span data-part="text" className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
                 {hunk.header}
             </span>
         </button>
@@ -187,7 +189,8 @@ function tonedPart(
 /**
  * A line, its number and sign in the gutter (`data-part="gutter"`, which a click turns into a
  * copy of the whole hunk): its number in the file now, or for a removed line where it was, as a
- * copy names it. Its text in its syntax colors, if read; `found` marks the text looked for in it.
+ * copy names it. Its text (`data-part="text"`, where a selection's ends are placed) in its syntax
+ * colors, if read; `found` marks the text looked for in it.
  * While long lines wrap, `wrap` says where its rows start; the gutter runs along all of them.
  * Rendered again only when what it shows changes: a scroll leaves the rows already on screen as
  * they are, and a new width the lines that fit it (they share one `LineBreaks`).
@@ -199,9 +202,9 @@ export const DiffLineRow = memo(function DiffLineRow({
     wrap,
 }: {
     line: DiffLine;
-    colors?: LineSpans | undefined;
-    found?: LineFound | undefined;
-    wrap?: LineBreaks | undefined;
+    colors: LineSpans | undefined;
+    found: LineFound | undefined;
+    wrap: LineBreaks | undefined;
 }) {
     const gutter = `shrink-0 select-none ${GUTTER_TONE[line.kind]}`;
     const rows = (wrap?.breaks.length ?? 0) + 1;
@@ -227,6 +230,7 @@ export const DiffLineRow = memo(function DiffLineRow({
             </span>
             {/* wrapped, the spaces hanging past the edge are cut, not scrolled to */}
             <span
+                data-part="text"
                 className={`flex-1 whitespace-pre ${wrap ? 'min-w-0 overflow-hidden' : ''} ${
                     line.kind === 'note' ? '' : 'text-ui-syntax-text'
                 }`}

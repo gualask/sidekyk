@@ -1,7 +1,7 @@
 import { IconX } from '@tabler/icons-react';
 import { type MessageKey, type Translator, useTranslation } from '@/shared/i18n';
 import { withKeys } from '@/shared/platform/keys';
-import { MACOS } from '@/shared/platform/macos';
+import { MACOS } from '@/shared/platform/system';
 import { useWindowKeys } from '@/shared/ui/hooks/use-window-keys';
 import { KeyCap } from '@/shared/ui/KeyCaps';
 import { isKeyTaken } from '@/shared/ui/keys';

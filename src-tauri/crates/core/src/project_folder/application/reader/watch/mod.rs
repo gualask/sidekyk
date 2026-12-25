@@ -1,19 +1,21 @@
 //! The project's folder on screen, watched: its watcher started, and started again when the folder
-//! becomes a repository or stops being one. What a batch means is `batch`'s; what is kept while
-//! nobody looks, `visibility`'s.
+//! becomes a repository or stops being one. What is watched is `folder`'s; what a batch means,
+//! `batch`'s; what is kept while nobody looks, `visibility`'s.
+
+mod batch;
+mod folder;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use super::batch::{Filter, Watching};
 use super::visibility::MissedPaths;
 use super::{LocalFolders, OnChange, WatchTurn};
 use crate::project_folder::domain::{
-    folder_kind, resolve_repository, Changed, DiskChange, FolderBackend, FolderChanges, FolderInfo,
-    FolderKind, Hiding, IgnoredPaths, PerFolderWatch, Watch, WatchedFolders,
+    folder_kind, Changed, DiskChange, FolderInfo, Hiding, PerFolderWatch, Watch, WatchedFolders,
 };
 use crate::shared::sync::lock;
+use folder::watched_folder;
 
 /// What gets each change of the folder watched, kept to watch it again when its kind changes.
 type SharedOnChange = Arc<dyn Fn(DiskChange) + Send + Sync>;
@@ -56,6 +58,7 @@ impl LocalFolders {
         }
         let Some(root) = root else {
             *watched = None;
+            self.unwatched.store(false, Ordering::Relaxed);
             return;
         };
         self.watch_anew(&mut watched, root, Arc::from(on_change));
@@ -79,6 +82,7 @@ impl LocalFolders {
                 None
             }
         };
+        self.unwatched.store(watch.is_none(), Ordering::Relaxed);
         *watched = Some(Watched {
             root: root.to_string(),
             on_change,
@@ -97,6 +101,30 @@ impl LocalFolders {
         for cached in lock(&self.trees).values_mut() {
             cached.forget();
         }
+    }
+
+    /// Watches the folder on screen again when it has no watch (`unwatched`) and is there: as the
+    /// window shows, and as a folder's kind reads, which the user asks for again once the folder is
+    /// back or git installed. Off the caller's thread, which may be the app's main one.
+    pub(super) fn watch_again(&self) {
+        if !self.unwatched.load(Ordering::Relaxed) {
+            return;
+        }
+        let lost = "the folder on screen is not watched";
+        self.on_own_thread("watch-again", lost, |this| {
+            let mut watched = lock(&this.watched);
+            // another call did it, or another folder was put on screen
+            if !this.unwatched.load(Ordering::Relaxed) {
+                return;
+            }
+            let Some(folder) = watched.as_ref() else {
+                return;
+            };
+            let (root, on_change) = (folder.root.clone(), folder.on_change.clone());
+            if folder_kind(&*this.backend, Path::new(&root)).is_ok() {
+                this.watch_anew(&mut watched, &root, on_change);
+            }
+        });
     }
 
     /// The folder on screen became a repository, or stopped being one: it is watched again as the
@@ -168,30 +196,4 @@ impl LocalFolders {
         let mut folders = lock(&self.folders);
         *folders = Some(WatchedFolders::start(backend, watcher, folder, hiding));
     }
-}
-
-/// The folder at `root` as git, or the system for a folder without git, names it, and which of
-/// its changes show.
-fn watched_folder(backend: &dyn FolderBackend, root: &str) -> anyhow::Result<(Watching, Filter)> {
-    let (folder, git_dir, filter) = match folder_kind(backend, Path::new(root))? {
-        FolderKind::Repository => {
-            let resolved = resolve_repository(backend, Path::new(root))?;
-            let folder = PathBuf::from(resolved.info.root);
-            let filter = Filter::Git(IgnoredPaths::new(folder.clone()));
-            (folder, Some(resolved.git_dir), filter)
-        }
-        FolderKind::Plain => {
-            let folder = backend
-                .real_path(Path::new(root))
-                .unwrap_or_else(|| PathBuf::from(root));
-            let filter = Filter::Rules(FolderChanges::new(backend, folder.clone()));
-            (folder, None, filter)
-        }
-    };
-    let watched = Watching {
-        root: root.to_string(),
-        folder,
-        git_dir,
-    };
-    Ok((watched, filter))
 }

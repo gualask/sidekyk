@@ -8,14 +8,13 @@ import {
     useRef,
     useState,
 } from 'react';
-import { hasShortcutModifier } from '@/shared/platform/shortcut';
+import { hasModifier, hasShortcutModifier } from '@/shared/platform/shortcut';
 import {
     useNoteEntities,
     useNoteReferences,
     useOpenEntity,
 } from '../../application/note-references';
 import { type NoteEntity, nameable, typingAt, withSuggestion } from '../../domain/entities';
-import { autosize } from '../notes-layout';
 import { FileMenu, ReferenceLayer } from './ReferenceLayer';
 
 /** The files a note's `@` lists at most. */
@@ -96,7 +95,7 @@ export function useReferenceField({
             return true;
         }
         // `⌘↵` closes the note, `⇧Tab` leaves the field: only the plain keys pick
-        const plain = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+        const plain = !event.shiftKey && !hasModifier(event);
         if (plain && (event.key === 'Enter' || event.key === 'Tab')) {
             event.preventDefault();
             const file = listed[active];
@@ -115,7 +114,6 @@ export function useReferenceField({
     const optionId = (index: number) => `${listId}-${index}`;
 
     return {
-        entities,
         /** What the field takes, beside its own handlers. */
         field: {
             'aria-controls': listed.length > 0 ? listId : undefined,
@@ -186,7 +184,6 @@ function useCaretAfter(
         if (at === null || !field.current) return;
         caretAfter.current = null;
         field.current.setSelectionRange(at, at);
-        autosize(field.current);
         onCaret(at);
     });
     return (caret: number) => {

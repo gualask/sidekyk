@@ -73,7 +73,7 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
   relative import meets the rules of the `@/` path it names.
 - Panels: `PanelDefinition` and `PanelProps` (`shared/panels/panel.ts`): what a module gives the
   app, and what the app gives a panel, each field documented there. The panel remounts per
-  project and zoom; what must survive lives in `useSessionState`.
+  project, folder and zoom; what must survive lives in `useSessionState`.
 - Requests: a target is a change to what a level shows, never what it shows. Each field is state,
   written once into its one owner (the selection with its marked lines, the find bar, the open
   list), or an effect done once (open on a hunk or lines, bring a note into view, focus a field);
@@ -84,10 +84,10 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
   a zoom without target drops it. Kept as state, every mount would apply it again, over the
   user's choice.
 - State: no client store; projects, snapshots, summaries, diffs, tree folders, notes and settings
-  are TanStack Query caches, a project's keys starting with its id. Settings changed from the app
+  are TanStack Query caches, a folder's keys starting with its id. Settings changed from the app
   go through `useChangeSettings`, each change from the settings as they are then. UI state: level
-  and requests in `AppShell`, the row selected in `project-entry.ts`; per project, the selection,
-  open folders and row (session). Theme: the backend
+  and requests in `AppShell`, the row selected in `project-entry.ts`; by folder of a project, the
+  selection, open folders and row (session). Theme: the backend
   sets the window's, the page follows `prefers-color-scheme`.
 
 ## Logs

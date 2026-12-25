@@ -50,7 +50,7 @@ and the Move dialog: `notes.md`.
 - One window, one WebView: the main window's own page switches between a compact view (the note,
   or the capture window) and the layout, kept mounted and hidden (`CompactHost`,
   `notes/interfaces/note-box/QuickNote.tsx`). One owner for the window's views and their policies
-  (`desktop/application/compact_window.rs`: a stage `Off | Open { view, before, painted } | Restoring`): a way
+  (`desktop/application/compact_window/`: a stage `Off | Open { view, before, painted } | Restoring`): a way
   of showing the window closes the note but leaves the capture window in front; `⌘W` closes the
   note, and is the capture window's `Esc` (`closeAsked`). The note shares the Inbox
   field's logic (`useNoteDraft`) and drops (`useColumnImages`), and Move's destination field
@@ -64,24 +64,28 @@ and the Move dialog: `notes.md`.
   note back into the Inbox (a note written from another app is never lost), the box's deletes it;
   a failed move leaves it in the Inbox.
 - A hidden webview never paints, and a window shown before its page painted shows the frame
-  before it. So the backend (`desktop/application/compact_window.rs`) turns the window transparent
-  (`NSWindow.alphaValue` 0), changes its frame (`compact_frame.rs`) and shows it, then tells the
+  before it. So the backend (`compact_window/`) turns the window transparent
+  (`NSWindow.alphaValue` 0), changes its frame (`frame.rs`) and shows it, then tells the
   page (`compact-window`: `open`, the view and its size); the page, two animation frames later,
   says it painted (`compact_shown`) and the window turns opaque. Closing is the same the other
   way (`close_compact`, `close`, `compact_restored`); a layout put back while the window is
   hidden paints and turns opaque at its next show.
 - Before the note: shown, focused, frame, the app in front (`NSWorkspace.frontmostApplication`);
   where the window goes back is a pure function of them (`back_to`, tested). Behind another app:
-  that app is activated again (`NSRunningApplication`); hidden: `NSApp.hide`.
+  that app is activated again (`NSRunningApplication`); hidden: `NSApp.hide`. Frames are in
+  points, which macOS's displays share: Tauri's pixels are those of the display the window is on,
+  wrong on another of a different density.
 - A page loaded again (a crashed webview) forgets the note: frame back, opaque (`forget`), so the
   window never stays unseen.
 - A page that never says it painted (broken, its crash notice showing, or hung)
   leaves the window opaque 1.5 s after the note opened or closed (`PAINT_DEADLINE`, its own
   thread for that moment only): the page answers in 35-600 ms, and a window on screen and unseen
-  could not even show the crash notice's Reload. Each open or close has its own deadline, which
-  a later one or the page's answer makes moot.
-- The window's getters run before the state's lock: off the main thread a getter waits for it,
-  which a press holding the lock on the main thread would never answer.
+  could not even show the crash notice's Reload. Closed with the window hidden, the time counts
+  from its next focus: its page paints only then. Each open or close has its own deadline, which a
+  later one or the page's answer makes moot.
+- Nothing waits for the main thread while holding the state's lock, which that thread takes too (a
+  press, the page's answers): what it answers, the window's frame and the displays, is asked for
+  before.
 - System parts in `desktop/infrastructure/window/` (opacity, traffic lights, the app in front, the
   display under the pointer or a capture's); no new crate, five `objc2-app-kit` features.
 - The display is found by global points on macOS (`NSEvent.mouseLocation`, `CGDisplayBounds`):

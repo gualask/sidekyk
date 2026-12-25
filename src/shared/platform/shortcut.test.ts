@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasShortcutModifier, shortcutKey } from './shortcut';
+import { hasModifier, hasShortcutModifier, shortcutKey } from './shortcut';
 
 // tests run outside macOS's user agent: shortcuts take `Ctrl`
 describe('shortcuts off macOS', () => {
@@ -18,4 +18,12 @@ describe('shortcuts off macOS', () => {
         // AltGr comes as Ctrl+Alt, and types characters
         expect(key('[', { ctrlKey: true, altKey: true })).toBeNull();
     });
+});
+
+it('counts any of the three modifiers', () => {
+    const none = { metaKey: false, ctrlKey: false, altKey: false };
+    expect(hasModifier(none)).toBe(false);
+    for (const held of ['metaKey', 'ctrlKey', 'altKey']) {
+        expect(hasModifier({ ...none, [held]: true })).toBe(true);
+    }
 });

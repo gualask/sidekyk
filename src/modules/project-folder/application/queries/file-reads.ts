@@ -1,4 +1,5 @@
 import {
+    keepPreviousData,
     type QueryClient,
     type UseQueryResult,
     useQueries,
@@ -20,14 +21,13 @@ import { foldersToRead, pathsBelow } from '../../domain/tree/file-tree';
 import { type ProjectFolderPort, useProjectFolderPort } from '../project-folder.port';
 import { projectFolderKeys } from './project-folder-keys';
 
-export function useFileDiff(folderId: string, request: FileDiffRequest | null) {
+/** The diff of the file a view shows; the one of the area it left while the next one is read. */
+export function useFileDiff(folderId: string, request: FileDiffRequest) {
     const port = useProjectFolderPort();
     return useQuery({
-        queryKey: request
-            ? projectFolderKeys.diff(folderId, request)
-            : projectFolderKeys.unasked(folderId, 'diff'),
-        queryFn: () => (request ? port.getFileDiff(folderId, request) : null),
-        enabled: request !== null,
+        queryKey: projectFolderKeys.diff(folderId, request),
+        queryFn: () => port.getFileDiff(folderId, request),
+        placeholderData: keepPreviousData,
     });
 }
 
@@ -113,14 +113,11 @@ export function useRecentFiles(folderId: string, enabled: boolean) {
 }
 
 /** A file of the tree that did not change, as the Files panel shows it. */
-export function useFileContent(folderId: string, path: string | null) {
+export function useFileContent(folderId: string, path: string) {
     const port = useProjectFolderPort();
     return useQuery({
-        queryKey: path
-            ? projectFolderKeys.file(folderId, path)
-            : projectFolderKeys.unasked(folderId, 'file'),
-        queryFn: () => (path ? port.getFileContent(folderId, path) : null),
-        enabled: path !== null,
+        queryKey: projectFolderKeys.file(folderId, path),
+        queryFn: () => port.getFileContent(folderId, path),
     });
 }
 

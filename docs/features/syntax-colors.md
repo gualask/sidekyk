@@ -20,7 +20,8 @@ Both sides of a diff, and any file shown, colored from their whole versions.
   path before a rename) or the parent commit; its new side the worktree, index or commit.
 - syntect + two-face: grammar by file name, extension, then first line (`#!`). Theme items are 17
   tones, so syntect's scope matching folds scopes. Spans per line in UTF-16 offsets, touching ones
-  of one tone merged; each line carries `check` (FNV-1a of its UTF-16 units).
+  of one tone merged; each line carries `check` (FNV-1a of its UTF-16 units, but a final `\r`:
+  with `core.autocrlf` git's diff leaves out the one the file on disk has).
 - `ColorCache` (`cache.rs`): a thread of its own, started on the first text, idle on its channel;
   it alone holds the parser states (oniguruma regions cannot leave their thread). The last 4
   versions' lines are kept in a table callers read without it. Jobs run in order; one whose text

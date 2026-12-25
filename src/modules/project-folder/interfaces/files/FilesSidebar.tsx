@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { SidebarSplitter } from '@/shared/ui/SidebarSplitter';
 import { useSidebarWidth } from '@/shared/ui/sidebar-width';
 import { ZOOM_NAMES } from '@/shared/ui/zoom-transition';
@@ -12,7 +12,6 @@ import { FILES_SIDEBAR, FILES_SIDEBAR_WIDTH } from './sidebar-layout';
  * the projects' column into it.
  */
 export function FilesSidebar({
-    box,
     views,
     actions,
     fitting,
@@ -20,8 +19,6 @@ export function FilesSidebar({
     commits,
     children,
 }: {
-    /** The sidebar's element, which its edge measures. */
-    box: RefObject<HTMLElement | null>;
     /** The switch among the views, which names the sidebar. */
     views: ReactNode;
     /** The view's buttons, at the head's end. */
@@ -34,6 +31,7 @@ export function FilesSidebar({
     children: ReactNode;
 }) {
     const width = useSidebarWidth(FILES_SIDEBAR, FILES_SIDEBAR_WIDTH);
+    const box = useRef<HTMLElement>(null);
     return (
         <>
             <aside

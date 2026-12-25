@@ -44,8 +44,11 @@ export interface ParsedDiff {
     formattingLines: number;
 }
 
-/** `@@ -1,3 +1,4 @@ fn`, or `@@@ -1,3 -1,3 +1,4 @@@` for a combined (conflict) diff. */
-const HUNK_HEADER = /^(@{2,}) (.+?) \1(?: (.*))?$/;
+/**
+ * `@@ -1,3 +1,4 @@ fn`, or `@@@ -1,3 -1,3 +1,4 @@@` for a combined (conflict) diff. What git names
+ * after it is the file's text, which may hold a character `.` stops at (a lone `\r`).
+ */
+const HUNK_HEADER = /^(@{2,}) (.+?) \1(?: (.*))?$/s;
 
 function parseRange(range: string): { start: number; lines: number } {
     const [start = '0', lines = '1'] = range.slice(1).split(',');
@@ -154,8 +157,16 @@ function pairTexts(old: DiffLine, line: DiffLine) {
     line.pairedText = old.text;
 }
 
+/** A hunk being read: its prefix columns, one per parent, and its next line's number on each side. */
+interface OpenHunk {
+    hunk: DiffHunk;
+    parents: number;
+    oldNumber: number;
+    newNumber: number;
+}
+
 /** A hunk from its header (`@@`, or one `@` more per parent past the first of a combined diff). */
-function startHunk(line: string, header: RegExpExecArray): { hunk: DiffHunk; parents: number } {
+function openHunk(line: string, header: RegExpExecArray): OpenHunk {
     const [, ats = '@@', ranges = '', section = ''] = header;
     const parts = ranges.split(' ');
     const oldRange = parseRange(parts.find((p) => p.startsWith('-')) ?? '-0,0');
@@ -169,7 +180,12 @@ function startHunk(line: string, header: RegExpExecArray): { hunk: DiffHunk; par
         section,
         lines: [],
     };
-    return { hunk, parents: ats.length - 1 };
+    return {
+        hunk,
+        parents: ats.length - 1,
+        oldNumber: oldRange.start,
+        newNumber: newRange.start,
+    };
 }
 
 /** Whether a header line before the first hunk says the file is binary. */
@@ -183,15 +199,13 @@ function noteLine(id: number, text: string): DiffLine {
 }
 
 /**
- * A line added, removed or kept, at `id` in its hunk, after its `parents` prefix columns; its
- * numbers on the sides it is on. A combined diff's lines have only their new side's.
+ * A line added, removed or kept, at `id` in its hunk, after its prefix columns; its numbers on the
+ * sides it is on. A combined diff's lines have only their new side's.
  */
 function contentLine(
     id: number,
     line: string,
-    parents: number,
-    oldNumber: number,
-    newNumber: number,
+    { parents, oldNumber, newNumber }: OpenHunk,
 ): DiffLine {
     const kind = lineKind(line.slice(0, parents));
     const combined = parents > 1;
@@ -204,51 +218,63 @@ function contentLine(
     };
 }
 
+/** Reads the next line of a hunk; whether it was added or removed. */
+function readLine(open: OpenHunk, line: string): boolean {
+    const { lines } = open.hunk;
+    if (line.startsWith('\\')) {
+        lines.push(noteLine(lines.length, line));
+        return false;
+    }
+    const entry = contentLine(lines.length, line, open);
+    lines.push(entry);
+    if (entry.kind !== 'add') open.oldNumber += 1;
+    if (entry.kind !== 'del') open.newNumber += 1;
+    return entry.kind !== 'context';
+}
+
 /**
  * Parses the unified diff of one file. Headers before the first hunk are skipped, so prefix
- * settings such as `diff.noprefix` do not matter. A combined diff has one prefix column per
- * parent and no single old side, so its lines carry only new-side numbers.
+ * settings such as `diff.noprefix` do not matter. A file that became a link, or a link a file, has
+ * two sections, the old one's removal and the new one's addition: both are read. A combined diff
+ * has one prefix column per parent and no single old side, so its lines carry only new-side
+ * numbers.
  */
 export function parseUnifiedDiff(text: string): ParsedDiff {
     const hunks: DiffHunk[] = [];
     let binary = false;
-    let current: DiffHunk | null = null;
-    let parents = 1;
-    let oldNumber = 0;
-    let newNumber = 0;
+    let combined = false;
     let changedLines = 0;
+    let section: string | null = null;
+    // none in a section's headers, before its first hunk
+    let open: OpenHunk | null = null;
 
-    const lines = splitLines(text);
-
-    for (const line of lines) {
-        const header = HUNK_HEADER.exec(line);
-        if (header) {
-            ({ hunk: current, parents } = startHunk(line, header));
-            hunks.push(current);
-            oldNumber = current.oldStart;
-            newNumber = current.newStart;
+    for (const line of splitLines(text)) {
+        // no line of a hunk starts so: a section of the file, or another file's, left out
+        const opensSection = line.startsWith('diff --');
+        if (opensSection && section !== null && line !== section) break;
+        if (opensSection) {
+            section = line;
+            open = null;
             continue;
         }
 
-        if (!current) {
+        const header = HUNK_HEADER.exec(line);
+        if (header) {
+            open = openHunk(line, header);
+            hunks.push(open.hunk);
+            combined = open.parents > 1;
+            continue;
+        }
+
+        if (!open) {
             binary = binary || isBinaryNotice(line);
             continue;
         }
-
-        if (line.startsWith('\\')) {
-            current.lines.push(noteLine(current.lines.length, line));
-            continue;
-        }
-
-        const entry = contentLine(current.lines.length, line, parents, oldNumber, newNumber);
-        current.lines.push(entry);
-        if (entry.kind !== 'add') oldNumber += 1;
-        if (entry.kind !== 'del') newNumber += 1;
-        if (entry.kind !== 'context') changedLines += 1;
+        if (readLine(open, line)) changedLines += 1;
     }
 
     // a combined diff's lines have a side per parent: no pair to compare
     let formattingLines = 0;
-    if (parents === 1) for (const hunk of hunks) formattingLines += pairReplacements(hunk.lines);
+    if (!combined) for (const hunk of hunks) formattingLines += pairReplacements(hunk.lines);
     return { binary, hunks, changedLines, formattingLines };
 }

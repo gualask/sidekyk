@@ -16,7 +16,7 @@ export function Suggestions({
 }: {
     destination: Destination;
     inline: boolean;
-    onEnter: (row: MoveRow | null) => void;
+    onEnter: (row: MoveRow) => void;
 }) {
     const { rows, shared } = destination;
     return (

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import type { ChangedFile } from '../../../domain/project-folder.types';
-import { type FileListRow, fileKey, fileListRows } from '../../../domain/tree/file-groups';
+import { type FileListRow, fileListRows } from '../../../domain/tree/file-groups';
 import { LIST_HEADING } from '../../lists/list-styles';
 import { useVirtualRows } from '../../lists/use-virtual-rows';
 import { VirtualItems } from '../../lists/VirtualItems';
@@ -15,11 +15,14 @@ const LIST_PADDING = 8;
 /** The changed files, grouped by area. Only the rows on screen are rendered. */
 export function FileList({
     files,
-    selectedKey,
+    selected,
+    selectedAs,
     onSelect,
 }: {
     files: readonly ChangedFile[];
-    selectedKey: string | null;
+    selected: ChangedFile | null;
+    /** What names the file selected, the same in whatever area it goes. */
+    selectedAs: string | null;
     onSelect: (file: ChangedFile) => void;
 }) {
     const rows = useMemo(() => fileListRows(files), [files]);
@@ -28,9 +31,10 @@ export function FileList({
         count: rows.length,
         size: (index) => rowHeight(rows[index]),
         padding: LIST_PADDING,
-        selectedIndex: rows.findIndex(
-            (row) => row.kind === 'file' && fileKey(row.file) === selectedKey,
-        ),
+        selected: {
+            key: selectedAs,
+            index: rows.findIndex((row) => row.kind === 'file' && row.file === selected),
+        },
     });
 
     return (
@@ -48,7 +52,7 @@ export function FileList({
                     ) : (
                         <FileRow
                             file={row.file}
-                            selected={fileKey(row.file) === selectedKey}
+                            selected={row.file === selected}
                             onSelect={() => onSelect(row.file)}
                         />
                     );
@@ -69,9 +73,7 @@ function GroupHeading({ group }: { group: Extract<FileListRow, { kind: 'group' }
     const { t } = useTranslation();
     return (
         <h2
-            className={`flex items-end justify-between px-4 pb-1.5 leading-4 ${LIST_HEADING} ${
-                group.first ? 'h-7' : 'h-9'
-            }`}
+            className={`flex h-full items-end justify-between px-4 pb-1.5 leading-4 ${LIST_HEADING}`}
         >
             {t(group.label)}
             <span className="font-mono tabular-nums">{group.count}</span>

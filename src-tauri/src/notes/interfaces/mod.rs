@@ -140,7 +140,7 @@ pub(crate) async fn move_note(
 }
 
 #[tauri::command]
-/// Puts a moved note back in its book as it was, and takes it out of the one it went to (undo).
+/// Puts a moved note back where it was in its book, and takes it out of the one it went to (undo).
 pub(crate) async fn unmove_note(
     app: tauri::AppHandle,
     at: String,

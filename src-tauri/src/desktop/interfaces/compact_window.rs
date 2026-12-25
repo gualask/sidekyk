@@ -1,5 +1,5 @@
 //! The compact window's commands: the page says what it painted, or that its view is done
-//! (`desktop/application/compact_window.rs`).
+//! (`desktop/application/compact_window/`).
 
 use tauri::AppHandle;
 

@@ -1,12 +1,12 @@
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { type RefObject, useEffect, useRef } from 'react';
 import { useSyntaxColors } from '../../../../application/queries/syntax-colors';
 import type { CopySource } from '../../../../domain/diff/copied';
 import type { DiffHunk, DiffLine } from '../../../../domain/diff/diff-parser';
 import type { DiffRow } from '../../../../domain/diff/diff-rows';
-import type { FindMatch } from '../../../../domain/text/find';
 import type { LineWrapper } from '../../../../domain/text/soft-wrap/wrap';
 import { blocksOf, type FileSyntax } from '../../../../domain/text/syntax';
+import { shownAndSelected } from '../../text-selection/selected-rows';
 import {
     CODE_TEXT,
     type DiffLayout,
@@ -15,15 +15,16 @@ import {
     LINE_CHROME_WIDTH,
     openingOffset,
     type Span,
-    spanBox,
 } from '../diff-layout';
-import { targetSpan } from '../diff-target';
-import { CopyFlash, HunkBrackets } from './DiffOverlays';
+import { CopyFlash, HoveredTarget, HunkBrackets, MarkedRows } from './DiffOverlays';
 import { DiffLineRow, HunkHeaderRow } from './DiffRows';
-import { useFoundRows } from './use-found-rows';
+import { type FoundText, useFoundRows } from './use-found-rows';
 import { type HunkReader, useHunkReader } from './use-hunk-reader';
 import { useRowCopy } from './use-row-copy';
 import { useScrollKept } from './use-scroll-kept';
+
+/** The rows drawn past each end of the screen. */
+const OVERSCAN = 30;
 
 /**
  * A diff's rows as one virtualized list, the same in both views: only the rows on screen are in
@@ -35,7 +36,7 @@ import { useScrollKept } from './use-scroll-kept';
  * It opens on hunk `openOn` (the first if null, counted from the end if negative), `linesAbove`
  * lines above it; `reader` tells which hunk is being read meanwhile, as many lines below the top,
  * for the other view to open on, and steps to the next or previous one (`n`/`p`).
- * `found` marks the text looked for, and brings the match being read on screen. `topSpace` leaves
+ * `found` marks the text looked for, and brings the match gone to on screen. `topSpace` leaves
  * room above the first row, under the find bar floating over the list, as VS Code does. The lines
  * on screen take the colors of `syntax`, read a block at a time; `onTooLarge` says when a version
  * is too large to color. With `wrapper`, long lines wrap where it says, as `layout` placed them.
@@ -48,8 +49,8 @@ export function DiffList({
     widest,
     scrollElement,
     openOn,
-    openOnRow = null,
-    marked = null,
+    openOnRow,
+    marked,
     linesAbove,
     reader,
     current,
@@ -70,15 +71,15 @@ export function DiffList({
     scrollElement: HTMLDivElement;
     openOn: number | null;
     /** A row to open on instead, at the top: a file's line its preview was read at. */
-    openOnRow?: number | null;
+    openOnRow: number | null;
     /** Rows marked, as long as they are asked for: the lines a note names. */
-    marked?: Span | null;
+    marked: Span | null;
     linesAbove: number;
     reader: RefObject<HunkReader | null>;
     /** The hunk gone to (`n`/`p`, the map, the one opened on): where the next step starts. */
     current: number | null;
     onCurrent: (hunk: number) => void;
-    found: { matches: readonly FindMatch[]; current: number } | null;
+    found: FoundText | null;
     /** Room above the first row, in pixels: none without the find bar. */
     topSpace: number;
     syntax: FileSyntax;
@@ -91,7 +92,8 @@ export function DiffList({
         count: rows.length,
         getScrollElement: () => scrollElement,
         estimateSize: (index) => heightOf(layout, index),
-        overscan: 30,
+        overscan: OVERSCAN,
+        rangeExtractor: (range) => shownAndSelected(range, listRef.current),
         // the rows start below the room left above them
         scrollMargin: topSpace,
         // read once, when the list first shows: a refresh of the same file keeps the scroll
@@ -112,7 +114,7 @@ export function DiffList({
     });
     useScrollKept({ scrollElement, layout, rows, topSpace, virtualizer });
     const lineFound = useFoundRows({ found, scrollElement, layout, topSpace, wrapper });
-    const { copied, flash, copyTarget, hovered } = useRowCopy({
+    const { copied, flash, copyTarget, hovered, copySelection } = useRowCopy({
         listRef,
         scrollElement,
         source,
@@ -121,20 +123,10 @@ export function DiffList({
         layout,
     });
 
-    const hoveredSpan = hovered ? targetSpan(layout, hovered) : undefined;
-    const hoveredHunk = hovered?.kind === 'hunk' ? hovered.hunk : -1;
     const items = virtualizer.getVirtualItems();
-    const shownLines = items.flatMap((item): DiffLine[] => {
-        const row = rows[item.index];
-        return row?.kind === 'line' ? [row.line] : [];
-    });
-    const colors = useSyntaxColors(
-        syntax.folderId,
-        syntax.sides,
-        blocksOf(shownLines, syntax.sides),
-    );
-    useEffect(() => onTooLarge(colors.tooLarge), [colors.tooLarge, onTooLarge]);
-    const brackets = hunksBetween(layout, rows, items[0]?.index ?? 0, items.at(-1)?.index ?? -1);
+    const colorsOf = useShownColors(items, rows, syntax, onTooLarge);
+    const { startIndex, endIndex } = virtualizer.range ?? { startIndex: 0, endIndex: -1 };
+    const brackets = hunksBetween(layout, rows, startIndex - OVERSCAN, endIndex + OVERSCAN);
 
     // wrapped, the rows are as wide as the list; otherwise as the widest line
     const minWidth = wrapper ? undefined : `calc(${LINE_CHROME_WIDTH}px + ${widest}ch)`;
@@ -145,6 +137,7 @@ export function DiffList({
             ) : null}
             <div
                 ref={listRef}
+                onCopy={copySelection}
                 className={`relative border-b border-ui-border bg-ui-surface ${CODE_TEXT}`}
                 style={{
                     height: layout.total,
@@ -170,7 +163,7 @@ export function DiffList({
                             ) : (
                                 <DiffLineRow
                                     line={row.line}
-                                    colors={colors.colorsOf(row.line)}
+                                    colors={colorsOf(row.line)}
                                     found={lineFound(item.index)}
                                     wrap={wrapper?.breaksOf(item.index)}
                                 />
@@ -178,28 +171,30 @@ export function DiffList({
                         </div>
                     );
                 })}
-                <HunkBrackets layout={layout} brackets={brackets} hovered={hoveredHunk} />
-                {marked ? (
-                    <div
-                        aria-hidden
-                        className="pointer-events-none absolute left-0 w-full border-l-2 border-ui-accent bg-ui-accent/10"
-                        style={spanBox(layout, marked)}
-                    />
-                ) : null}
-                {hoveredSpan ? (
-                    // as a button would: what a click copies, lightly
-                    <div
-                        aria-hidden
-                        className={`pointer-events-none absolute left-0 w-full ring-1 ring-inset ${
-                            hovered?.kind === 'hunk'
-                                ? 'bg-ui-accent/8 ring-ui-accent'
-                                : 'bg-ui-accent/6 ring-ui-accent-muted/50'
-                        }`}
-                        style={spanBox(layout, hoveredSpan)}
-                    />
-                ) : null}
+                <HunkBrackets layout={layout} brackets={brackets} hovered={hovered} />
+                {marked ? <MarkedRows layout={layout} span={marked} /> : null}
+                {hovered ? <HoveredTarget layout={layout} target={hovered} /> : null}
                 <CopyFlash layout={layout} copied={copied} flash={flash} />
             </div>
         </>
     );
+}
+
+/**
+ * The colors of the lines on screen, from their file's versions (`syntax`), read a block at a time;
+ * `onTooLarge` hears whether a version is too large to color.
+ */
+function useShownColors(
+    items: readonly VirtualItem[],
+    rows: readonly DiffRow[],
+    { folderId, sides }: FileSyntax,
+    onTooLarge: (tooLarge: boolean) => void,
+) {
+    const lines = items.flatMap((item): DiffLine[] => {
+        const row = rows[item.index];
+        return row?.kind === 'line' ? [row.line] : [];
+    });
+    const { colorsOf, tooLarge } = useSyntaxColors(folderId, sides, blocksOf(lines, sides));
+    useEffect(() => onTooLarge(tooLarge), [tooLarge, onTooLarge]);
+    return colorsOf;
 }

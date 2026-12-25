@@ -2,6 +2,8 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { type CaptureEvent, type ImageDrop, imageFile, type NotesPort } from '@/modules/notes';
+import { WINDOWS } from '@/shared/platform/system';
+import { systemPathName } from '@/shared/projects/file-path';
 import { attachListener, onTauriEvent } from './events';
 
 /**
@@ -20,20 +22,21 @@ function jsonLineThen(json: unknown, parts: readonly Uint8Array[]): Uint8Array {
     return body;
 }
 
-/** The last part of a path, whichever separator it uses. */
-function fileName(path: string): string {
-    return path.split(/[\\/]/).pop() ?? path;
+/**
+ * Where a drag is, in CSS pixels. Tauri calls its positions physical on every system, but passes on
+ * what the system gives: physical pixels on Windows, points on macOS and GTK's own pixels on Linux,
+ * which are the page's (wry's `drag_drop.rs`).
+ */
+function cssPoint({ x, y }: { x: number; y: number }): { x: number; y: number } {
+    const scale = WINDOWS ? window.devicePixelRatio : 1;
+    return { x: x / scale, y: y / scale };
 }
 
 /**
  * Follows the system's file drags over the webview (Tauri takes them all: the page never sees
- * them), positions in CSS pixels. A drop's files are read by the backend, from their paths.
+ * them). A drop's files are read by the backend, from their paths.
  */
 function onImageDrop(listener: (drop: ImageDrop) => void): () => void {
-    const css = (position: { x: number; y: number }) => ({
-        x: position.x / window.devicePixelRatio,
-        y: position.y / window.devicePixelRatio,
-    });
     return attachListener(() =>
         getCurrentWebview().onDragDropEvent(({ payload }) => {
             if (payload.type === 'leave') {
@@ -42,12 +45,12 @@ function onImageDrop(listener: (drop: ImageDrop) => void): () => void {
                 const { paths } = payload;
                 listener({
                     kind: 'drop',
-                    ...css(payload.position),
-                    names: paths.map(fileName),
+                    ...cssPoint(payload.position),
+                    names: paths.map(systemPathName),
                     add: (book, target) => invoke('add_note_image_files', { book, target, paths }),
                 });
             } else {
-                listener({ kind: 'over', ...css(payload.position) });
+                listener({ kind: 'over', ...cssPoint(payload.position) });
             }
         }),
     );

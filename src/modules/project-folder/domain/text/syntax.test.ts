@@ -19,6 +19,7 @@ describe('lineCheck', () => {
         expect(lineCheck('')).toBe(0x811c9dc5);
         expect(lineCheck('fn main() {}')).toBe(0x9f731f0f);
         expect(lineCheck('é→😀')).toBe(0x7ab3ca77);
+        expect(lineCheck('fn main() {}\r')).toBe(0x9f731f0f);
     });
 });
 

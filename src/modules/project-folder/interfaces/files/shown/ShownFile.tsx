@@ -28,7 +28,7 @@ export function ShownFile({
     commitView,
     commitFinder,
     change,
-    path,
+    unchanged,
     shownKey,
     diffView,
     views,
@@ -49,8 +49,8 @@ export function ShownFile({
     commitFinder: FileFinder | null;
     /** The change shown, if the file shown is one. */
     change: ChangedFile | null;
-    /** The file shown, by its path. */
-    path: string | null;
+    /** The path of the file shown when it is known to have no change. */
+    unchanged: string | null;
     /** What names the file shown (`shownKeyOf`), which keys its view. */
     shownKey: string | null;
     /** How a diff shows; null until the settings say. */
@@ -104,18 +104,17 @@ export function ShownFile({
             />
         ) : null;
     }
-    // a repository's file is a change or not once the snapshot says
-    if (path !== null && (!repository || snapshot.isSuccess)) {
+    if (unchanged !== null) {
         return (
             <UnchangedFileView
                 folderId={folderId}
-                path={path}
+                path={unchanged}
                 repository={repository}
                 header={header}
-                finder={find.finderFor(path)}
+                finder={find.finderFor(unchanged)}
                 view={fileView.view}
                 onView={fileView.choose}
-                anchor={anchorFor(path)}
+                anchor={anchorFor(unchanged)}
                 lines={lines}
                 openFile={openFile}
             />

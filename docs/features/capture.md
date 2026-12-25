@@ -60,7 +60,7 @@ An area of the screen captured from any app, the crop for a note in the capture 
   (ScreenCaptureKit silent) shows in the release log; the area last taken, by display, for the
   session. Each crop is held by an id until a note takes it or its draft drops it (`drop_crops`,
   a page loaded again); `taken` tells the page the crop, its size and `CaptureInto`, then the
-  capture window opens (`compact_window::open_capture`; `compact_frame::capture_frame`). The
+  capture window opens (`compact_window::open_capture`). The
   quick note open closes first. The button's text is read without the settings' lock
   (`texts::current`), on the main thread a settings change may wait on.
 - Global shortcuts (`background.md`): the window's and capture's, each its own keys, switch,

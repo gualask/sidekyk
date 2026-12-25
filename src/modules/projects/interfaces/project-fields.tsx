@@ -14,7 +14,7 @@ export function NameField({
 }: {
     value: string;
     onChange: (name: string) => void;
-    inputRef?: Ref<HTMLInputElement>;
+    inputRef: Ref<HTMLInputElement>;
     disabled?: boolean;
 }) {
     const { t } = useTranslation();
@@ -45,11 +45,11 @@ export function NameField({
 function FolderRow({
     location,
     onRemove,
-    disabled = false,
+    disabled,
 }: {
     location: ProjectLocation;
     onRemove: (() => void) | null;
-    disabled?: boolean;
+    disabled: boolean;
 }) {
     const i18n = useTranslation();
     const { t } = i18n;

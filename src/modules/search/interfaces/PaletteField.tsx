@@ -1,7 +1,7 @@
-import { Autocomplete } from '@base-ui/react/autocomplete';
 import { IconFileSearch, IconSearch } from '@tabler/icons-react';
 import { useTranslation } from '@/shared/i18n';
 import { withKeys } from '@/shared/platform/keys';
+import { PickerInput } from '@/shared/ui/PickerDialog';
 import { PALETTE_MODE_ORDER, PALETTE_MODES, type PaletteMode } from '../domain/palette-modes';
 
 /** The field's icon: what the palette looks for. */
@@ -18,12 +18,15 @@ export function PaletteField({
     mode,
     onModeChange,
     query,
+    pending,
     onClear,
     placeholder,
 }: {
     mode: PaletteMode;
     onModeChange: (mode: PaletteMode) => void;
     query: string;
+    /** The list does not answer `query` yet. */
+    pending: boolean;
     onClear: () => void;
     placeholder: string;
 }) {
@@ -32,12 +35,11 @@ export function PaletteField({
     return (
         <div className="flex items-center gap-2.5 border-b border-ui-border pr-3 pl-[18px]">
             <Icon size={16} className="shrink-0 text-ui-text-muted" aria-hidden />
-            <Autocomplete.Input
+            <PickerInput
+                size="h-[50px] text-[15px]"
+                pending={pending}
                 aria-label={t(PALETTE_MODES[mode].label)}
                 placeholder={placeholder}
-                spellCheck={false}
-                autoComplete="off"
-                className="h-[50px] min-w-0 flex-1 border-0 bg-transparent text-[15px] text-ui-text outline-none placeholder:text-ui-text-muted"
                 onKeyDown={(event) => {
                     // Esc empties the field first, then closes the palette
                     if (event.key === 'Escape' && query) {

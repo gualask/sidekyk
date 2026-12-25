@@ -38,8 +38,8 @@ pub use open::{
     resolve_repository,
 };
 pub use ports::{
-    git_checked, joined, Changed, FolderAdded, FolderBackend, FolderEntry, FolderRules,
-    FolderWatcher, GitOutput, PerFolderWatch, Walked, Watch, WorktreeEntry, LITERAL_PATHSPECS,
+    git_checked, joined, Changed, FolderBackend, FolderEntry, FolderRules, FolderWatcher,
+    GitOutput, PerFolderWatch, Walked, Watch, WorktreeEntry, LITERAL_PATHSPECS,
 };
 pub use reading::{
     checked_path, cut_at_line, load_file_content, load_file_stamp, load_image, looks_binary,

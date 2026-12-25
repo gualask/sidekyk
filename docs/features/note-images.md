@@ -10,22 +10,23 @@ paths for an agent, marked with letters and arrows. The notes themselves:
   the middle beyond), in the order they came in. A note may be images alone: its text reads
   "Add text…" and closing it empty keeps it; without images an empty note still goes (Undo).
 - In: an image pasted or dropped into the empty field on top adds a note at once, opened to write
-  its text. With text in the field, it waits below it (previews when
-  pasted, names when dropped, × leaves one out) until `↵`; images that fail to be added wait there
-  too, the text's note made. Dropped on a card, it joins that note.
-  Several files dropped at once: one note. The Inbox takes images too.
+  its text. With text in the field, it waits below it (a pasted image's preview, else the names, ×
+  leaves one out) until `↵`; what fails to be added waits there too, the text's note made. Dropped
+  on a card, it joins that note. Several files at once: one note; pasted, one refused (a PDF) waits
+  alone; dropped, all or none. The Inbox takes images too.
 - Formats: PNG, JPEG, GIF, WebP, told by their bytes, never by a name; others (and folders) are
   refused with a toast (`image_unsupported`). At most 25 MiB and 64 Mi pixels (`image_too_large`).
   Bytes kept as given.
 - A click on a thumbnail opens the image large over the app, never scaled up: size and weight, `←`
   `→` through the note's images, "Copy image" (PNG), `Esc` or a click outside closes. On hover a
-  × takes an image out, with Undo.
+  × takes an image out; its Undo puts back the image alone, the text as it is by then.
 - Marks: "Annotate" in the viewer shows the image as given with its marks, editable. One object,
   a label (a letter or a text) with an optional tail ending in an arrowhead; a tail without text
   is a plain arrow. A click places the next letter, a drag from a spot places it at the release
   with its tail pointing back; a mark drags; the selected one's handle (its tail's tip, or the
   label's right side) moves the tip, dropped on the label the tail goes; a double click or `↵`
-  writes its text; `⌫` takes it out; `⌘Z`/`⇧⌘Z` (`Ctrl+Z`/`Ctrl+Y`). Done keeps them: the
+  writes its text (`↵` or a click elsewhere keeps it, `Esc` leaves the one before); `⌫` takes it
+  out; `⌘Z`/`⇧⌘Z` (`Ctrl+Z`/`Ctrl+Y`). Done keeps them: the
   marked image takes the original's place in the note, thumbnail, copy, "Copy image" and export
   included; no marks left gives the original back. Cancel or `Esc` leaves without keeping what
   the session changed, as `Esc` cancels everywhere in the app; with changes, it asks first.
@@ -59,9 +60,10 @@ paths for an agent, marked with letters and arrows. The notes themselves:
 - In: a paste gives the webview a `File` (WKWebView: a screenshot's data and a file copied in
   Finder alike, `.local/note-paste/`); its bytes cross raw (`add_note_image`, book and target in
   headers). A drop never reaches the webview: Tauri's handler takes every file drop on the three
-  systems (wry 0.57.1), so `onDragDropEvent` gives paths and a position; the column under it
-  (`elementFromPoint`, `data-image-drop`) picks the card or the field, and the backend reads the
-  files (`add_note_image_files`, `given_images`: a regular file within the limit, all or none, read
+  systems, so `onDragDropEvent` gives paths and a position: physical pixels on Windows only,
+  whatever its type says (wry 0.58.2, `drag_drop.rs`), elsewhere the page's (`cssPoint`). The
+  column under it (`elementFromPoint`, `data-image-drop`) picks the card or the field, and the
+  backend reads the files (`add_note_image_files`, `given_images`: a regular file within the limit, all or none, read
   through the `GivenFiles` port).
 - Out: `note-image://localhost/<book>/<file>` (`http://note-image.localhost/…` on Windows), the
   book and the file encoded as `project-file:`'s (`previews.md`); only a file a note of the book

@@ -31,8 +31,9 @@ books, export, a project's removal. What they show and how: `notes.md`.
 - Moving (`move_note`, `move_list`): a note keeps its id and goes on top of the target's open
   notes (`ListTarget`: the open list, a list, a new one); done stays done, except into the Inbox.
   The book that takes is written first (`NotesStore::exchange`), so a failure leaves the notes in
-  both, never in neither. `unmove_note` and `unmove_list` undo. The book moved to is a key, as
-  every command's.
+  both, never in neither. `unmove_note` and `unmove_list` undo: a note goes back to its list and
+  place as it is by then (`NoteBook::sent_back`; done again if the Inbox opened it), or as it was
+  once gone from there. The book moved to is a key, as every command's.
 - Limits and failures: a note at most 1 MiB (`note_too_long`); `note_missing`, `note_list_missing`;
   a broken file is skipped and logged, never removed; a change that changes nothing writes
   nothing. A new folder never takes one in use (two projects of one name).

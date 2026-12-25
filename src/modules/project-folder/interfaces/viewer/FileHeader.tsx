@@ -9,7 +9,7 @@ import { Segments } from '@/shared/ui/Segments';
 import type { FileChange } from '../../domain/project-folder.types';
 import { HEAD_BUTTON } from '../head-row';
 import { LineCounts } from '../LineCounts';
-import { SelectedLines } from './SelectedLines';
+import { SelectedLines } from './text-selection/SelectedLines';
 import type { ViewSwitch } from './view-options';
 
 /**

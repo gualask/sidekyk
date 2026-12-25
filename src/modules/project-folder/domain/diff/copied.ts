@@ -1,6 +1,8 @@
 import { fillCopyTemplate } from '@/shared/copy/copy-template';
 import type { Translator } from '@/shared/i18n';
 import type { DiffHunk, DiffLine } from './diff-parser';
+import type { DiffRow } from './diff-rows';
+import { selectedSpan, selectedText, type TextSelection } from './text-selection';
 
 /** The file a copy comes from, as `{row}` names it. */
 export interface CopySource {
@@ -82,14 +84,18 @@ export function lineCopied(source: CopySource, line: DiffLine, i18n: Translator)
     return { ...placed(source, [line], i18n), text: line.text };
 }
 
-/** Text selected with the mouse, exactly, and the lines it spans. */
+/** Text selected in a diff's rows, exactly, and the lines it spans. */
 export function selectionCopied(
     source: CopySource,
-    lines: readonly DiffLine[],
-    text: string,
+    rows: readonly DiffRow[],
+    selection: TextSelection,
     i18n: Translator,
 ): Copied {
-    return { ...placed(source, lines, i18n), text };
+    const { first, last } = selectedSpan(selection);
+    const lines = rows
+        .slice(first, last + 1)
+        .flatMap((row): DiffLine[] => (row.kind === 'line' ? [row.line] : []));
+    return { ...placed(source, lines, i18n), text: selectedText(rows, selection) };
 }
 
 /** The confirmation of a copy, naming what it took: "Copied line 14", "Copied lines 13–17". */

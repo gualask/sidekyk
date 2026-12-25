@@ -4,7 +4,6 @@
 //! a pipe (`docs/features/wsl.md`). The caller checks that a repository is one the user added
 //! before naming it.
 
-mod batch;
 mod contents;
 mod per_repository;
 mod port;
@@ -15,7 +14,7 @@ mod visibility;
 mod watch;
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use crate::project_folder::domain::repository::{
@@ -47,6 +46,9 @@ pub struct LocalFolders {
     /// `watched`'s lock: an older one coming late is dropped.
     watch_turns: AtomicU64,
     watch_done: AtomicU64,
+    /// The folder on screen has no watch: it could not start (the folder missing, no git there),
+    /// or may have gone with the folder. Tried again by `watch_again`.
+    unwatched: AtomicBool,
     /// Kept apart from `watched`, which is held while a watcher starts: the app reports the
     /// window's visibility on its main thread, which must not wait for that.
     visibility: Mutex<Visibility>,
@@ -82,6 +84,7 @@ impl LocalFolders {
             generation: AtomicU64::new(0),
             watch_turns: AtomicU64::new(0),
             watch_done: AtomicU64::new(0),
+            unwatched: AtomicBool::new(false),
             visibility: Mutex::default(),
             folders: Mutex::default(),
             snapshots: PerRepository::default(),

@@ -73,6 +73,20 @@ export function textRows(lines: readonly DiffLine[]): { rows: DiffRow[]; widest:
 }
 
 /**
+ * The number in the file now of the line a row shows; null for none: a hunk's header, a removed
+ * line, a note, no row.
+ */
+export function numberNow(row: DiffRow | undefined): number | null {
+    return row?.kind === 'line' ? row.line.newNumber : null;
+}
+
+/** The first row at or past a line of the file as it is now; null when the file is shorter now. */
+export function rowOfLine(rows: readonly DiffRow[], line: number): number | null {
+    const at = rows.findIndex((row) => (numberNow(row) ?? 0) >= line);
+    return at < 0 ? null : at;
+}
+
+/**
  * The rows that hold a file's lines `first` to `last` as it is now, from the first at or past
  * `first` to the last at or before `last`: lines a note names. Null when none of them is in the
  * rows (the file is shorter now).
@@ -81,13 +95,7 @@ export function rowsOfLines(
     rows: readonly DiffRow[],
     { first, last }: { first: number; last: number },
 ): { first: number; last: number } | null {
-    let start = -1;
-    let end = -1;
-    rows.forEach((row, index) => {
-        const number = row.kind === 'line' ? row.line.newNumber : null;
-        if (number === null || number < first || number > last) return;
-        if (start < 0) start = index;
-        end = index;
-    });
-    return start < 0 ? null : { first: start, last: end };
+    const start = rowOfLine(rows, first);
+    const end = rows.findLastIndex((row) => (numberNow(row) ?? last + 1) <= last);
+    return start === null || end < start ? null : { first: start, last: end };
 }

@@ -19,9 +19,10 @@ pub(crate) fn page_loading(webview: &Webview, payload: &PageLoadPayload<'_>) {
     }
 }
 
-/// A window's event: closing it.
+/// A window's event: closing it, the focus it gets.
 pub(crate) fn window_event(window: &Window, event: &WindowEvent) {
     window::on_close(window, event);
+    compact_window::on_focus(window, event);
 }
 
 /// The app's run loop: the Dock's icon clicked.

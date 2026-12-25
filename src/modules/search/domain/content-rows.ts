@@ -3,10 +3,11 @@ import type { PaletteItem, PaletteRow } from './palette-items';
 import type { ContentFile } from './search.types';
 
 /**
- * The lines found in the files' contents, under their files: those of the file shown first, as
- * "In this file", then the others' in their order.
+ * The lines where `query` was found in the files' contents, under their files: those of the file
+ * shown first, as "In this file", then the others' in their order.
  */
 export function contentRows(
+    query: string,
     files: readonly ContentFile[],
     current: string | null,
     { t }: Translator,
@@ -15,13 +16,7 @@ export function contentRows(
     const rows: PaletteRow[] = [];
     const addLines = (file: ContentFile) => {
         for (const line of file.lines) {
-            const item: PaletteItem = {
-                kind: 'line',
-                path: file.path,
-                number: line.number,
-                label: line.text,
-                highlights: line.highlights,
-            };
+            const item = lineItem(query, file.path, line);
             rows.push({ kind: 'item', item, index: items.length });
             items.push(item);
         }
@@ -38,4 +33,13 @@ export function contentRows(
         addLines(file);
     }
     return { items, rows };
+}
+
+/** A line found, as the palette opens it: its file's bar looks for `query` again. */
+function lineItem(
+    query: string,
+    path: string,
+    { number, text, highlights }: ContentFile['lines'][number],
+): PaletteItem {
+    return { kind: 'line', query, path, number, label: text, highlights };
 }

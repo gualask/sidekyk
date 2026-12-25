@@ -1,7 +1,7 @@
 import { TauriEvent } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
-import { MACOS } from '@/shared/platform/macos';
+import { MACOS } from '@/shared/platform/system';
 import type { TitleBarPort } from '@/shared/platform/title-bar';
 import { onTauriEvent } from './events';
 

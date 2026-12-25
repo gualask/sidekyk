@@ -41,9 +41,9 @@ is built.
 
 ## How it is built
 
-- The compact window's capture view (`quick-note.md`, How it is built): `desktop/application/compact_window.rs`
-  opens it on `taken`, its frame from `compact_frame::capture_frame`, the layout kept mounted
-  under it; the page tells it painted, as the quick note's.
+- The compact window's capture view (`quick-note.md`, How it is built):
+  `desktop/application/compact_window/` opens it on `taken`, its frame from `frame::capture_frame`,
+  the layout kept mounted under it; the page tells it painted, as the quick note's.
 - Crops reach the webview at `capture-image://localhost/<crop>.png` (and
   `.thumb.png`), `note-image` serving only a book's images; `crop_png` gives one to draw marks
   over.
@@ -61,7 +61,7 @@ is built.
 
 - A compact window, not the full layout (the maintainer): the main window's WebView, as the quick
   note, over the app the capture was of. One owner for the window's views
-  (`desktop/application/compact_window.rs`): one `NSWindow` and one frame to go back to.
+  (`desktop/application/compact_window/`): one `NSWindow` and one frame to go back to.
 - Nothing written before `↵`, the draft not kept for the session: a capture is a short task, and
   the crops of one bug go into one note, marked together.
 - Where it starts: the last place chosen this session, else the row selected, the window hidden

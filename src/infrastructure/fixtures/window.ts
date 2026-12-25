@@ -43,7 +43,7 @@ export function fixtureWindow(): {
                     : { kind: 'open', view: 'quickNote', width: 560, height: 168 },
             );
         },
-        // the backend's frame for a 1470 x 923 pt display (`compact_frame.rs`)
+        // the backend's frame for a 1470 x 923 pt display (`compact_window/frame.rs`)
         openCapture: (width, height) => {
             if (open) return;
             const side = (image: number, around: number, room: number, least: number) =>

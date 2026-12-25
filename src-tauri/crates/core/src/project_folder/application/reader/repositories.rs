@@ -32,7 +32,9 @@ impl Folders for LocalFolders {
     }
 
     fn folder_kind(&self, info: &FolderInfo) -> anyhow::Result<FolderKind> {
-        folder::folder_kind(&*self.backend, Path::new(&info.root))
+        let kind = folder::folder_kind(&*self.backend, Path::new(&info.root))?;
+        self.watch_again();
+        Ok(kind)
     }
 
     fn snapshot(&self, info: &FolderInfo) -> anyhow::Result<RepositorySnapshot> {

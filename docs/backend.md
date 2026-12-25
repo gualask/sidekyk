@@ -72,11 +72,12 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
   - `<module>/infrastructure/`: `projects_store.rs` and `settings_store.rs` over one settings file;
     `notes_files.rs`, `host_files.rs` (files given to a note, an export).
   - `desktop/`: the window's session. `application/`: the first show, showing and hiding it,
-    closing into the tray (`window.rs`), the compact window's views and stages (`compact_window.rs`)
-    and frames (`compact_frame.rs`), one capture at a time (`capture.rs`), the settings in effect
+    closing into the tray (`window.rs`), the compact window (`compact_window/`: its views opened and
+    closed, `stage.rs` where it stands, `frame.rs` its sizes and places, `page.rs` what the page is
+    told and paints), one capture at a time (`capture.rs`), the settings in effect
     (`settings.rs`), what a launch opened or why it failed (`launch.rs`), the update; inside it,
-    `window -> compact_window -> compact_frame`, `capture -> compact_window, window`,
-    `settings -> window`. `infrastructure/`: `tray.rs`, `global_shortcuts/`, `capture/`,
+    `window -> compact_window`, `capture -> compact_window, window`, `settings -> window`.
+    `infrastructure/`: `tray.rs`, `global_shortcuts/`, `capture/`,
     `window/` (hiding and bringing back the window, a Dock reopen, the platform the page is told);
     it never imports `application` nor `interfaces`: what a tray item, a click or a press does
     comes as a callback from `bootstrap/`. `interfaces/`: the window's, the compact window's,

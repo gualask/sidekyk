@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { type MessageKey, useTranslation } from '@/shared/i18n';
 import { useWindowKeys } from '@/shared/ui/hooks/use-window-keys';
-import { isKeyTaken, isOwnKey } from '@/shared/ui/keys';
+import { isOwnKey } from '@/shared/ui/keys';
 import type { ImageSide, ImageSides } from '../../../domain/diff/sides';
 import { shortSha } from '../../../domain/history/commits';
 import { changeStep } from '../../../domain/keys';
@@ -37,7 +37,7 @@ export function ImageDiff({
 }) {
     useWindowKeys(
         (event) => {
-            if (event.defaultPrevented || isKeyTaken(event.target) || !isOwnKey(event)) return;
+            if (event.defaultPrevented || !isOwnKey(event)) return;
             const step = changeStep(event.key);
             if (step === 0) return;
             event.preventDefault();

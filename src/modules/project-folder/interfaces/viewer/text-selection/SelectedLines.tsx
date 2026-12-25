@@ -1,8 +1,8 @@
 import { IconCursorText } from '@tabler/icons-react';
 import { use } from 'react';
 import { useTranslation } from '@/shared/i18n';
+import { ViewerBox } from '../viewer-box';
 import { useSelectedLines } from './use-selected-lines';
-import { ViewerBox } from './viewer-box';
 
 /** The lines selected in the viewer, while some are: an icon and the count, words in the tooltip. */
 export function SelectedLines() {

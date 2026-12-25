@@ -74,6 +74,17 @@ export function withNotes(project: ProjectNotes, notes: readonly Note[]): Projec
     return { ...project, notes: [...project.notes.filter((note) => !ids.has(note.id)), ...notes] };
 }
 
+/**
+ * The note `was` with `image`, taken out of it since, back in its place: as the note is now among
+ * `notes`, or as it was when it is gone.
+ */
+export function withImageBack(notes: ProjectNotes | undefined, was: Note, image: NoteImage): Note {
+    const now = notes?.notes.find((note) => note.id === was.id);
+    if (!now) return was;
+    const place = was.images.findIndex((i) => i.id === image.id);
+    return { ...now, images: [...now.images.slice(0, place), image, ...now.images.slice(place)] };
+}
+
 /** The notes without one. */
 export function withoutNote(project: ProjectNotes, id: string): ProjectNotes {
     return { ...project, notes: project.notes.filter((note) => note.id !== id) };

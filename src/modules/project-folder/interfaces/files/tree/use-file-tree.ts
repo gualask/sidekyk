@@ -10,7 +10,7 @@ import {
     treeRows,
 } from '../../../domain/tree/file-tree';
 
-/** The tree of a project, kept for the session. */
+/** The tree of a folder, kept for the session. */
 interface TreeState {
     /** The folders open, by path. A folder closed above keeps its own open. */
     open: ReadonlySet<string>;

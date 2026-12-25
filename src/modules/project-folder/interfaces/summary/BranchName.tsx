@@ -4,13 +4,7 @@ import { branchLabel } from '../../domain/history/branch';
 import type { BranchStatus } from '../../domain/project-folder.types';
 
 /** The branch with its icon, cut with "…" when short of room, and the commits not pushed (↑) or not pulled (↓). */
-export function BranchName({
-    branch,
-    className = '',
-}: {
-    branch: BranchStatus;
-    className?: string;
-}) {
+export function BranchName({ branch, className }: { branch: BranchStatus; className: string }) {
     const i18n = useTranslation();
     const { t } = i18n;
     const label = branchLabel(branch, i18n);

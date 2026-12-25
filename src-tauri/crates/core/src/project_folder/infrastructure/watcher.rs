@@ -10,7 +10,7 @@ use notify_debouncer_mini::notify::{self, RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{new_debouncer, DebounceEventResult, DebouncedEventBatch, Debouncer};
 
 use super::watch_reports::report_throttled;
-use crate::project_folder::domain::{Changed, FolderAdded, FolderWatcher, PerFolderWatch, Watch};
+use crate::project_folder::domain::{Changed, FolderWatcher, PerFolderWatch, Watch};
 use crate::shared::sync::lock;
 
 /// Long enough to fold an agent's burst of writes into one refresh.
@@ -110,24 +110,23 @@ fn watch_trees(
 struct OneFolderEach(Weak<Mutex<Debouncer<RecommendedWatcher>>>);
 
 impl PerFolderWatch for OneFolderEach {
-    fn add(&self, folder: &Path) -> FolderAdded {
+    fn add(&self, folder: &Path) -> bool {
+        // the watch ended: nothing is left to watch for
         let Some(shared) = self.0.upgrade() else {
-            return FolderAdded::Skipped;
+            return true;
         };
         let mut debouncer = lock(&shared);
-        match debouncer
+        let watched = debouncer
             .watcher()
-            .watch(folder, RecursiveMode::NonRecursive)
-        {
-            Ok(()) => FolderAdded::Watched,
-            Err(error) if matches!(error.kind, notify::ErrorKind::MaxFilesWatch) => {
-                FolderAdded::Full
-            }
-            Err(error) => {
-                tracing::debug!(folder = %folder.display(), %error, "folder not watched");
-                FolderAdded::Skipped
-            }
+            .watch(folder, RecursiveMode::NonRecursive);
+        let Err(error) = watched else {
+            return true;
+        };
+        if matches!(error.kind, notify::ErrorKind::MaxFilesWatch) {
+            return false;
         }
+        tracing::debug!(folder = %folder.display(), %error, "folder not watched");
+        true
     }
 }
 
@@ -182,7 +181,7 @@ mod tests {
     fn add_folders(watch: &Watch, folders: &[PathBuf]) {
         if let Some(watcher) = &watch.folders {
             for folder in folders {
-                assert_eq!(watcher.add(folder), FolderAdded::Watched);
+                assert!(watcher.add(folder));
             }
         }
     }
@@ -255,5 +254,9 @@ mod tests {
         if let Ok(paths) = received.recv_timeout(QUIET) {
             panic!("a read reported {paths:?}");
         }
+
+        // a write there does report: the read was watched for
+        std::fs::write(root.join(".git/index"), "staged").unwrap();
+        received.recv_timeout(Duration::from_secs(10)).unwrap();
     }
 }

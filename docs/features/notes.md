@@ -16,10 +16,13 @@ in notes: `note-images.md`; files and addresses in their text: `note-references.
   under the pointer a step further (`--ui-surface-raised-hover`) and its shadow deeper, since a
   click edits it. Edited, or with an image dragged over it, it has an accent border. The same
   card in a project's notes and in the Inbox.
-- Edit in place: four lines shown, all when clicked; `Esc`, `⌘↵` or a click outside closes; an
-  empty card goes (Undo). Long lines wrap or scroll (setting `noteLines`, `⌥Z` in a note).
-- The field on top ("Write or paste a note…", the same in the Inbox) adds to the open list: `↵` adds, `⇧↵` a new line, a paste into the empty field
-  adds at once; `⌘N` focuses it.
+- Edit in place: four lines shown, all when clicked; `Esc`, `⌘↵`, a click outside or the field on
+  top taking the focus closes, the card scrolled out of sight too; an empty card goes (Undo). Long
+  lines wrap or scroll (setting `noteLines`, `⌥Z` in a note).
+- The field on top ("Write or paste a note…", the same in the Inbox) adds to the open list: `↵`
+  adds, `⇧↵` a new line, a paste into the empty field adds at once; `⌘N` focuses it. A note half
+  written, its images too, waits in its list for the session; one that fails to be added goes back
+  to the field.
 - The selected row's notes, beside the projects' column (`workspace.md`): a header, then the
   lists' chips, then the open list's field and cards. A project's header: its avatar and name, Open (`↵`, with a folder) and
   ⋯ (Edit, Export, Remove; `projects.md`); the Inbox's, its icon, name and what it is for.
@@ -49,7 +52,7 @@ in notes: `note-images.md`; files and addresses in their text: `note-references.
   exactly a name gets a last row, never hidden: "New list “…”". No new project: a project is made
   from its own flow. A note's own project starts as the chip. The quick note chooses its place
   with the same field (`quick-note.md`). After a move a toast with Undo, which puts the note or
-  list back where it was.
+  list back where it was, what was written in it since kept.
 - A project merged into another brings its lists of notes (`project-folders.md`).
 - Found by `⌘K`, at level 0 across every book (`search.md`).
 
@@ -62,7 +65,9 @@ in notes: `note-images.md`; files and addresses in their text: `note-references.
 - Frontend: `NotesPane` (`interfaces/pane/`, in the first chunk; the app places it at level 0 for
   the row selected): `PaneHead`, then `ProjectNotes` (`ListChips`, the open list's `NoteCards`,
   or `ReorderNotes`) or `InboxNotes`, the same `Composer` and `NoteCard` in both, cards
-  virtualized with measured heights (`useCardRows`). The project's actions come from the app
+  virtualized with measured heights (`useCardRows`). A note in the making (`useNoteDraft`) is a
+  state its caller holds: the composer's by list, for the session, a note box's its own. The
+  project's actions come from the app
   (`ProjectActions`): notes import no projects. What the app asks of a book (a list, a note, the
   field focused) is a target taken once (`use-target.ts`, `../architecture.md`, Frontend).
   `useNotes` reads a book once (`['notes', book]`, never stale: only the app writes);

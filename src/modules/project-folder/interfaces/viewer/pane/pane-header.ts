@@ -5,7 +5,7 @@ import type { FileFinder } from '../../../application/find';
 import { useProjectFolderSettings } from '../../../application/project-folder-settings';
 import { type CopySource, fileText } from '../../../domain/diff/copied';
 import type { DiffHunk } from '../../../domain/diff/diff-parser';
-import type { DiffRow } from '../../../domain/diff/diff-rows';
+import { type DiffRow, numberNow } from '../../../domain/diff/diff-rows';
 import { type DiffLayout, FIND_BAR_SPACE, rowAt } from '../diff/diff-layout';
 import type { HunkReader } from '../diff/diff-list/use-hunk-reader';
 
@@ -14,7 +14,7 @@ export interface PaneHeader {
     /** The copy of the whole diff, hunk by hunk; null while there are no hunks to copy. */
     copyFile: (() => void) | null;
     fileCopied: CopyState;
-    /** The hunk being read, for the other view, or the other panel, to open on. */
+    /** The hunk being read, for the diff's other view to open on. */
     currentHunk: () => number;
     /** The file is too large to color: shown in the text's color alone. */
     uncolored: boolean;
@@ -60,8 +60,7 @@ export function usePaneHeader({
                 // the rows start below the find bar's room, when it shows
                 const room = findBar ? FIND_BAR_SPACE : 0;
                 const index = rowAt(layout, Math.max(0, scrollElement.scrollTop - room));
-                const row = rows[index];
-                return row?.kind === 'line' ? row.line.newNumber : null;
+                return numberNow(rows[index]);
             },
         }),
         [

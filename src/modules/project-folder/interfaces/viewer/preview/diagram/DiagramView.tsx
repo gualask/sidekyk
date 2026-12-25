@@ -1,9 +1,9 @@
 import { IconX, IconZoomIn, IconZoomOut, IconZoomScan } from '@tabler/icons-react';
 import { useTranslation } from '@/shared/i18n';
 import { withKeys } from '@/shared/platform/keys';
-import { shortcutKey } from '@/shared/platform/shortcut';
+import { hasModifier, shortcutKey } from '@/shared/platform/shortcut';
 import { useWindowKeys } from '@/shared/ui/hooks/use-window-keys';
-import { isKeyTaken, isOwnKey } from '@/shared/ui/keys';
+import { isKeyTaken } from '@/shared/ui/keys';
 import { useShownDiagram } from '../../../../application/queries/file-reads';
 import { type Placement, ZOOM } from '../../../../domain/preview/diagram';
 import type { DrawnDiagram } from '../../../../domain/project-folder.types';
@@ -57,7 +57,7 @@ function useZoomKeys(
     useWindowKeys(
         (event) => {
             if (event.defaultPrevented || isKeyTaken(event.target)) return;
-            if (event.key === 'Escape' && onClose && isOwnKey(event)) {
+            if (event.key === 'Escape' && onClose && !hasModifier(event)) {
                 event.preventDefault();
                 onClose();
                 return;

@@ -6,14 +6,14 @@ import { MarkField } from './MarkField';
 import { markUnder, pressMarks } from './mark-press';
 import { useFontReady } from './use-font-ready';
 import type { MarkSession } from './use-mark-session';
-import { useRoom } from './use-room';
+import { type Size, useRoom } from './use-room';
 
 /**
  * An image fitted (never scaled up) with the marks of `session` over it: a click places the next
  * letter (after those of `taken` too, the note's other images), a drag from a spot places it at
  * the release with its tail pointing back; a mark drags, the handle of the one selected moves its
  * tail's tip (dropped on the label, the tail goes); a double click writes its text. `onFieldEnd`
- * when the text's field closes, for the focus to go back.
+ * when a key closes the text's field, for the focus to go back.
  */
 export function MarkStage({
     session,
@@ -31,14 +31,11 @@ export function MarkStage({
 }) {
     const { t } = useTranslation();
     const { image, ink, size, marks, selected, editing } = session;
-    const { width, height } = image;
     const stage = useRef<HTMLDivElement>(null);
     const canvas = useRef<HTMLCanvasElement>(null);
     const room = useRoom(stage);
     const fontReady = useFontReady(size, ink.family);
-    // fitted, never scaled up
-    const scale = room ? Math.min(1, room.width / width, room.height / height) : 0;
-    const shown = { width: Math.floor(width * scale), height: Math.floor(height * scale) };
+    const { scale, shown } = fitted(image, room);
 
     // drawn in the font the PNG will have, once it is there
     useMarksDrawing(canvas, fontReady ? scale : 0, shown, image, ink, {
@@ -47,15 +44,7 @@ export function MarkStage({
         editing,
     });
 
-    /** A pointer's place in the image's pixels. */
-    const toImage = (event: { clientX: number; clientY: number }): MarkPoint => {
-        const rect = canvas.current?.getBoundingClientRect();
-        return {
-            x: (event.clientX - (rect?.left ?? 0)) / scale,
-            y: (event.clientY - (rect?.top ?? 0)) / scale,
-        };
-    };
-
+    const toImage = (event: ClientPoint) => placeIn(canvas.current, event, scale);
     const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
         if (event.button !== 0 || disabled) return;
         pressMarks(event, session.settled(), {
@@ -71,7 +60,7 @@ export function MarkStage({
         });
     };
 
-    const onDoubleClick = (event: { clientX: number; clientY: number }) => {
+    const onDoubleClick = (event: ClientPoint) => {
         const hit = markUnder(session.shapesOf(session.present), toImage(event), scale);
         if (hit >= 0) session.edit(hit);
     };
@@ -108,14 +97,10 @@ export function MarkStage({
                             scale={scale}
                             ink={ink}
                             onChange={(text) => session.setEditing({ index: editing.index, text })}
-                            onBlur={() => void session.settled()}
-                            onKeep={() => {
-                                session.settled();
-                                onFieldEnd();
-                            }}
-                            onDrop={() => {
-                                session.setEditing(null);
-                                onFieldEnd();
+                            onEnd={(text, left) => {
+                                if (text === null) session.setEditing(null);
+                                else session.settled();
+                                if (!left) onFieldEnd();
                             }}
                         />
                     ) : null}
@@ -123,4 +108,25 @@ export function MarkStage({
             ) : null}
         </div>
     );
+}
+
+/** The scale an image fits `room` at, never larger than it is, and its size there: 0 until measured. */
+function fitted({ width, height }: Size, room: Size | null): { scale: number; shown: Size } {
+    const scale = room ? Math.min(1, room.width / width, room.height / height) : 0;
+    return {
+        scale,
+        shown: { width: Math.floor(width * scale), height: Math.floor(height * scale) },
+    };
+}
+
+/** Where a pointer is on the page. */
+type ClientPoint = { clientX: number; clientY: number };
+
+/** A pointer's place in the pixels of the image `canvas` covers, shown at `scale`. */
+function placeIn(canvas: HTMLElement | null, at: ClientPoint, scale: number): MarkPoint {
+    const rect = canvas?.getBoundingClientRect();
+    return {
+        x: (at.clientX - (rect?.left ?? 0)) / scale,
+        y: (at.clientY - (rect?.top ?? 0)) / scale,
+    };
 }

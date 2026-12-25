@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo } from 'react';
+import { lineTextEnd } from '@/shared/format/text-lines';
 import { useSyntaxColors } from '../../../../../application/queries/syntax-colors';
 import type { DiffLine } from '../../../../../domain/diff/diff-parser';
 import { fileSides } from '../../../../../domain/diff/sides';
@@ -32,7 +33,7 @@ export function CodeBlock({ lines }: { lines: readonly MarkdownCodeLine[] }) {
         <CodeFrame>
             <code>
                 {asLines.map((line, index) => (
-                    <div key={line.id} className="min-h-5">
+                    <div key={line.id}>
                         <CodeText
                             text={line.text}
                             spans={colors.colorsOf(line) ?? []}
@@ -56,9 +57,13 @@ function asDiffLines(lines: readonly MarkdownCodeLine[]): DiffLine[] {
     }));
 }
 
-/** A line's text from `from`, in its colors; a carriage return at its end left out. */
+/**
+ * A line's text from `from`, in its colors; a carriage return at its end left out. A blank line is
+ * a break: a row with nothing in it has no height, and is lost in a copy of the block.
+ */
 function CodeText({ text, spans, from }: { text: string; spans: LineSpans; from: number }) {
-    const end = text.endsWith('\r') ? text.length - 1 : text.length;
+    const end = lineTextEnd(text);
+    if (end <= from) return <br />;
     let at = 0;
     return textParts(text.slice(0, end), spans, []).map((part) => {
         const start = at;

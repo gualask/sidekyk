@@ -36,7 +36,9 @@ pub trait Folders: Send + Sync {
     /// (`domain::repositories_inside`): none for a repository.
     fn repositories_inside(&self, folder: &FolderInfo) -> anyhow::Result<Vec<FolderInfo>>;
 
-    /// Whether a project's folder is a repository or a folder without git, without git.
+    /// Whether a project's folder is a repository or a folder without git, without git. Also
+    /// watches the folder on screen again when its watch is missing (`watch`), without waiting:
+    /// the user asks for a kind again once the folder is back or git installed.
     fn folder_kind(&self, info: &FolderInfo) -> anyhow::Result<FolderKind>;
 
     /// A repository's snapshot, sharing the one in flight.
@@ -154,7 +156,9 @@ pub trait Folders: Send + Sync {
     /// Watches the project's folder on screen, unless it is the one watched already, and stops
     /// watching the previous one; `None` watches nothing. `on_change` gets each change that
     /// shows, a change of kind included; for the folder watched already, the first `on_change`
-    /// stays. Two watches in a row end on the last asked, whichever runs first.
+    /// stays. Two watches in a row end on the last asked, whichever runs first. A folder that
+    /// cannot be watched (missing, no git there) is tried again as the window shows
+    /// (`set_visible`) and as a kind reads (`folder_kind`).
     fn watch(&self, repository: Option<&FolderInfo>, on_change: OnChange);
 
     /// Records whether the window shows. A change of the repository on screen seen meanwhile is

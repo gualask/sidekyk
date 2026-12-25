@@ -9,8 +9,8 @@ import { type CommitTooltip, TOOLTIP_DELAY_MS } from './CommitTip';
 import { GraphCell, GraphColumn } from './GraphCell';
 import { RefLabels } from './RefLabel';
 
-/** A row of the list, `COMMIT_ROW_HEIGHT` high (`h-8`): the graph's column, then the rest. */
-const ROW = 'flex h-8 w-full items-center gap-2.5 pr-4 pl-3';
+/** A row of the list: the graph's column, then the rest. */
+const ROW = 'flex h-full w-full items-center gap-2.5 pr-4 pl-3';
 
 /**
  * A commit's row. In the list, as VS Code's graph: the subject and when, the rest (its refs among

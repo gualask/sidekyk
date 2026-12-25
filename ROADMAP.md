@@ -33,8 +33,9 @@ Built: `docs/features/note-images.md` (images in notes, marks), `docs/features/c
 - [ ] Capture on Linux: X11 and wlroots with the overlay, `sidekyk --capture` from the
       desktop's shortcut; GNOME and KDE after trying ScreenCast's one frame
 - [ ] Quick note on Windows and Linux (`docs/features/quick-note.md`): the window's opacity
-      (layered window, GTK), the app in front given the focus back; Linux through
-      `sidekyk --note` from the desktop's shortcut
+      (layered window, GTK), the app in front given the focus back, frames in the unit the
+      displays share there (points only on macOS); Linux through `sidekyk --note` from the
+      desktop's shortcut
 
 ## Remote projects
 
@@ -75,8 +76,9 @@ tried as a child process on the Mac and, built for Linux by `build.yml`, in the 
     with the setting (`set_text`)
   - Linux: `--toggle` from a desktop shortcut; tray with/without appindicator; which WebKitGTK
     runs View Transitions
-  - Linux and the WSL helper: the watcher one folder at a time (`folders watched` in the debug
-    log; a new folder's files told, an ignored folder silent until opened in Files, then told); a WSL folder without git through
+  - Linux and the WSL helper: the watcher one folder at a time (an `inotify` line each in the
+    process's `/proc/<pid>/fdinfo/`; a new folder's files told, an ignored folder silent until
+    opened in Files, then told); a WSL folder without git through
     the real `wsl.exe` (its row without starting the distro, "Starting …" on opening it)
   - Linux and Windows, Mermaid diagrams (`docs/features/diagrams.md`): labels whole in WebKitGTK
     and WebView2 (the font embedded in an SVG shown as an image, HTML labels in
@@ -85,7 +87,7 @@ tried as a child process on the Mac and, built for Linux by `build.yml`, in the 
     `http://project-file.localhost`), a preview's link opened in the browser; WebKitGTK and AVIF
   - Linux and Windows, images in notes (`docs/features/note-images.md`): a screenshot and a file
     copied in the file manager pasted (a `File` with its bytes?); a file drop's position on the
-    right card (physical pixels over `devicePixelRatio`); a note's copy written after the backend
+    right card (pixels on Windows, the page's own on Linux); a note's copy written after the backend
     answers; "Copy image" (`ClipboardItem`, WebKitGTK?); a WSL note's copy gives `/mnt/c/…` paths
   - Linux and Windows, marks on images: how long Done takes on a 5K screenshot (WebView2 encodes
     `toBlob` in idle time; `.local/note-thumbnails/`, `mode=flatten`), the labels in the app's

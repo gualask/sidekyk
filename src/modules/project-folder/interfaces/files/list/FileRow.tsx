@@ -26,7 +26,7 @@ export function FileRow({
             aria-current={selected ? 'true' : undefined}
             title={file.origPath ? `${file.origPath} → ${file.path}` : file.path}
             onClick={onSelect}
-            className={`flex h-8 w-full items-center gap-2 px-4 text-left text-sm transition-colors ${
+            className={`flex h-full w-full items-center gap-2 px-4 text-left text-sm transition-colors ${
                 selected ? 'bg-ui-accent-soft text-ui-accent-on-soft' : 'hover:bg-ui-surface-hover'
             }`}
         >

@@ -1,7 +1,7 @@
 import { Switch } from '@base-ui/react/switch';
 import { useId } from 'react';
 import { type Translator, useTranslation } from '@/shared/i18n';
-import { MACOS } from '@/shared/platform/macos';
+import { MACOS } from '@/shared/platform/system';
 import { CopyIcon } from '@/shared/ui/CopyIcon';
 import { copyLabel, useCopyToClipboard } from '@/shared/ui/hooks/use-copy-to-clipboard';
 import {

@@ -4,8 +4,6 @@ export { type NoteReferences, NoteReferencesProvider } from './application/note-
 export { type ImageDrop, type NotesPort, NotesProvider } from './application/notes.port';
 export { useForgetBooks } from './application/notes.queries';
 export { NotesSettingsProvider } from './application/notes-settings';
-// `addFiles` for the browser fixtures too, which add a drop's files as the app does
-export { addFiles } from './application/pending-images';
 // for the browser fixtures, which keep notes as the backend does
 export {
     doneNotes,

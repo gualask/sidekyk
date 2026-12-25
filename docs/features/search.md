@@ -47,9 +47,10 @@ The palette is the only search; the panel and the notes have no filter.
   (`app/app-shell/palette-content.ts`, `../architecture.md`, Frontend: requests).
 - `rank_names`: plain names ranked as the palette's projects, for the Move dialog, the quick
   note's destination (`notes.md`), the folder dialog and the branch picker. `useRanking` keeps
-  the previous ranking while the next comes (the list does not jump), names compared by content;
-  until the ranking of what is typed comes (`pending`), `↵` in the picker does nothing
-  (`PickerField`), so it never acts on rows about to change.
+  the previous ranking while the next comes (the list does not jump), names compared by content.
+- Until the rows answer what is typed (`pending`), `↵` does nothing in the palette and in every
+  picker (`PickerInput`), so it never acts on rows about to change. A line found carries the text
+  it was found for: a click opens its file on that text, even while the next is searched.
 - `search_contents` (`project_folder/domain/search/contents.rs`, `grep-searcher`): the tree's files through
   `open_file` (no links, no git), up to 8 threads, binary skipped at the first NUL, UTF-16 by BOM,
   the first 2 MiB per file. Literal, smart case, 2 characters at least, 2,000 lines at most, long

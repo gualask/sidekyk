@@ -1,4 +1,4 @@
-import { addFiles, type ImageDrop, type NoteImage, type NotesPort } from '@/modules/notes';
+import type { ImageDrop, ImageTarget, Note, NoteImage, NotesPort } from '@/modules/notes';
 import { failure, newId } from './scenario';
 
 /** An image as Vite serves it, with its size on disk and in pixels. */
@@ -72,16 +72,36 @@ function kindOf(bytes: Uint8Array): NoteImage['kind'] | null {
 }
 
 /**
- * The browser's own file drags, as the app's (`tauri/notes.ts`) follows the system's: the files
- * read here, added one by one through `addImage`, the first making the note the rest join.
+ * A drop's files, added through `addImage` as the backend adds them: all or none, the first to
+ * `target`, the rest to the note it gave.
  */
+async function addDropped(
+    files: readonly File[],
+    target: ImageTarget,
+    addImage: (target: ImageTarget, bytes: Uint8Array<ArrayBuffer>) => Promise<Note>,
+): Promise<Note> {
+    const read = await Promise.all(
+        files.map(async (file) => new Uint8Array(await file.arrayBuffer())),
+    );
+    if (read.some((bytes) => !kindOf(bytes))) throw failure('image_unsupported');
+    const [first, ...rest] = read;
+    let note = await addImage(target, first);
+    for (const bytes of rest) note = await addImage({ kind: 'note', id: note.id }, bytes);
+    return note;
+}
+
+/** Whether a drag brings files. */
+function hasFiles(event: DragEvent): boolean {
+    return event.dataTransfer?.types.includes('Files') ?? false;
+}
+
+/** The browser's own file drags, as the app's (`tauri/notes.ts`) follows the system's. */
 export function onBrowserImageDrop(
     addImage: NotesPort['addImage'],
     listener: (drop: ImageDrop) => void,
 ): () => void {
-    const files = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
     const over = (event: DragEvent) => {
-        if (!files(event)) return;
+        if (!hasFiles(event)) return;
         event.preventDefault();
         listener({ kind: 'over', x: event.clientX, y: event.clientY });
     };
@@ -90,7 +110,7 @@ export function onBrowserImageDrop(
         if (event.relatedTarget === null) listener({ kind: 'leave' });
     };
     const drop = (event: DragEvent) => {
-        if (!files(event)) return;
+        if (!hasFiles(event)) return;
         event.preventDefault();
         const dropped = [...(event.dataTransfer?.files ?? [])];
         listener({
@@ -99,7 +119,7 @@ export function onBrowserImageDrop(
             y: event.clientY,
             names: dropped.map((file) => file.name),
             add: (book, target) =>
-                addFiles(dropped, target, (to, bytes) => addImage(book, to, bytes)),
+                addDropped(dropped, target, (to, bytes) => addImage(book, to, bytes)),
         });
     };
     window.addEventListener('dragover', over);

@@ -12,3 +12,6 @@ function platform(): string | null {
 
 /** Whether the app runs on macOS: its shortcuts take `⌘`, and its window an overlay title bar. */
 export const MACOS = platform() === 'macos';
+
+/** Whether the app runs on Windows. */
+export const WINDOWS = platform() === 'windows';

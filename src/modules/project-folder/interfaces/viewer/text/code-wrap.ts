@@ -56,21 +56,56 @@ function columnsIn(element: HTMLElement, column: number): number {
     return Math.max(MIN_COLUMNS, Math.floor((element.clientWidth - LINE_CHROME_WIDTH) / column));
 }
 
+/** What long lines wrap by: the viewer's font, and the columns a row holds. */
+interface LineFit {
+    glyphs: CodeGlyphs;
+    columns: number;
+}
+
 /**
- * While `enabled`, how `rows` wrap in `scrollElement`: measured before the first frame shows (a
- * layout effect), kept as the element resizes, a new wrapper only when a column comes or goes, so
- * dragging a sidebar lays the rows out again only that often. Each line is measured once per text;
- * a new width wraps again only the lines wider than it. Null while lines do not wrap.
+ * While `enabled`, how `rows` wrap in `scrollElement`. Each line is measured once per text; a new
+ * width wraps again only the lines wider than it. Null while lines do not wrap, undefined until a
+ * viewer that opens with them wrapped is measured: its rows wait for their heights, or the place
+ * it opens on would be looked for in a list too short for it.
  */
 export function useLineWrapper(
     scrollElement: HTMLElement | null,
     rows: readonly DiffRow[],
     enabled: boolean,
-): LineWrapper | null {
-    const [fit, setFit] = useState<{ glyphs: CodeGlyphs; columns: number } | null>(null);
+): LineWrapper | null | undefined {
+    const fit = useLineFit(scrollElement, enabled);
+    const glyphs = fit?.glyphs ?? null;
+    const measured = useMemo(() => {
+        if (!glyphs) return null;
+        const texts = rows.map((row) => (row.kind === 'line' ? row.line.text : ''));
+        return { texts, measures: measureLines(texts, glyphs.widthOf) };
+    }, [rows, glyphs]);
+    const columns = fit?.columns ?? null;
+    const wrapper = useMemo(
+        () =>
+            measured && glyphs && columns !== null
+                ? lineWrapper(measured.texts, measured.measures, columns, glyphs.widthOf)
+                : null,
+        [measured, glyphs, columns],
+    );
+    return fit === undefined ? undefined : wrapper;
+}
+
+/**
+ * The fit of `scrollElement` while `enabled`: measured before the first frame shows (a layout
+ * effect), kept as the element resizes, a new one only when a column comes or goes, so dragging a
+ * sidebar lays the rows out again only that often. Null while lines do not wrap, or cannot be
+ * measured; undefined until an element that opens with them wrapped is.
+ */
+function useLineFit(
+    scrollElement: HTMLElement | null,
+    enabled: boolean,
+): LineFit | null | undefined {
+    const [fit, setFit] = useState<LineFit | null | undefined>(enabled ? undefined : null);
     useLayoutEffect(() => {
-        const glyphs = scrollElement && enabled ? codeGlyphs() : null;
-        if (!scrollElement || !glyphs) {
+        if (!scrollElement) return;
+        const glyphs = enabled ? codeGlyphs() : null;
+        if (!glyphs) {
             setFit(null);
             return;
         }
@@ -87,18 +122,5 @@ export function useLineWrapper(
         observer.observe(scrollElement);
         return () => observer.disconnect();
     }, [scrollElement, enabled]);
-    const glyphs = fit?.glyphs ?? null;
-    const measured = useMemo(() => {
-        if (!glyphs) return null;
-        const texts = rows.map((row) => (row.kind === 'line' ? row.line.text : ''));
-        return { texts, measures: measureLines(texts, glyphs.widthOf) };
-    }, [rows, glyphs]);
-    const columns = fit?.columns ?? null;
-    return useMemo(
-        () =>
-            measured && glyphs && columns !== null
-                ? lineWrapper(measured.texts, measured.measures, columns, glyphs.widthOf)
-                : null,
-        [measured, glyphs, columns],
-    );
+    return fit;
 }

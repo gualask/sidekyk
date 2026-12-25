@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitLines } from './text-lines';
+import { lineTextEnd, splitLines } from './text-lines';
 
 describe('splitLines', () => {
     it('ends the last line on its newline, with or without one', () => {
@@ -12,4 +12,8 @@ describe('splitLines', () => {
         expect(splitLines('')).toEqual([]);
         expect(splitLines('a\r\nb\r\n')).toEqual(['a\r', 'b\r']);
     });
+});
+
+it('ends the text of a CRLF line before its \\r', () => {
+    expect(['a\r', 'a', '\r', ''].map(lineTextEnd)).toEqual([1, 1, 0, 0]);
 });

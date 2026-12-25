@@ -1,3 +1,5 @@
+import { hasModifier } from '@/shared/platform/shortcut';
+
 /** Whether the target is a field, where keys type text. */
 export function isField(target: EventTarget | null): target is HTMLElement {
     return (
@@ -27,5 +29,5 @@ export function isKeyTaken(target: EventTarget | null): boolean {
  * dialog or a menu.
  */
 export function isOwnKey(event: KeyboardEvent): boolean {
-    return !event.metaKey && !event.ctrlKey && !event.altKey && !isKeyTaken(event.target);
+    return !hasModifier(event) && !isKeyTaken(event.target);
 }

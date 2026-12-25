@@ -1,110 +1,19 @@
 //! What each batch of the watcher of the folder on screen means for the caches and the app.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::Ordering;
 
-use super::visibility::Visibility;
-use super::LocalFolders;
+use super::super::visibility::Visibility;
+use super::super::LocalFolders;
+use super::folder::{Filter, Watching};
 use crate::project_folder::domain::{
-    classify, folder_kind, Changed, DiskChange, FolderBackend, FolderChanges, FolderKind,
-    IgnoredChanges, IgnoredPaths, Sorted, Visible, WatchedChanges, GIT_ENTRY,
+    Changed, DiskChange, IgnoredChanges, Sorted, Visible, WatchedChanges,
 };
 use crate::shared::sync::lock;
 
 /// More paths than this in one batch go as "any may have changed": a burst (a checkout, a
 /// dependency install) reads what is open again anyway, and the event stays small.
 const MAX_CHANGED_PATHS: usize = 100;
-
-/// The folder a watcher watches.
-pub(super) struct Watching {
-    /// As the caller names it: what is kept of the folder is by this root.
-    pub(super) root: String,
-    /// As git, or the system for a folder without git, names it: where the watcher's paths are.
-    pub(super) folder: PathBuf,
-    /// `None` for a folder without git.
-    pub(super) git_dir: Option<PathBuf>,
-}
-
-impl Watching {
-    /// Whether a batch brought or took the `.git` at the root, so the folder is now the other
-    /// kind. No git runs.
-    fn kind_changed(&self, backend: &dyn FolderBackend, changed: &Changed) -> bool {
-        let watched_as = if self.git_dir.is_some() {
-            FolderKind::Repository
-        } else {
-            FolderKind::Plain
-        };
-        let git_touched = match changed {
-            Changed::Paths(paths) => paths.contains(&self.folder.join(GIT_ENTRY)),
-            // the `.git` may have come or gone among the events dropped
-            Changed::Unknown => true,
-        };
-        git_touched && folder_kind(backend, &self.folder).is_ok_and(|kind| kind != watched_as)
-    }
-
-    /// What a batch changed, by where it lies in the folder. No git runs.
-    fn changes(&self, changed: &Changed) -> WatchedChanges {
-        match changed {
-            Changed::Paths(paths) => classify(
-                paths.iter().map(PathBuf::as_path),
-                &self.folder,
-                self.git_dir.as_deref(),
-            ),
-            Changed::Unknown => WatchedChanges::lost(self.git_dir.is_some()),
-        }
-    }
-}
-
-/// Which changes show: git's answer for a repository, the walk's rules for a folder without git.
-pub(super) enum Filter {
-    Git(IgnoredPaths),
-    Rules(FolderChanges),
-}
-
-impl Filter {
-    /// Which of these changes show, and which the rules hide.
-    fn sort<'a>(&mut self, backend: &dyn FolderBackend, changed: &'a [PathBuf]) -> Sorted<'a> {
-        match self {
-            Self::Git(ignored) => ignored.sort(backend, changed),
-            Self::Rules(changes) => changes.sort(backend, changed),
-        }
-    }
-
-    /// Which of these changes may show, and which the rules hide for sure, while the window is
-    /// hidden: no git runs.
-    fn guess<'a>(&mut self, backend: &dyn FolderBackend, changed: &'a [PathBuf]) -> Sorted<'a> {
-        match self {
-            Self::Git(ignored) => ignored.guess(backend, changed),
-            Self::Rules(changes) => changes.sort(backend, changed),
-        }
-    }
-
-    /// Drops what a batch's changes may have made wrong.
-    fn settle(&mut self, backend: &dyn FolderBackend, folder: &Path, changes: &WatchedChanges) {
-        if changes.lost {
-            self.start_over(backend, folder);
-        } else if changes.git_dir {
-            // The index may now track a file in an ignored directory, or the excludes changed.
-            self.forget();
-        }
-    }
-
-    /// The index or the excludes may have changed what git ignores.
-    fn forget(&mut self) {
-        if let Self::Git(ignored) = self {
-            ignored.forget();
-        }
-    }
-
-    /// The system dropped events: nothing learned holds, and the rules of a folder without git
-    /// are read again.
-    fn start_over(&mut self, backend: &dyn FolderBackend, folder: &Path) {
-        match self {
-            Self::Git(ignored) => ignored.forget(),
-            Self::Rules(changes) => *changes = FolderChanges::new(backend, folder.to_path_buf()),
-        }
-    }
-}
 
 impl LocalFolders {
     /// One batch of the watcher, on its thread; dropped once another folder is put on screen.
@@ -130,6 +39,9 @@ impl LocalFolders {
         // checked under the lock that `watch` takes after counting, so no mark lands after its reset
         if self.generation.load(Ordering::Relaxed) != generation {
             return;
+        }
+        if watched.gone(&*self.backend, changed) {
+            self.unwatched.store(true, Ordering::Relaxed);
         }
         if visibility.hidden {
             self.mark_while_hidden(&mut visibility, watched, filter, &changes);
@@ -186,7 +98,7 @@ impl LocalFolders {
         };
         let worktree = sorted.visible;
         let ignored = self.ignored_changes(watched, &sorted.ignored);
-        self.watch_batch_folders(&worktree, &ignored.opened);
+        self.watch_batch_folders(changes.git_dir, &worktree, &ignored.opened);
         let visible = changes.git_dir || worktree.any();
         let files = ignored.tree || self.batch_changes_tree(watched, changes.git_dir, &worktree);
         if files {
@@ -228,14 +140,17 @@ impl LocalFolders {
     }
 
     /// Where each folder is watched on its own, keeps the watches in step with a batch, before the
-    /// change is told: the folders it created, and the ignored folders the Files panel read that it
-    /// made again; every folder is looked at again when what git ignores may have changed, or the
-    /// system dropped events.
-    fn watch_batch_folders(&self, worktree: &Visible, opened: &[&Path]) {
+    /// change is told: the git dir's folders once it changed, the folders the batch created, and
+    /// the ignored folders the Files panel read that it made again; every folder is looked at
+    /// again when what git ignores may have changed, or the system dropped events.
+    fn watch_batch_folders(&self, git_dir: bool, worktree: &Visible, opened: &[&Path]) {
         let mut folders = lock(&self.folders);
         let Some(folders) = folders.as_mut() else {
             return;
         };
+        if git_dir {
+            folders.watch_git_dir(&*self.backend);
+        }
         match worktree {
             Visible::Unknown => folders.rescan(&*self.backend),
             Visible::Paths(paths) => folders.add_created(&*self.backend, paths),

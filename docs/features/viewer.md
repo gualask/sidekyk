@@ -19,7 +19,8 @@ selected.
   half the row); a copy has no break added. A new width keeps the top row in place.
 - Find bar: `⌘F` with a file open (a commit's too), empty, matches from the top (`3/12`, `↵`/`⇧↵`,
   `Esc`); `⌘F` in the bar or its icon opens the palette's search in contents with its text. Top
-  right as VS Code's find widget; the match read is never under it.
+  right as VS Code's find widget; the match read is never under it. The list goes to a match with
+  the user (a text typed, a step, a line opened from the palette), not as an agent writes the file.
 - The lines selected in the viewer, while some are, in its header before the view's switch: an
   icon and the count, "N lines selected" in the tooltip. A selection ending at the start of a
   line leaves that line out, as selecting whole lines does; one reaching out of the viewer (into
@@ -39,17 +40,21 @@ selected.
   and breaks; it wraps only lines wider than the row, ASCII ones by a probe at the row's end. A
   break is an empty `.soft-break` whose `::after` is `"\A"` plus the indentation: generated text,
   left out of `Selection.toString()`. Rows are `memo`; a new layout calls the virtualizer's
-  `measure()` and puts back the top row.
+  `measure()` and puts back the top row. A viewer opened with lines wrapped mounts its rows once
+  the width is measured, in the same frame: laid out unwrapped first, the list would be too short
+  for the place it opens on.
 - Wrapping measured 2026-10-19, files up to 2 MiB: once per text 3-8 ms; per column count under
   1 ms for code and prose, 8-12 ms for 2 MiB of CJK; a screen 1-5 ms wrapped against 1-145 ms on
   one row (WKWebView); the `large` fixture (6.7 MiB) ~28 ms per resize in Chromium.
-- Find bar (`FindBar`, 300 px): works on the target's file until closed; while open the list
-  leaves `FIND_BAR_SPACE` above its rows (virtualizer `scrollMargin`, scroll anchoring off) and a
-  match under the bar counts as off screen. A commit's file has its own bar.
+- Find bar (`FindBar`, 300 px): works on its file, named by its path, until closed or another file
+  shows (`application/find.ts`); while open the list leaves `FIND_BAR_SPACE` above its rows
+  (virtualizer `scrollMargin`, scroll anchoring off) and a match under the bar counts as off
+  screen. A commit's file has its own bar.
 - Lines selected: `SelectedLines` in `FileHeader`, the document's `selectionchange` (no timer),
-  counted while both ends lie in the viewer's content (`selectedWithin`, `ViewerBox`, a context
-  from Files): `selection.toString()` split as a text's lines (`splitLines`, a trailing `\n`
-  ending the last line).
+  counted while both ends lie in the viewer's content (`ViewerBox`, a context from Files): the rows
+  a copy of them takes, on screen or not (`selectedSpan`; `changes.md`); in a preview,
+  `selection.toString()` split as a text's lines (`splitLines`, a trailing `\n` ending the last
+  line).
 
 ## Decisions
 

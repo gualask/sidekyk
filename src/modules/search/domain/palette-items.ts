@@ -52,6 +52,8 @@ export type PaletteItem =
       }
     | {
           kind: 'line';
+          /** The text it was found for, to look through its file with. */
+          query: string;
           path: string;
           /** The line's number in the file. */
           number: number;

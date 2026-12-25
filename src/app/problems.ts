@@ -3,7 +3,7 @@ import { type FolderFailure, useFolderFailures } from '@/modules/project-folder'
 import type { ProjectList } from '@/modules/projects';
 import { SHORTCUT_ACTIONS, shortcutProblem, useGlobalShortcutStatus } from '@/modules/settings';
 import { type Translator, useTranslation } from '@/shared/i18n';
-import { MACOS } from '@/shared/platform/macos';
+import { MACOS } from '@/shared/platform/system';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { placeName, remoteMachine } from '@/shared/projects/project-place';
 

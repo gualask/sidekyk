@@ -9,10 +9,10 @@ import { remoteMachine } from '@/shared/projects/project-place';
  */
 export function projectErrorMessage(
     error: unknown,
-    folder: ProjectLocation | null,
+    folder: ProjectLocation,
     i18n: Translator,
 ): string {
-    const distro = folder ? remoteMachine(folder) : null;
+    const distro = remoteMachine(folder);
     if (distro && hasErrorCode(error, 'git_not_found')) {
         return i18n.t('error.gitNotInDistro', { distro });
     }

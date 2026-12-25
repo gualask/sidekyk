@@ -2,7 +2,7 @@ import { CHANGE_MARK_TONE, CHANGE_MARK_WORD, type ChangeMark } from '@/shared/gi
 import { type Translator, useTranslation } from '@/shared/i18n';
 import { splitPath } from '@/shared/projects/file-path';
 import { RECENT_GROUP_LABEL, type RecentRow } from '../../../domain/tree/recent-files';
-import { LIST_HEADING, LIST_MORE } from '../../lists/list-styles';
+import { LIST_HEADING, LIST_MONO, LIST_MORE } from '../../lists/list-styles';
 import { useVirtualRows } from '../../lists/use-virtual-rows';
 import { VirtualItems } from '../../lists/VirtualItems';
 import { TREE_ROW_HEIGHT } from '../tree/tree-layout';
@@ -62,7 +62,7 @@ export function RecentList({
             return row.first ? GROUP_ROW_HEIGHT : GROUP_ROW_HEIGHT + GROUP_GAP;
         },
         padding: 4,
-        selectedIndex,
+        selected: { key: selected, index: selectedIndex },
     });
 
     return (
@@ -70,7 +70,7 @@ export function RecentList({
             ref={scrollRef}
             data-rows
             aria-label={label}
-            className="h-full overflow-y-auto overflow-x-hidden font-mono text-[12.5px]"
+            className={`h-full overflow-y-auto overflow-x-hidden ${LIST_MONO}`}
         >
             <VirtualItems virtualizer={virtualizer}>
                 {(index) => {
@@ -116,9 +116,7 @@ function GroupHeading({
 }) {
     return (
         <h2
-            className={`flex items-end justify-between pb-1 font-sans leading-4 ${LIST_HEADING} ${
-                row.first ? 'h-[26px]' : 'h-[34px]'
-            }`}
+            className={`flex h-full items-end justify-between pb-1 font-sans leading-4 ${LIST_HEADING}`}
             style={{ paddingInline: RECENT_PADDING_X }}
         >
             {label}
@@ -152,7 +150,7 @@ function RecentItem({
             aria-current={selected ? 'true' : undefined}
             title={title}
             onClick={onClick}
-            className={`flex h-[22px] w-full items-center text-left ${
+            className={`flex h-full w-full items-center text-left ${
                 selected ? 'bg-ui-accent-soft' : 'hover:bg-ui-surface-hover'
             }`}
             style={{ paddingInline: RECENT_PADDING_X, gap: RECENT_TIME_GAP }}

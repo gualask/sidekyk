@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
-import { shortcutKey } from '@/shared/platform/shortcut';
+import { hasModifier, shortcutKey } from '@/shared/platform/shortcut';
 import { useWindowKeys } from '@/shared/ui/hooks/use-window-keys';
-import { isKeyTaken, isOwnKey } from '@/shared/ui/keys';
+import { isKeyTaken } from '@/shared/ui/keys';
 import type { FileFinder } from '../../../application/find';
 import { changeStep } from '../../../domain/keys';
 import type { HunkReader } from '../diff/diff-list/use-hunk-reader';
@@ -34,7 +34,7 @@ export function usePaneKeys({
                 } else finder.open();
                 return;
             }
-            if (!isOwnKey(event)) return;
+            if (hasModifier(event)) return;
             const change = changeStep(event.key);
             if (change !== 0 && onPastEnd) {
                 event.preventDefault();

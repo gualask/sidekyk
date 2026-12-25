@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { errorMessage } from '@/shared/errors/app-error';
 import { useTranslation } from '@/shared/i18n';
 import type { PanelTarget } from '@/shared/panels/panel';
@@ -9,12 +9,10 @@ import { openNotes } from '../../domain/notes';
 import { INBOX_BOOK } from '../../domain/notes.types';
 import { CardRows } from '../cards/CardRows';
 import { NoteCard } from '../cards/note-card/NoteCard';
-import { useCardRows } from '../cards/use-card-rows';
-import { useCardStates } from '../cards/use-card-states';
+import { useCardColumn } from '../cards/use-card-column';
 import { useRevealedNote } from '../cards/use-revealed-note';
 import { Composer } from '../composer/Composer';
 import { MoveHost } from '../move/MoveHost';
-import { useColumnImages } from '../use-image-drops';
 import { useTarget } from './use-target';
 
 /**
@@ -32,21 +30,14 @@ export function InboxNotes({
 }) {
     const { data: notes, error } = useNotes(INBOX_BOOK);
     const actions = useNoteActions(INBOX_BOOK);
-    const { cardState, edit } = useCardStates(INBOX_BOOK);
+    const { reveal, revealed, focusComposer, composerFocused } = useAsked(
+        notes !== undefined,
+        target,
+        targetTaken,
+    );
     const [moving, setMoving] = useState<Moving | null>(null);
-    // the field takes the focus (`⌘N`), a note comes into view (the palette)
-    const [focusComposer, setFocusComposer] = useState(false);
-    const composerFocused = useCallback(() => setFocusComposer(false), []);
-    const [reveal, setReveal] = useState<string | null>(null);
-    const revealed = useCallback(() => setReveal(null), []);
-    const box = useRef<HTMLDivElement>(null);
     const i18n = useTranslation();
     const { t } = i18n;
-
-    useTarget(notes !== undefined, target, targetTaken, (shown) => {
-        setReveal(shown.note);
-        if (shown.write) setFocusComposer(true);
-    });
 
     // its one list, never shown, made with the Inbox
     const list = notes?.lists[0];
@@ -54,17 +45,12 @@ export function InboxNotes({
         () => (notes && list ? openNotes(notes.notes, list.id) : []),
         [notes, list],
     );
-    const rows = useCardRows(shown.length, (index) => shown[index].id);
-    const images = useColumnImages({
-        root: box,
+    const { box, rows, composer, cardOf } = useCardColumn({
         book: INBOX_BOOK,
         actions,
         list: list?.id ?? '',
-        onAdded: (note) => {
-            rows.virtualizer.scrollToOffset(0);
-            // a note of images alone opens, for its text
-            if (note.text === '') edit(note.id);
-        },
+        count: shown.length,
+        rowKey: (index) => shown[index].id,
     });
     // once the notes are read: before, the note asked for has no row yet
     const flash = useRevealedNote({
@@ -81,28 +67,22 @@ export function InboxNotes({
     return (
         <div ref={box} className="flex min-h-0 flex-1 flex-col">
             <Composer
-                book={INBOX_BOOK}
-                list={list.id}
+                {...composer}
                 focus={focusComposer}
                 onFocused={composerFocused}
                 placeholder={t('notes.composer')}
                 label={t('inbox.newNote')}
                 hint={shown.length === 0 ? t('inbox.empty') : null}
-                {...images.composer}
             />
             <CardRows rows={rows}>
                 {(index) => {
                     const note = shown[index];
                     return (
                         <NoteCard
-                            book={INBOX_BOOK}
-                            note={note}
+                            {...cardOf(note)}
                             flash={flash === note.id}
-                            actions={actions}
-                            {...cardState(note)}
                             onDone={null}
                             order={null}
-                            dropping={images.overCard === note.id}
                             onMove={() => setMoving({ kind: 'note', book: INBOX_BOOK, note })}
                         />
                     );
@@ -111,4 +91,27 @@ export function InboxNotes({
             <MoveHost moving={moving} actions={actions} onClose={() => setMoving(null)} />
         </div>
     );
+}
+
+/**
+ * What a target asks of the Inbox, until it is done: a note to come into view (the palette), the
+ * field to take the focus (`⌘N`).
+ */
+function useAsked(
+    ready: boolean,
+    target: PanelTarget | null,
+    targetTaken: (target: PanelTarget) => void,
+) {
+    const [reveal, setReveal] = useState<string | null>(null);
+    const [focusComposer, setFocusComposer] = useState(false);
+    useTarget(ready, target, targetTaken, (shown) => {
+        setReveal(shown.note);
+        if (shown.write) setFocusComposer(true);
+    });
+    return {
+        reveal,
+        revealed: useCallback(() => setReveal(null), []),
+        focusComposer,
+        composerFocused: useCallback(() => setFocusComposer(false), []),
+    };
 }

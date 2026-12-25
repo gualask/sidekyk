@@ -10,7 +10,7 @@ Recent, its files by their last change.
   the tree is git's, so what only `.ignore` hid shows undimmed, and a tracked file an ignore rule
   matches is in git's tree undimmed but dimmed in the walk's.
 - Recent, the second view, in the place of a repository's Git: its files by last change on disk,
-  newest first; the view open kept per project for the session. Headings as a file manager by
+  newest first; the view open kept by folder for the session. Headings as a file manager by
   date modified: Today, Yesterday, Previous 7 days, Previous 30 days, Earlier, each with its
   count. A row: name, its folder muted, the time (`14:32` today and yesterday, `Mon 18:05` in the
   week, then the date, with its year when not this one), the whole date in the tooltip. Keys and

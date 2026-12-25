@@ -26,7 +26,7 @@ interface PanelAsked {
 
 /** Where a panel is: its project and the folder on screen. */
 interface PanelPlace {
-    project: string | null;
+    project: string;
     folder: string | null;
     panel: string;
 }

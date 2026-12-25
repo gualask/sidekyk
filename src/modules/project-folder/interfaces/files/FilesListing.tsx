@@ -14,7 +14,9 @@ import type { FileTreeState } from './tree/use-file-tree';
 /** The working tree's changes, as the list shows them. */
 export interface ListedChanges {
     files: readonly ChangedFile[];
-    selectedKey: string | null;
+    selected: ChangedFile | null;
+    /** What names the file selected, the same in whatever area it goes (`changeKey`). */
+    selectedAs: string | null;
     onSelect: (file: ChangedFile) => void;
     /** Read, with none: the list, and the filtered tree, say so. */
     clean: boolean;
@@ -30,7 +32,6 @@ export function FilesListing({
     commitView,
     changes,
     only,
-    error,
     tree,
     recent,
     marks,
@@ -38,12 +39,10 @@ export function FilesListing({
     onPick,
 }: {
     view: FilesView;
-    commitView: ReturnType<typeof useCommitView> | null;
+    commitView: ReturnType<typeof useCommitView>;
     changes: ListedChanges;
     /** The tree shows only the changed files. */
     only: boolean;
-    /** The view's read that failed, if it did. */
-    error: unknown;
     tree: FileTreeState;
     recent: RecentListState;
     marks: ReadonlyMap<string, ChangeMark>;
@@ -51,11 +50,10 @@ export function FilesListing({
     onPick: (path: string) => void;
 }) {
     const i18n = useTranslation();
-    const viewed = commitView?.commit ?? null;
-    if (commitView && viewed) {
+    if (commitView.commit) {
         return (
             <CommitFileList
-                commit={viewed}
+                commit={commitView.commit}
                 files={commitView.files}
                 selectedPath={commitView.file?.path ?? null}
                 onSelect={commitView.open}
@@ -63,6 +61,7 @@ export function FilesListing({
             />
         );
     }
+    const error = view === 'tree' ? tree.error : view === 'recent' ? recent.error : null;
     const clean = changes.clean && (view === 'list' || only);
     const empty = clean
         ? 'files.noChanges'
@@ -81,16 +80,18 @@ export function FilesListing({
                     {i18n.t(empty)}
                 </div>
             ) : null}
-            {/* the tree and Recent in the mono font, as an editor's explorer */}
-            <div className={`min-h-0 flex-1 ${view === 'list' ? '' : 'font-mono text-[12.5px]'}`}>
+            <div className="min-h-0 flex-1">
                 {view === 'list' ? (
                     <FileList
                         files={changes.files}
-                        selectedKey={changes.selectedKey}
+                        selected={changes.selected}
+                        selectedAs={changes.selectedAs}
                         onSelect={changes.onSelect}
                     />
                 ) : view === 'tree' ? (
                     <FileTree
+                        // the filter makes another list, which opens on the row selected
+                        key={only ? 'changes' : 'all'}
                         rows={tree.rows}
                         marks={marks}
                         selected={tree.selected}

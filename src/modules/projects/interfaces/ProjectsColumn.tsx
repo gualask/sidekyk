@@ -13,6 +13,7 @@ import {
 import { useTranslation } from '@/shared/i18n';
 import type { SummaryPart } from '@/shared/panels/panel';
 import { withKeys } from '@/shared/platform/keys';
+import { hasModifier } from '@/shared/platform/shortcut';
 import { ProjectAvatar } from '@/shared/projects/ProjectAvatar';
 import { type ProjectInfo, projectFolder } from '@/shared/projects/project-info';
 import { placeName } from '@/shared/projects/project-place';
@@ -118,7 +119,7 @@ export function ProjectsColumn({
 
     const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
         const row = rowOf(event.target);
-        if (row === undefined || event.metaKey || event.ctrlKey || event.altKey) return;
+        if (row === undefined || hasModifier(event)) return;
         if (event.key === 'Enter') {
             event.preventDefault();
             onOpen(row);

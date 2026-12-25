@@ -54,9 +54,8 @@ function finderOf(
 }
 
 /**
- * The text looked for in a folder's viewer, the same in both panels and kept for the session:
- * the bar shows on its file only, until closed or another file shows (`shown`, the shared
- * selection's path; null while it is not known yet).
+ * The text looked for in a folder's viewer, kept for the session: the bar shows on its file only,
+ * until closed or another file shows (`shown`, the path selected; null while it is not known yet).
  */
 export function useFileFind(
     folderId: string,

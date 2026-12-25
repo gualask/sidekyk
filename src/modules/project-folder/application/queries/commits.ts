@@ -43,7 +43,7 @@ function activityQuery(port: ProjectFolderPort, { folderId, head }: ActivitySour
 
 /**
  * The commits of several repositories since `since`, together: a project's of several folders. A
- * repository before its first commit has none; `pending` until each is read.
+ * repository before its first commit has none; undefined until each is read.
  */
 export function useCommitActivities(sources: readonly ActivitySource[], since: number) {
     const port = useProjectFolderPort();
@@ -51,12 +51,9 @@ export function useCommitActivities(sources: readonly ActivitySource[], since: n
         queries: sources.map((source) => activityQuery(port, source, since)),
     });
     const read = sources.flatMap((source, index) => (source.head === null ? [] : [queries[index]]));
-    return {
-        data: read.every((query) => query.data)
-            ? mergedActivity(read.flatMap((query) => (query.data ? [query.data] : [])))
-            : undefined,
-        isError: read.some((query) => query.isError),
-    };
+    return read.every((query) => query.data)
+        ? mergedActivity(read.flatMap((query) => (query.data ? [query.data] : [])))
+        : undefined;
 }
 
 /** The files a commit changed, read once: a commit never changes. */
@@ -64,23 +61,18 @@ export function useCommitFiles(folderId: string, commit: Commit | null) {
     const port = useProjectFolderPort();
     const request = commit ? commitRequest(commit) : null;
     return useQuery({
-        queryKey: request
-            ? commitKeys.files(folderId, request)
-            : commitKeys.unasked(folderId, 'files'),
+        queryKey: request ? commitKeys.files(folderId, request) : commitKeys.unasked(folderId),
         queryFn: () => (request ? port.getCommitFiles(folderId, request) : null),
         enabled: request !== null,
         staleTime: Number.POSITIVE_INFINITY,
     });
 }
 
-export function useCommitFileDiff(folderId: string, request: CommitFileDiffRequest | null) {
+export function useCommitFileDiff(folderId: string, request: CommitFileDiffRequest) {
     const port = useProjectFolderPort();
     return useQuery({
-        queryKey: request
-            ? commitKeys.diff(folderId, request)
-            : commitKeys.unasked(folderId, 'diff'),
-        queryFn: () => (request ? port.getCommitFileDiff(folderId, request) : null),
-        enabled: request !== null,
+        queryKey: commitKeys.diff(folderId, request),
+        queryFn: () => port.getCommitFileDiff(folderId, request),
         staleTime: Number.POSITIVE_INFINITY,
     });
 }

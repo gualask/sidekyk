@@ -14,7 +14,9 @@ in the viewer (`viewer.md`).
   13,291-line file).
 - Copy with a click (line, hunk, selection) through the user's `{row}`/`{text}` template (default
   `{row}\n{text}`: `path:lines`, then the text as copied, no formatting that could break where it
-  is pasted). A selection is copied on release only when it lies wholly in the diff: one reaching
+  is pasted). A selection is copied on release, exactly: blank lines, rows scrolled off the screen
+  and a line break at its end included; `{row}` leaves out a line whose start ends it, as selecting
+  whole lines does. `⌘C` copies its text alone. Only when it lies wholly in the diff: one reaching
   the sidebar or the header would carry their text, under lines it does not span.
 - `n`/`p`: next or previous change across the changed files in the order shown: the list's, the
   tree's rows top to bottom (closed folders and untouched files skipped), or a commit's; past the
@@ -42,7 +44,12 @@ in the viewer (`viewer.md`).
   file, 32 MiB and 2,000 files per snapshot. At most 10,000 changed paths (`truncated`, `10k+`).
 - Diff: `git diff [--cached] --no-color --no-ext-diff --no-textconv -U3 -- <path>` (both paths for a staged
   rename, `--no-index /dev/null <path>` for untracked); full file with `-U` at git's maximum. Parsed
-  from the first `@@`, so `diff.noprefix` and the like do not matter.
+  from the first `@@`, so `diff.noprefix` and the like do not matter; a file that became a link, or
+  a link a file, comes in two sections, both read.
+- A selection's copy: its ends as places in the rows (`selectedRows`), its text from the rows
+  (`domain/diff/text-selection.ts`), since the page holds only those on screen and
+  `Selection.toString()` skips a blank one. The rows at its ends stay in the page as the list
+  scrolls (`shownAndSelected`), or the browser would forget where it started.
 - `n`/`p`: `HunkReader` steps from the hunk gone to while on screen, else from the line read; past
   either end Files opens the next or previous file (`useFilesKeys`, `openAt`; the tree's order
   from `changesInRows`).

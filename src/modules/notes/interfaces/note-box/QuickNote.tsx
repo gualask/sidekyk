@@ -20,7 +20,7 @@ export function QuickNote({ open, onDone }: { open: boolean; onDone: () => void 
             // the layout, hidden under the note, keeps its window keys: the note's are its own
             onKeyDown={(event) => event.stopPropagation()}
         >
-            {/* the window's size as the backend makes it (`compact_frame.rs`), for a larger one */}
+            {/* the window's size as the backend makes it (`compact_window/frame.rs`), for a larger one */}
             <NoteBox
                 subject={NEW_NOTE}
                 open={open}

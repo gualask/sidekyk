@@ -32,9 +32,9 @@ export function TextFileView({
     finder,
     view,
     onView,
-    anchor = null,
-    openOnLine = null,
-    marked = null,
+    anchor,
+    openOnLine,
+    marked,
     openFile,
 }: {
     folderId: string;
@@ -51,11 +51,11 @@ export function TextFileView({
     view: FileView;
     onView: (view: FileView) => void;
     /** An element of the file for its preview to open on: a link's. */
-    anchor?: string | null;
+    anchor: string | null;
     /** A line to open on, either view, as it mounts: the panel keys it to open on lines anew. */
-    openOnLine?: number | null;
+    openOnLine: number | null;
     /** Lines marked in the code: those a note names. */
-    marked?: FileLines | null;
+    marked: FileLines | null;
     /** A file of the project a link of the preview leads to. */
     openFile: PreviewActions['openFile'];
 }) {

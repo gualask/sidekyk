@@ -2,16 +2,17 @@
 //! the working tree git does not ignore, as VS Code and Zed watch on Linux,
 //! and the folders of the git dir whose files `classify` counts; in a folder without git, every
 //! folder its walk would enter. An ignored folder only once the Files panel opens it.
+//!
+//! Which are watched now is the system's to know: it drops a folder's watch as the folder goes.
+//! None is noted here, and one asked for again while watched stays as it is.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::ignored::{changes_rules, check_ignore, is_inner_repository};
 use super::GIT_DIR_FOLDERS;
-use crate::project_folder::domain::ports::{
-    FolderAdded, FolderBackend, FolderRules, PerFolderWatch,
-};
+use crate::project_folder::domain::ports::{FolderBackend, FolderRules, PerFolderWatch};
 use crate::project_folder::domain::GIT_ENTRY;
 
 /// What keeps a folder out of the watch.
@@ -28,57 +29,57 @@ pub struct WatchedFolders {
     root: PathBuf,
     watcher: Arc<dyn PerFolderWatch>,
     hiding: Hiding,
-    /// Absolute.
-    watched: HashSet<PathBuf>,
     /// The system's limit on watches was reached: nothing more is added.
     full: bool,
 }
 
 impl WatchedFolders {
-    /// Watches a repository's git dir's folders that count, then the folders `hiding` does not
-    /// keep out, each before reading it, so a folder created meanwhile is seen.
+    /// Watches the git dir (`watch_git_dir`), then the folders `hiding` does not keep out, each
+    /// before reading it, so a folder created meanwhile is seen.
     pub fn start(
         backend: &dyn FolderBackend,
         watcher: Arc<dyn PerFolderWatch>,
         root: &Path,
         hiding: Hiding,
     ) -> Self {
-        let git_dir = match &hiding {
-            Hiding::Git { git_dir } => Some(git_dir.clone()),
-            Hiding::Rules(_) => None,
-        };
         let mut folders = Self {
             root: root.to_path_buf(),
             watcher,
             hiding,
-            watched: HashSet::new(),
             full: false,
         };
-        if let Some(git_dir) = git_dir {
-            // index, HEAD and the other files directly in it
-            folders.add(&git_dir);
-            for name in GIT_DIR_FOLDERS {
-                folders.add_all(backend, &git_dir, PathBuf::from(name));
-            }
-        }
+        folders.watch_git_dir(backend);
         folders.walk(backend, vec![PathBuf::new()]);
-        tracing::debug!(folders = folders.watched.len(), "folders watched");
         folders
     }
 
-    /// Watches the folders a batch created among `paths` (relative, shown), and the folders under
-    /// them not kept out: before the change is told, so the read it brings sees what they hold
-    /// and their next changes are seen too.
-    pub fn add_created(&mut self, backend: &dyn FolderBackend, paths: &[&Path]) {
-        let created = self.created_folders(backend, paths.iter().copied());
-        self.walk(backend, created);
+    /// Watches a repository's git dir, for the index, HEAD and the other files right in it, and
+    /// its folders that count with all they hold: at every change of it, as a branch named
+    /// `feat/x` makes a folder.
+    pub fn watch_git_dir(&mut self, backend: &dyn FolderBackend) {
+        let Hiding::Git { git_dir } = &self.hiding else {
+            return;
+        };
+        let git_dir = git_dir.clone();
+        self.add(&git_dir);
+        for name in GIT_DIR_FOLDERS {
+            self.add_all(backend, &git_dir, PathBuf::from(name));
+        }
     }
 
-    /// Watches the ignored folders among `folders` (relative) that the Files panel read, and
-    /// forgets those gone: only them, not what they hold, so their changes show while they are
-    /// open.
+    /// Watches the folders among `paths` (relative, shown), and the folders under them not kept
+    /// out: a batch names a folder made, moved there or put in the place of another. Before the
+    /// change is told, so the read it brings sees what they hold and their next changes are seen
+    /// too.
+    pub fn add_created(&mut self, backend: &dyn FolderBackend, paths: &[&Path]) {
+        let named = self.folders_among(backend, paths.iter().copied());
+        self.walk(backend, named);
+    }
+
+    /// Watches the ignored folders among `folders` (relative) that the Files panel read: only
+    /// them, not what they hold, so their changes show while they are open.
     pub fn add_opened(&mut self, backend: &dyn FolderBackend, folders: &[&Path]) {
-        for folder in self.created_folders(backend, folders.iter().copied()) {
+        for folder in self.folders_among(backend, folders.iter().copied()) {
             if !self.add(&self.root.join(folder)) {
                 return;
             }
@@ -97,8 +98,8 @@ impl WatchedFolders {
             self.rescan(backend);
             return;
         }
-        let created = self.created_folders(backend, relative.into_iter());
-        let visible = self.not_ignored(backend, created);
+        let named = self.folders_among(backend, relative.into_iter());
+        let visible = self.not_ignored(backend, named);
         self.walk(backend, visible);
     }
 
@@ -120,32 +121,25 @@ impl WatchedFolders {
         }
     }
 
-    /// The folders among `paths` (relative) not watched yet. A path that is no longer a folder
-    /// is forgotten with what was under it: its watches went with it, and one made again in its
-    /// place is a new folder.
-    fn created_folders<'a>(
-        &mut self,
+    /// The folders among `paths` (relative), as they are now.
+    fn folders_among<'a>(
+        &self,
         backend: &dyn FolderBackend,
         paths: impl Iterator<Item = &'a Path>,
     ) -> Vec<PathBuf> {
-        let mut created = Vec::new();
-        for rel in paths {
-            let path = self.root.join(rel);
-            let watched = self.watched.contains(&path);
-            let folder = backend.entries(&self.root, rel).is_some();
-            if watched && !folder {
-                self.watched.retain(|watched| !watched.starts_with(&path));
-            } else if folder && !watched {
-                created.push(rel.to_path_buf());
-            }
-        }
-        created
+        paths
+            .filter(|rel| backend.entries(&self.root, rel).is_some())
+            .map(Path::to_path_buf)
+            .collect()
     }
 
     /// Watches `start` (folders relative to the root, shown) and the folders under them not kept
     /// out, one level at a time: git is asked once per level.
     fn walk(&mut self, backend: &dyn FolderBackend, start: Vec<PathBuf>) {
         let mut level = start;
+        // a batch may name a folder and what it holds: walked from the folder
+        level.sort_unstable();
+        level.dedup_by(|next, kept| next.starts_with(kept));
         while !level.is_empty() {
             let Some(children) = self.add_level(backend, level) else {
                 return;
@@ -222,29 +216,18 @@ impl WatchedFolders {
             .collect()
     }
 
-    /// Watches `folder` (absolute) unless it is already; false once the system's limit is reached.
+    /// Watches `folder` (absolute); false once the system's limit is reached.
     fn add(&mut self, folder: &Path) -> bool {
         if self.full {
             return false;
         }
-        if self.watched.contains(folder) {
-            return true;
+        if !self.watcher.add(folder) {
+            self.full = true;
+            tracing::warn!(
+                "the system's limit on watches is reached: the other folders are not watched"
+            );
         }
-        match self.watcher.add(folder) {
-            FolderAdded::Watched => {
-                self.watched.insert(folder.to_path_buf());
-            }
-            FolderAdded::Skipped => {}
-            FolderAdded::Full => {
-                self.full = true;
-                tracing::warn!(
-                    watched = self.watched.len(),
-                    "the system's limit on watches is reached: the other folders are not watched"
-                );
-                return false;
-            }
-        }
-        true
+        !self.full
     }
 }
 

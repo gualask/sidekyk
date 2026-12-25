@@ -6,6 +6,7 @@ mod changes;
 mod folders;
 mod ignored;
 
+use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
 pub use changes::FolderChanges;
@@ -13,21 +14,13 @@ pub use folders::{Hiding, WatchedFolders};
 pub(super) use ignored::git_path;
 pub use ignored::{IgnoredPaths, Sorted, Visible};
 
-/// The parts of the git dir that change what the app shows: the index (staging), HEAD and refs
-/// (branch, commits, ahead/behind), and `info/exclude` (which files are untracked). Objects and
-/// logs churn on every commit and say nothing new.
-const GIT_DIR_ENTRIES: [&str; 7] = [
-    "index",
-    "HEAD",
-    "refs",
-    "packed-refs",
-    "FETCH_HEAD",
-    "MERGE_HEAD",
-    "info",
-];
+/// The files of the git dir that change what the app shows: the index (staging), HEAD and refs
+/// (branch, commits, ahead/behind). Objects and logs churn on every commit and say nothing new.
+const GIT_DIR_FILES: [&str; 5] = ["index", "HEAD", "packed-refs", "FETCH_HEAD", "MERGE_HEAD"];
 
-/// The entries of `GIT_DIR_ENTRIES` that are folders, watched with all they hold.
-pub(super) const GIT_DIR_FOLDERS: [&str; 2] = ["refs", "info"];
+/// The folders of the git dir that do, watched with all they hold: refs (`reftable` in a repository
+/// that keeps them there) and `info/exclude` (which files are untracked).
+const GIT_DIR_FOLDERS: [&str; 3] = ["refs", "reftable", "info"];
 
 /// What changed since the last report.
 #[derive(Debug, Default, PartialEq)]
@@ -70,13 +63,19 @@ pub fn classify<'a>(
         if let Some(inside_git_dir) = git_dir.and_then(|git_dir| path.strip_prefix(git_dir).ok()) {
             let is_lock = path.extension().is_some_and(|ext| ext == "lock");
             let first = inside_git_dir.components().next();
-            changes.git_dir |= !is_lock
-                && matches!(first, Some(Component::Normal(name)) if GIT_DIR_ENTRIES.iter().any(|e| name == *e));
+            changes.git_dir |=
+                !is_lock && matches!(first, Some(Component::Normal(name)) if counts(name));
         } else if path.starts_with(root) {
             changes.worktree.push(path.to_path_buf());
         }
     }
     changes
+}
+
+/// Whether an entry right in the git dir changes what the app shows.
+fn counts(entry: &OsStr) -> bool {
+    let mut names = GIT_DIR_FILES.iter().chain(&GIT_DIR_FOLDERS);
+    names.any(|name| entry == *name)
 }
 
 #[cfg(test)]
@@ -92,22 +91,17 @@ mod tests {
     }
 
     #[test]
-    fn the_git_dir_folders_watched_are_entries_that_count() {
-        assert!(GIT_DIR_FOLDERS
-            .iter()
-            .all(|folder| GIT_DIR_ENTRIES.contains(folder)));
-    }
-
-    #[test]
     fn index_refs_and_excludes_count_but_objects_and_locks_do_not() {
         let git_dir_counts = |p: &str| changes(&[p], "/r", "/r/.git").git_dir;
 
         assert!(git_dir_counts("/r/.git/index"));
         assert!(git_dir_counts("/r/.git/HEAD"));
         assert!(git_dir_counts("/r/.git/refs/heads/main"));
+        assert!(git_dir_counts("/r/.git/reftable/tables.list"));
         assert!(git_dir_counts("/r/.git/info/exclude"));
         assert!(!git_dir_counts("/r/.git/index.lock"));
         assert!(!git_dir_counts("/r/.git/refs/heads/main.lock"));
+        assert!(!git_dir_counts("/r/.git/reftable/tables.list.lock"));
         assert!(!git_dir_counts("/r/.git/objects/ab/cdef"));
         assert!(!git_dir_counts("/r/.git/logs/HEAD"));
         assert!(!git_dir_counts("/r/.git"));

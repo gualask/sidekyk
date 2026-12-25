@@ -11,6 +11,7 @@ import {
     selectionCopied,
 } from './copied';
 import { parseUnifiedDiff } from './diff-parser';
+import { diffRows } from './diff-rows';
 
 function hunksOf(lines: string[]) {
     return parseUnifiedDiff(lines.join('\n')).hunks;
@@ -67,13 +68,23 @@ describe('copied', () => {
     });
 
     it('copies a selection exactly, with the lines it spans', () => {
-        const lines = hunk.lines.slice(0, 3);
-        expect(selectionCopied(tree('a.ts'), lines, 'ep\nold\nne', en)).toEqual({
+        const rows = diffRows([hunk]);
+        const copied = (from: [number, number], to: [number, number]) =>
+            selectionCopied(
+                tree('a.ts'),
+                rows,
+                { start: { row: from[0], at: from[1] }, end: { row: to[0], at: to[1] } },
+                en,
+            );
+        expect(copied([1, 2], [3, 2])).toEqual({
             row: 'a.ts:10-11',
             text: 'ep\nold\nne',
             lines: '10-11',
         });
-        expect(selectionCopied(tree('a.ts'), [], 'x', en).row).toBe('a.ts');
+        // whole lines: the one whose start ends the selection is not among them
+        expect(copied([1, 0], [2, 0])).toEqual({ row: 'a.ts:10', text: 'keep\n', lines: '10' });
+        // a header alone names no line
+        expect(copied([0, 0], [0, 2])).toEqual({ row: 'a.ts', text: '@@', lines: '' });
     });
 
     it('names what it took for its confirmation', () => {

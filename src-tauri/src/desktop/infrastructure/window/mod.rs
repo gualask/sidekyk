@@ -1,13 +1,19 @@
 //! The main window as each system shows and hides it: macOS hides the whole app and brings the
 //! window back from the Dock, elsewhere the window alone hides. The window as a compact view: its
-//! opacity and its buttons, the app that was in front before it, the display under the pointer or
-//! a capture's. When the window shows, resizes and hides is the session's (`desktop/application/window.rs`,
-//! `desktop/application/compact_window.rs`).
+//! frame, its opacity and its buttons, the app that was in front before it, the display under the
+//! pointer or a capture's. When the window shows, resizes and hides is the session's
+//! (`desktop/application/window.rs`, `desktop/application/compact_window/`).
+//!
+//! Frames are in points, which on macOS all displays share. Tauri gives each display's in that
+//! display's pixels, and takes pixels as those of the display the window is on: between two of
+//! different density a frame in pixels lands elsewhere, at another size.
 
 #[cfg(target_os = "macos")]
 mod macos;
 
-use tauri::{AppHandle, Manager, Monitor, RunEvent};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalRect, LogicalSize, Manager, Monitor, RunEvent, WebviewWindow,
+};
 
 #[cfg(target_os = "macos")]
 pub(crate) use macos::{activate, front_app, set_buttons_hidden, set_opacity, AppId};
@@ -16,7 +22,7 @@ pub(crate) use macos::{activate, front_app, set_buttons_hidden, set_opacity, App
 pub(crate) const MAIN_WINDOW: &str = "main";
 
 /// The system the app runs on, as the page reads it before its scripts
-/// (`src/shared/platform/macos.ts`): the one place it is decided.
+/// (`src/shared/platform/system.ts`): the one place it is decided.
 pub(crate) const PLATFORM: &str = if cfg!(target_os = "macos") {
     "macos"
 } else if cfg!(windows) {
@@ -26,40 +32,91 @@ pub(crate) const PLATFORM: &str = if cfg!(target_os = "macos") {
 };
 
 /// The main window, once created.
-pub(crate) fn main_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+pub(crate) fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(MAIN_WINDOW)
 }
 
 /// Whether the quick note is built on this system: its global shortcut and tray item.
 pub(crate) const QUICK_NOTE_BUILT: bool = cfg!(target_os = "macos");
 
-/// The display under the pointer.
+/// A display: its room for windows, the menu bar and the Dock left out, and its pixels to a point.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Display {
+    pub(crate) room: LogicalRect<f64, f64>,
+    pub(crate) scale: f64,
+}
+
+impl From<Monitor> for Display {
+    fn from(monitor: Monitor) -> Self {
+        let scale = monitor.scale_factor();
+        let area = monitor.work_area();
+        Self {
+            room: LogicalRect {
+                position: area.position.to_logical(scale),
+                size: area.size.to_logical(scale),
+            },
+            scale,
+        }
+    }
+}
+
+/// The display under the pointer. Off the main thread it waits for it, as every question to the
+/// window does.
 #[cfg(target_os = "macos")]
-pub(crate) fn monitor_under_pointer(app: &AppHandle) -> Option<Monitor> {
+pub(crate) fn display_under_pointer(app: &AppHandle) -> Option<Display> {
     let (x, y) = macos::pointer();
-    app.monitor_from_point(x, y).ok()?
+    app.monitor_from_point(x, y).ok()?.map(Display::from)
 }
 
 /// Elsewhere `monitor_from_point` takes the physical pixels `cursor_position` gives.
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn monitor_under_pointer(app: &AppHandle) -> Option<Monitor> {
+pub(crate) fn display_under_pointer(app: &AppHandle) -> Option<Display> {
     let pointer = app.cursor_position().ok()?;
-    app.monitor_from_point(pointer.x, pointer.y).ok()?
+    app.monitor_from_point(pointer.x, pointer.y)
+        .ok()?
+        .map(Display::from)
 }
 
-/// The display `display`, by the system's id, as a capture gives it; the one under the pointer
-/// when it is gone.
+/// The display `id`, the system's, as a capture gives it; the one under the pointer when it is
+/// gone.
 #[cfg(target_os = "macos")]
-pub(crate) fn monitor_of(app: &AppHandle, display: u32) -> Option<Monitor> {
-    let found = macos::display_middle(display)
-        .and_then(|(x, y)| app.monitor_from_point(x, y).ok().flatten());
-    found.or_else(|| monitor_under_pointer(app))
+pub(crate) fn display_of(app: &AppHandle, id: u32) -> Option<Display> {
+    let found =
+        macos::display_middle(id).and_then(|(x, y)| app.monitor_from_point(x, y).ok().flatten());
+    found
+        .map(Display::from)
+        .or_else(|| display_under_pointer(app))
 }
 
 /// Capture is not built elsewhere yet, so no display id is known: the one under the pointer.
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn monitor_of(app: &AppHandle, _display: u32) -> Option<Monitor> {
-    monitor_under_pointer(app)
+pub(crate) fn display_of(app: &AppHandle, _id: u32) -> Option<Display> {
+    display_under_pointer(app)
+}
+
+/// The window's frame, as `set_frame` gives it back.
+pub(crate) fn frame(window: &WebviewWindow) -> tauri::Result<LogicalRect<f64, f64>> {
+    let scale = window.scale_factor()?;
+    Ok(LogicalRect {
+        position: window.outer_position()?.to_logical(scale),
+        size: window.inner_size()?.to_logical(scale),
+    })
+}
+
+/// Gives the window a size, and a place unless it stays where it is. The size is asked for again
+/// once the window is on the display it goes to: AppKit holds a window on screen to its display at
+/// each call, one taller cut and moved to the top (`.local/window-frames/`), and the first call has
+/// the display it leaves.
+pub(crate) fn set_frame(
+    window: &WebviewWindow,
+    size: LogicalSize<f64>,
+    place: Option<LogicalPosition<f64>>,
+) {
+    let _ = window.set_size(size);
+    if let Some(place) = place {
+        let _ = window.set_position(place);
+        let _ = window.set_size(size);
+    }
 }
 
 /// Hides Sidekyk. macOS hides the whole app, so the app used before comes back to the front; a
@@ -114,10 +171,10 @@ pub(crate) fn asks_for_window(_event: &RunEvent) -> bool {
 pub(crate) struct AppId;
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn set_opacity(_window: &tauri::WebviewWindow, _opacity: f64) {}
+pub(crate) fn set_opacity(_window: &WebviewWindow, _opacity: f64) {}
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn set_buttons_hidden(_window: &tauri::WebviewWindow, _hidden: bool) {}
+pub(crate) fn set_buttons_hidden(_window: &WebviewWindow, _hidden: bool) {}
 
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn front_app() -> Option<AppId> {

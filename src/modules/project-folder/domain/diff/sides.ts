@@ -8,11 +8,11 @@ export interface FileSide {
 
 /**
  * The versions a diff compares, old and new: what its lines take their colors from, what an
- * image's diff shows. A side is null when there is none (a new file, a root commit).
+ * image's diff shows. The old one is null when there is none (a new file, a root commit).
  */
 export interface DiffSides {
     old: FileSide | null;
-    new: FileSide | null;
+    new: FileSide;
 }
 
 /** The sides of a working-tree change: an area compares two of the working tree, index and HEAD. */

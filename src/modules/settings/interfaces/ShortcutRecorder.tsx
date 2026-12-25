@@ -8,7 +8,8 @@ import {
 } from 'react';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import { keysLabel } from '@/shared/platform/keys';
-import { MACOS } from '@/shared/platform/macos';
+import { hasModifier } from '@/shared/platform/shortcut';
+import { MACOS } from '@/shared/platform/system';
 import { KeyHint } from '@/shared/ui/KeyCaps';
 import { useShortcutRecording } from '../application/settings.queries';
 import {
@@ -88,7 +89,7 @@ function useRecording(keys: string, onRecord: (keys: string) => void) {
 
     const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
         // Tab alone leaves the field, and stops recording
-        if (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        if (event.key === 'Tab' && !hasModifier(event)) {
             record(false);
             return;
         }

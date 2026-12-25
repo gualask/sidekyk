@@ -151,17 +151,10 @@ pub struct Watch {
 
 /// Adds folders to a watch that covers one folder at a time.
 pub trait PerFolderWatch: Send + Sync {
-    /// Watches the entries of `folder` (absolute), not those of its subfolders.
-    fn add(&self, folder: &Path) -> FolderAdded;
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FolderAdded {
-    Watched,
-    /// Gone meanwhile, or not readable.
-    Skipped,
-    /// The system's limit on watches is reached: no more folders can be watched.
-    Full,
+    /// Watches the entries of `folder` (absolute), not those of its subfolders; one gone meanwhile,
+    /// or not readable, is left out. False once the system's limit on watches is reached: no more
+    /// folders can be watched.
+    fn add(&self, folder: &Path) -> bool;
 }
 
 /// A path of the working tree, as `read_entry` finds it.

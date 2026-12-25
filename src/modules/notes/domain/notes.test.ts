@@ -10,6 +10,7 @@ import {
     positionAt,
     sourceImage,
     thumbBox,
+    withImageBack,
     withNotes,
     withoutNote,
     withUpdated,
@@ -88,6 +89,24 @@ describe('notes', () => {
             ['a', 3],
             ['n', 4],
         ]);
+    });
+
+    it('puts an image back in its place, the note as it is by then', () => {
+        const image = (id: string) => ({
+            id,
+            kind: 'png' as const,
+            width: 1,
+            height: 1,
+            bytes: 1,
+            marked: null,
+        });
+        const [a, b, c] = ['a', 'b', 'c'].map(image);
+        const was = note('n', 0, { images: [a, b, c] });
+        const now = note('n', 7, { images: [a, c], text: 'written since' });
+        const notes = { lists: [], notes: [now], openList: 'g' };
+        expect(withImageBack(notes, was, b)).toEqual({ ...now, images: [a, b, c] });
+        // deleted since: as it was
+        expect(withImageBack({ ...notes, notes: [] }, was, b)).toBe(was);
     });
 
     it('names a note by its first line that is not blank', () => {

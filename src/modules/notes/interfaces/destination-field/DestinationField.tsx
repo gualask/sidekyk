@@ -3,6 +3,7 @@ import { IconX } from '@tabler/icons-react';
 import type { ComponentProps, RefObject } from 'react';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import { keysLabel } from '@/shared/platform/keys';
+import { hasModifier } from '@/shared/platform/shortcut';
 import { PickerField } from '@/shared/ui/PickerDialog';
 import {
     choiceName,
@@ -100,7 +101,7 @@ function fieldKey(
     onEscape: (() => void) | undefined,
 ) {
     const { subject, state, setState } = destination;
-    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (hasModifier(event)) return;
     if (event.key === 'Tab' && !event.shiftKey) {
         event.preventDefault();
         setState(completed(subject, state, destination.highlighted));

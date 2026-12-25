@@ -45,7 +45,10 @@ export function CommitFileList({
         count: list.length,
         size: () => FILE_ROW_HEIGHT,
         padding: LIST_PADDING,
-        selectedIndex: list.findIndex((file) => file.path === selectedPath),
+        selected: {
+            key: selectedPath,
+            index: list.findIndex((file) => file.path === selectedPath),
+        },
     });
 
     return (

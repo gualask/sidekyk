@@ -7,6 +7,7 @@ import {
     useState,
 } from 'react';
 import { useTranslation } from '@/shared/i18n';
+import { hasModifier } from '@/shared/platform/shortcut';
 import { KeyHint } from '@/shared/ui/KeyCaps';
 import {
     type AddedUndo,
@@ -18,10 +19,10 @@ import { useNotesSettings } from '../../application/notes-settings';
 import { type MoveSubject, moveOf } from '../../domain/destination';
 import { INBOX_BOOK, type Note } from '../../domain/notes.types';
 import { PendingList } from '../composer/Composer';
-import { useNoteDraft } from '../composer/use-note-draft';
+import { NO_DRAFT, useNoteDraft } from '../composer/use-note-draft';
 import { ChoosingKeys, CompactDestination } from '../destination-field/CompactDestination';
 import { useChoice } from '../destination-field/use-choice';
-import { useDestination } from '../destination-field/use-destination';
+import { type Destination, useDestination } from '../destination-field/use-destination';
 import { linesClass, wrapLines } from '../notes-layout';
 import { useColumnImages } from '../use-image-drops';
 
@@ -53,30 +54,21 @@ export function NoteBox({
     onDone: () => void;
 }) {
     const { t } = useTranslation();
-    const { data: notes } = useNotes(INBOX_BOOK);
     const actions = useNoteActions(INBOX_BOOK);
     const settings = useNotesSettings();
     const box = useRef<HTMLElement>(null);
     const field = useRef<HTMLTextAreaElement>(null);
     const where = useRef<HTMLInputElement>(null);
-    const destination = useDestination(subject);
-    const { state, reset } = destination;
+    const destination = useBoxDestination(subject, open, fresh);
     const choice = useChoice(open, destination);
-    const [wasOpen, setWasOpen] = useState(open);
-    if (open !== wasOpen) {
-        setWasOpen(open);
-        if (open && fresh) reset();
-    }
-    // the Inbox's one list, made with it
-    const list = notes?.lists[0]?.id;
-    const draft = useInboxDraft(box, field, actions, list, (note) => {
+    const draft = useInboxDraft(box, actions, (note) => {
         // the destination as it was when the note was sent
-        const move = moveOf(subject, state, undefined);
+        const move = moveOf(subject, destination.state, undefined);
         if (move) void actions.moveNote(note, move, { added: undo });
         // into the Inbox: the box over a project tells where, its Undo taking the note away;
         // the quick note's Undo never does
         else if (undo === 'away') actions.toldAdded(note, t('inbox.title'));
-        reset();
+        destination.reset();
         onDone();
     });
     // long lines wrap or not as the setting says (`⌥Z` switches it); the field keeps its height
@@ -84,24 +76,6 @@ export function NoteBox({
     useEffect(() => {
         if (open) field.current?.focus();
     }, [open]);
-    /** A key in the note: `Esc` closes, `Tab` goes to the destination, the rest is the draft's. */
-    const noteKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            // closed once: a dialog around it does not take it too
-            event.stopPropagation();
-            onDone();
-            return;
-        }
-        // to the destination, past the images waiting
-        const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
-        if (event.key === 'Tab' && plain && !event.shiftKey) {
-            event.preventDefault();
-            where.current?.focus();
-            return;
-        }
-        draft.field.onKeyDown(event);
-    };
 
     return (
         <section ref={box} className={`flex flex-col bg-ui-surface ${className}`}>
@@ -113,7 +87,9 @@ export function NoteBox({
                     aria-label={t('shortcuts.newNote')}
                     className={`min-h-0 flex-1 resize-none bg-transparent text-[15px]/[1.5] text-ui-text outline-none placeholder:text-ui-text-muted ${linesClass(settings.lines)}`}
                     {...draft.field}
-                    onKeyDown={noteKey}
+                    onKeyDown={(event) =>
+                        noteKey(event, onDone, () => where.current?.focus(), draft.field.onKeyDown)
+                    }
                 />
                 <PendingList pending={draft.pending} onDrop={draft.dropPending} />
             </div>
@@ -135,18 +111,28 @@ export function NoteBox({
     );
 }
 
+/** The note's destination, kept from an opening to the next; `fresh`, each starts at `subject`'s. */
+function useBoxDestination(subject: MoveSubject, open: boolean, fresh: boolean): Destination {
+    const destination = useDestination(subject);
+    const [wasOpen, setWasOpen] = useState(open);
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (open && fresh) destination.reset();
+    }
+    return destination;
+}
+
 /**
- * The note being written for the Inbox's list (`list`, once read), its images pasted or dropped
- * on `box`; added, `onAdded` takes it. Until the Inbox is read, a note has nowhere to go: it waits
- * in the field.
+ * The note being written for the Inbox's one list, its images pasted or dropped on `box`; added,
+ * `onAdded` takes it. Until the Inbox is read, a note has nowhere to go: it waits in the field.
  */
 function useInboxDraft(
     box: RefObject<HTMLElement | null>,
-    field: RefObject<HTMLTextAreaElement | null>,
     actions: NoteActions,
-    list: string | undefined,
     onAdded: (note: Note) => void,
 ) {
+    const { data: notes } = useNotes(INBOX_BOOK);
+    const list = notes?.lists[0]?.id;
     const images = useColumnImages({
         root: box,
         book: INBOX_BOOK,
@@ -154,8 +140,7 @@ function useInboxDraft(
         list: list ?? '',
         onAdded,
     });
-    return useNoteDraft({
-        field,
+    return useNoteDraft(useState(NO_DRAFT), {
         onAdd: (text, pending) =>
             list
                 ? images.composer.onAdd(text, pending)
@@ -163,6 +148,25 @@ function useInboxDraft(
         pasted: images.composer.pasted,
         dropInto: images.composer.dropInto,
     });
+}
+
+/** A key in the note: `Esc` closes, `Tab` goes to the destination, the rest is the draft's. */
+function noteKey(
+    event: KeyboardEvent<HTMLTextAreaElement>,
+    onClose: () => void,
+    onWhere: () => void,
+    onOther: (event: KeyboardEvent<HTMLTextAreaElement>) => void,
+) {
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        // closed once: a dialog around it does not take it too
+        event.stopPropagation();
+        onClose();
+    } else if (event.key === 'Tab' && !hasModifier(event) && !event.shiftKey) {
+        // past the images waiting
+        event.preventDefault();
+        onWhere();
+    } else onOther(event);
 }
 
 /** The keys the box takes, as the focus is in the note or on its destination. */

@@ -7,3 +7,8 @@ export function splitLines(text: string): string[] {
     if (lines.at(-1) === '') lines.pop();
     return lines;
 }
+
+/** Where the text of a line of `splitLines` ends: before the `\r` a CRLF line keeps. */
+export function lineTextEnd(line: string): number {
+    return line.endsWith('\r') ? line.length - 1 : line.length;
+}

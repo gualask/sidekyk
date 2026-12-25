@@ -84,6 +84,33 @@ describe('parseUnifiedDiff', () => {
         });
     });
 
+    it('reads a file that became a link as its removal, then the link', () => {
+        const file = 'diff --git a/CLAUDE.md b/CLAUDE.md';
+        const removed = ['deleted file mode 100644', '--- a/CLAUDE.md', '+++ /dev/null'];
+        const added = ['new file mode 120000', '--- /dev/null', '+++ b/CLAUDE.md'];
+        const link = ['@@ -0,0 +1 @@', '+AGENTS.md', '\\ No newline at end of file'];
+        const diff = [file, ...removed, '@@ -1,2 +0,0 @@', '-one', '-two', file, ...added, ...link];
+
+        const parsed = parseUnifiedDiff(diff.join('\n'));
+
+        const shown = parsed.hunks.map((hunk) => hunk.lines.map((line) => line.text));
+        expect(shown).toEqual([
+            ['one', 'two'],
+            ['AGENTS.md', '\\ No newline at end of file'],
+        ]);
+        expect(parsed.changedLines).toBe(3);
+
+        // the section of a file under the path of this one, a folder before, is not this one's
+        const other = ['diff --git a/CLAUDE.md/x b/CLAUDE.md/x', '@@ -1 +0,0 @@', '-x'];
+        expect(parseUnifiedDiff([...diff, ...other].join('\n')).changedLines).toBe(3);
+    });
+
+    it('finds a header whose line of the file holds a character lines end with elsewhere', () => {
+        const diff = '@@ -1 +1 @@ function a() {\r// b\u2028\n-a\n+b';
+        const [hunk] = parseUnifiedDiff(diff).hunks;
+        expect(hunk?.lines.map((line) => line.text)).toEqual(['a', 'b']);
+    });
+
     it('reads a combined conflict diff with one prefix column per parent', () => {
         const diff = [
             '@@@ -1,2 -1,2 +1,6 @@@',

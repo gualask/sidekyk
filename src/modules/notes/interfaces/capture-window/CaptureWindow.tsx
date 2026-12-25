@@ -7,6 +7,7 @@ import {
     useState,
 } from 'react';
 import { useTranslation } from '@/shared/i18n';
+import { hasModifier } from '@/shared/platform/shortcut';
 import { useCopyToClipboard } from '@/shared/ui/hooks/use-copy-to-clipboard';
 import { useCaptureDraft, useDropCrops, useWriteCapture } from '../../application/captures';
 import { useNotesPort } from '../../application/notes.port';
@@ -65,7 +66,7 @@ export function CaptureWindow({
             // the layout, hidden under the window, keeps its window keys: these are its own
             onKeyDown={(event) => event.stopPropagation()}
         >
-            {/* the window's size as the backend makes it (`compact_frame.rs`), for a larger one */}
+            {/* the window's size as the backend makes it (`compact_window/frame.rs`), for a larger one */}
             <section
                 className="flex flex-col bg-ui-surface min-[600px]:rounded-xl"
                 style={{
@@ -178,7 +179,7 @@ function CaptureForm({
     };
 
     const imageKey = (event: KeyboardEvent<HTMLDivElement>, selected: boolean) => {
-        const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
+        const plain = !hasModifier(event);
         if (event.key === 'Escape') {
             event.preventDefault();
             discard();
@@ -198,13 +199,12 @@ function CaptureForm({
     };
 
     const textKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
         if (event.key === 'Escape') {
             event.preventDefault();
             discard();
         } else if (event.key === 'Enter') {
             onEnter(event, 'text', false);
-        } else if (event.key === 'Tab' && plain) {
+        } else if (event.key === 'Tab' && !hasModifier(event)) {
             event.preventDefault();
             if (event.shiftKey) imageRoot.current?.focus();
             else (where.current ?? imageRoot.current)?.focus();

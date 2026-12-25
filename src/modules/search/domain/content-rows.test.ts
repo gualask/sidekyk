@@ -12,14 +12,14 @@ describe('contentRows', () => {
     ];
 
     it('lists the lines under their files', () => {
-        const { items, rows } = contentRows(files, null, en);
+        const { items, rows } = contentRows('line', files, null, en);
         expect(items.map((item) => item.label)).toEqual(['line 1', 'line 3', 'line 9']);
         expect(rows.map((row) => row.kind)).toEqual(['file', 'item', 'file', 'item', 'item']);
         expect(rows[2]).toEqual({ kind: 'file', path: 'b.ts', count: 2 });
     });
 
     it('puts the lines of the file shown first', () => {
-        const { items, rows } = contentRows(files, 'b.ts', en);
+        const { items, rows } = contentRows('line', files, 'b.ts', en);
         expect(items.map((item) => item.label)).toEqual(['line 3', 'line 9', 'line 1']);
         expect(rows.slice(0, 1)).toEqual([{ kind: 'group', label: 'In this file' }]);
         expect(rows[3]).toEqual({ kind: 'group', label: 'Other files' });

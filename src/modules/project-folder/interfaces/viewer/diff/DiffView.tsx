@@ -44,7 +44,7 @@ interface DiffShown {
     /** What the file is looked through with. */
     finder: FileFinder;
     /** Where `n`/`p` go past the last or the first change (see `Pane`). */
-    onPastEnd?: (step: 1 | -1) => void;
+    onPastEnd: (step: 1 | -1) => void;
 }
 
 /** A diff, in either view. */
@@ -63,7 +63,7 @@ function DiffPane({
     finder,
     onPastEnd,
 }: DiffShown & {
-    diff: UseQueryResult<UnifiedDiff | null>;
+    diff: UseQueryResult<UnifiedDiff>;
     file: FileChange;
     /** The commit shown (its short hash); null for the working tree. */
     commit: string | null;
@@ -113,7 +113,7 @@ function DiffPane({
  * A diff read and laid out for the view: parsed, and in rows; the whole file comes as one hunk,
  * and `hunks` are then its changes, as git's hunks, for their copy.
  */
-function useDiffRows(data: UnifiedDiff | null | undefined, view: DiffView) {
+function useDiffRows(data: UnifiedDiff | undefined, view: DiffView) {
     const parsed = useMemo(() => (data ? parseUnifiedDiff(data.text) : null), [data]);
     const whole = useMemo(
         () => (parsed && view === 'file' ? wholeFile(parsed.hunks) : null),
@@ -134,7 +134,7 @@ function DiffNotices({
     hunks,
     view,
 }: {
-    diff: UseQueryResult<UnifiedDiff | null>;
+    diff: UseQueryResult<UnifiedDiff>;
     parsed: ParsedDiff | null;
     hunks: readonly DiffHunk[];
     view: DiffView;

@@ -11,15 +11,18 @@ export function InlineField({
     ...input
 }: {
     initial: string;
-    /** What was typed, or null when dropped. */
-    onEnd: (value: string | null) => void;
+    /**
+     * What was typed, or null when dropped; `left` when the focus went elsewhere, else a key ended
+     * it, and the caller may move the focus.
+     */
+    onEnd: (value: string | null, left: boolean) => void;
 } & Omit<ComponentProps<'input'>, 'defaultValue' | 'value' | 'onKeyDown' | 'onBlur' | 'ref'>) {
     const field = useRef<HTMLInputElement>(null);
     const ended = useRef(false);
-    const end = (value: string | null) => {
+    const end = (value: string | null, left: boolean) => {
         if (ended.current) return;
         ended.current = true;
-        onEnd(value);
+        onEnd(value, left);
     };
     useEffect(() => {
         field.current?.focus();
@@ -33,13 +36,13 @@ export function InlineField({
             onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                     event.preventDefault();
-                    end(event.currentTarget.value);
+                    end(event.currentTarget.value, false);
                 } else if (event.key === 'Escape') {
                     event.preventDefault();
-                    end(null);
+                    end(null, false);
                 }
             }}
-            onBlur={(event) => end(event.currentTarget.value)}
+            onBlur={(event) => end(event.currentTarget.value, true)}
         />
     );
 }

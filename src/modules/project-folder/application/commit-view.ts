@@ -18,7 +18,7 @@ export function useCommitView(folderId: string, shown: boolean) {
     const files = useCommitFiles(folderId, commit);
     const list = files.data?.files ?? NO_FILES;
     // until a file is picked, and when the one picked is not listed, the first one is open
-    const file = list.find((f) => f.path === path) ?? list[0] ?? null;
+    const file = list.find((f) => f.path === path) ?? list.at(0) ?? null;
 
     return {
         commit,

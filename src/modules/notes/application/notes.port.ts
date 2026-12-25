@@ -53,11 +53,14 @@ export interface NotesPort {
      * list's open notes; done stays done, but in the Inbox.
      */
     moveNote(from: string, id: string, to: string, list: ListTarget): Promise<MovedNote>;
-    /** Puts a moved note back in `home` as `original` was, and takes it out of `at` (undo). */
+    /**
+     * Puts a moved note back in the list and place `original` had in `home`, its text and images
+     * as they are by then, and takes it out of `at` (undo).
+     */
     unmoveNote(at: string, original: Note, home: string): Promise<Note>;
     /** Moves a list with its notes to another project: into its list of the same name, else last. */
     moveList(from: string, list: string, to: string): Promise<MovedList>;
-    /** Brings a moved list back where it was, with its notes (undo). */
+    /** Brings a moved list back where it was, with its notes as they are by then (undo). */
     unmoveList(moved: MovedList): Promise<void>;
     /** A new list, last, and open. */
     addList(book: string, name: string): Promise<NoteList>;

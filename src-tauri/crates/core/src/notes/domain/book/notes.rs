@@ -175,6 +175,22 @@ impl NoteBook {
         Ok((changed, touched))
     }
 
+    /// `was`, a note moved to this book or within it, as it goes back where it was (undo): as it is
+    /// now, its text and images changed since kept, in the list and place it had; as it was, once
+    /// gone from here. A book that `has_done` says itself whether it is done; the move to one
+    /// without opened it, so it is done again if it was.
+    pub(in crate::notes::domain) fn sent_back(&self, was: Note, has_done: bool) -> Note {
+        let Some(now) = self.note(&was.id) else {
+            return was;
+        };
+        Note {
+            list: was.list,
+            position: was.position,
+            done: if has_done { now.done } else { was.done },
+            ..now.clone()
+        }
+    }
+
     /// Puts a note back as it was given, in place of the one with its id if any (undo).
     pub(in crate::notes::domain) fn restore(
         &mut self,
@@ -215,13 +231,13 @@ impl NoteBook {
 
     /// Takes in a note moved from another book, or from another list of this one, with its id: on
     /// top of the open notes of the list `target` names (`new_list` the id of one made for it).
-    /// Done, it stays done unless `reopen`.
+    /// Done, it stays done in a book that `has_done`, else it opens.
     pub(in crate::notes::domain) fn receive(
         &mut self,
         note: Note,
         target: ListTarget,
         new_list: String,
-        reopen: bool,
+        has_done: bool,
     ) -> anyhow::Result<(Note, Vec<Touched>)> {
         checked_note(&note)?;
         let (list, mut touched) = self.target_list(target, new_list)?;
@@ -229,7 +245,7 @@ impl NoteBook {
         let note = Note {
             list,
             position,
-            done: if reopen { None } else { note.done },
+            done: note.done.filter(|_| has_done),
             ..note
         };
         touched.push(self.replace(note.clone()));

@@ -15,7 +15,8 @@ const LINE_HEIGHT = 28;
 
 /**
  * What the list holds: the places found by name, ranked in the backend, or the lines found in
- * the files of `filesOf`, the current file's first.
+ * the files of `filesOf`, the current file's first. `pending`: it does not answer `query` yet (the
+ * answer before, or none).
  */
 export function usePaletteRows({
     query,
@@ -38,7 +39,9 @@ export function usePaletteRows({
     const found = useContentSearch(contents ? filesOf : null, query);
     const { items, rows } = useMemo(() => {
         if (contents)
-            return found ? contentRows(found.files, currentFile, i18n) : { items: [], rows: [] };
+            return found
+                ? contentRows(found.query, found.files, currentFile, i18n)
+                : { items: [], rows: [] };
         // typed or not as the query the matches on screen answer, not the one still coming
         const shown = names.data;
         // inside a project, every list and note found is its own
@@ -47,7 +50,8 @@ export function usePaletteRows({
             ? paletteRows(shown.results, shown.query.trim() !== '', rowBooks, i18n)
             : { items: [], rows: [] };
     }, [contents, found, currentFile, names.data, projectId, books, i18n]);
-    return { names: names.data, found, items, rows };
+    const answered = contents ? found?.query : names.data?.query;
+    return { names: names.data, found, items, rows, pending: answered !== query };
 }
 
 /**

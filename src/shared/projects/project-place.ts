@@ -1,4 +1,5 @@
 import type { Translator } from '@/shared/i18n';
+import { systemPathName } from './file-path';
 import type { ProjectLocation } from './project-info';
 
 /**
@@ -29,6 +30,5 @@ export function placeName(location: ProjectLocation, i18n: Translator): string {
  * `/Users/ale/shop/api`).
  */
 export function folderName(location: ProjectLocation): string {
-    const parts = location.root.split(/[\\/]/).filter((part) => part !== '');
-    return parts.at(-1) ?? location.root;
+    return systemPathName(location.root);
 }

@@ -1,4 +1,4 @@
-import { MACOS } from './macos';
+import { MACOS } from './system';
 
 /**
  * How keys read to the user, the one place that names them: macOS's symbols for

@@ -28,8 +28,10 @@ const MAX_COLORING_TIME: Duration = Duration::from_secs(2);
 /// Loaded once, the first time a file is colored (~2 ms, ~4 MB).
 static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_newlines);
 
-/// FNV-1a over the line's UTF-16 units: the frontend hashes its own text the same way.
+/// FNV-1a over the line's UTF-16 units, a `\r` at its end left out, which a diff may not have though
+/// the file does (`core.autocrlf`): the frontend hashes its own text the same way.
 pub fn line_check(line: &str) -> u32 {
+    let line = line.strip_suffix('\r').unwrap_or(line);
     line.encode_utf16().fold(0x811c_9dc5, |hash: u32, unit| {
         (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
     })
@@ -381,5 +383,6 @@ mod tests {
         assert_eq!(line_check(""), 0x811c_9dc5);
         assert_eq!(line_check("fn main() {}"), 0x9f73_1f0f);
         assert_eq!(line_check("é→😀"), 0x7ab3_ca77);
+        assert_eq!(line_check("fn main() {}\r"), 0x9f73_1f0f);
     }
 }

@@ -18,8 +18,9 @@ pub(super) struct Visibility {
     pub(super) hidden: bool,
     /// The folder on screen, when its watcher saw a change that may show while hidden.
     pub(super) missed: Option<String>,
-    /// Where each folder is watched on its own (inotify), what changed while hidden: the folders
-    /// it created are watched when the window shows, since no git runs before. `None` elsewhere.
+    /// Where each folder is watched on its own (inotify), what changed in the working tree while
+    /// hidden: the folders it created are watched when the window shows, since no git runs before.
+    /// `None` elsewhere.
     pub(super) missed_paths: Option<MissedPaths>,
 }
 
@@ -52,10 +53,6 @@ impl MissedPaths {
             Self::TooMany => {}
         }
     }
-
-    fn is_empty(&self) -> bool {
-        matches!(self, Self::Paths(paths) if paths.is_empty())
-    }
 }
 
 impl LocalFolders {
@@ -71,16 +68,22 @@ impl LocalFolders {
         let to_watch = visibility
             .missed_paths
             .as_mut()
-            .filter(|paths| visible && !paths.is_empty());
+            .filter(|_| missed.is_some())
+            .map(|paths| std::mem::replace(paths, MissedPaths::NONE));
+        drop(visibility);
         if let Some(paths) = to_watch {
-            self.watch_missed_folders(std::mem::replace(paths, MissedPaths::NONE));
+            self.watch_missed_folders(paths);
+        }
+        if visible {
+            self.watch_again();
         }
         tracing::debug!(visible, missed = missed.is_some(), "window visibility");
         missed
     }
 
-    /// Watches the folders created while hidden, off the caller's thread: the app reports the
-    /// window showing on its main thread, and the folders wait for the watcher to start.
+    /// Watches the folders created while hidden, the git dir's too, off the caller's thread: the
+    /// app reports the window showing on its main thread, and the folders wait for the watcher to
+    /// start.
     fn watch_missed_folders(&self, missed: MissedPaths) {
         let lost = "the folders created while hidden are not watched";
         self.on_own_thread("missed-folders", lost, move |this| {
@@ -89,6 +92,7 @@ impl LocalFolders {
             let Some(folders) = folders.as_mut() else {
                 return;
             };
+            folders.watch_git_dir(backend);
             match missed {
                 MissedPaths::Paths(paths) => folders.add_missed(backend, &paths),
                 MissedPaths::TooMany => folders.rescan(backend),

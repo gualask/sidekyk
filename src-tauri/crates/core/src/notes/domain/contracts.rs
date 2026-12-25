@@ -25,6 +25,11 @@ impl Book {
             Self::Project { id, .. } => id,
         }
     }
+
+    /// Whether its notes can be done: one moved to the Inbox opens.
+    pub fn has_done(&self) -> bool {
+        !matches!(self, Self::Inbox)
+    }
 }
 
 /// The list of its book a moved note goes to.

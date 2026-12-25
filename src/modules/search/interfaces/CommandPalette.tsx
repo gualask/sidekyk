@@ -71,24 +71,24 @@ export function CommandPalette({
         >
             <Palette
                 {...palette}
-                onOpen={(item, query) => {
+                onOpen={(item) => {
                     onOpenChange(false);
-                    openItem(actions, item, query);
+                    openItem(actions, item);
                 }}
             />
         </PickerDialog>
     );
 }
 
-/** Goes where an item leads: a line found opens its file on the text typed. */
-function openItem(actions: PaletteActions, item: PaletteItem, query: string) {
+/** Goes where an item leads: a line found opens its file on the text it was found for. */
+function openItem(actions: PaletteActions, item: PaletteItem) {
     if (item.kind === 'project') actions.openProject(item.projectId);
     else if (item.kind === 'file') actions.openFile(item.path);
     else if (item.kind === 'list') {
         actions.openNotes(item.book, item.id, null);
     } else if (item.kind === 'note') {
         actions.openNotes(item.book, item.list, item.id);
-    } else actions.openFile(item.path, { query, line: item.number });
+    } else actions.openFile(item.path, { query: item.query, line: item.number });
 }
 
 /**
@@ -106,14 +106,14 @@ function Palette({
     currentFile,
     books,
     onOpen,
-}: PaletteProps & { onOpen: (item: PaletteItem, query: string) => void }) {
+}: PaletteProps & { onOpen: (item: PaletteItem) => void }) {
     const [query, setQuery] = useState(initialText);
     const i18n = useTranslation();
     const { t } = i18n;
     const contents = mode === 'contents';
     // the folder whose files are searched for a text: none without a project or a folder
     const filesOf = projectId ? filesFolder : null;
-    const { names, found, items, rows } = usePaletteRows({
+    const { names, found, items, rows, pending } = usePaletteRows({
         query,
         contents,
         filesOf,
@@ -149,6 +149,7 @@ function Palette({
                 mode={mode}
                 onModeChange={onModeChange}
                 query={query}
+                pending={pending}
                 onClear={() => setQuery('')}
                 placeholder={fieldPlaceholder(
                     mode,
@@ -171,7 +172,7 @@ function Palette({
                         virtualizer={virtualizer}
                         rows={rows}
                         count={items.length}
-                        onOpen={(item) => onOpen(item, query)}
+                        onOpen={onOpen}
                     />
                 ) : null}
             </Autocomplete.List>

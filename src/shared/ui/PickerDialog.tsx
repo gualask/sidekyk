@@ -58,39 +58,53 @@ export function PickerDialog({
 }
 
 /**
+ * What is typed in a picker, in an Autocomplete, `size` its height and text size as classes. While
+ * `pending` (the list does not answer what is typed yet) `↵` does nothing, so it never acts on a
+ * list about to change.
+ */
+export function PickerInput({
+    size,
+    pending,
+    onKeyDown,
+    ...input
+}: { size: string; pending: boolean } & Omit<
+    ComponentProps<typeof Autocomplete.Input>,
+    'size' | 'className'
+>) {
+    return (
+        <Autocomplete.Input
+            spellCheck={false}
+            autoComplete="off"
+            className={`${size} min-w-0 flex-1 border-0 bg-transparent text-ui-text outline-none placeholder:text-ui-text-muted`}
+            {...input}
+            onKeyDown={(event) => {
+                if (pending && event.key === 'Enter') {
+                    event.preventDefault();
+                    event.preventBaseUIHandler();
+                    return;
+                }
+                onKeyDown?.(event);
+            }}
+        />
+    );
+}
+
+/**
  * A picker's field, in an Autocomplete: a box holding what comes `before` the text (chips), then
- * the text. The box is what a popup of suggestions is placed by. Under a dialog's title by
- * default; `place` sets its margins elsewhere. While `pending` (the suggestions do not answer
- * what is typed yet: `useRanking`) `↵` does nothing, so it never acts on a list about to change.
+ * the text (`PickerInput`). The box is what a popup of suggestions is placed by. Under a dialog's
+ * title by default; `place` sets its margins elsewhere.
  */
 export function PickerField({
     before = null,
     place = 'mx-4 mt-3 mb-2',
-    pending = false,
-    onKeyDown,
     ...input
-}: { before?: ReactNode; place?: string; pending?: boolean } & ComponentProps<
-    typeof Autocomplete.Input
->) {
+}: { before?: ReactNode; place?: string } & Omit<ComponentProps<typeof PickerInput>, 'size'>) {
     return (
         <Autocomplete.InputGroup
             className={`${place} flex items-center gap-1.5 rounded-lg border border-ui-border bg-ui-surface-subtle px-2 focus-within:border-ui-accent`}
         >
             {before}
-            <Autocomplete.Input
-                spellCheck={false}
-                autoComplete="off"
-                className="h-9 min-w-0 flex-1 border-0 bg-transparent text-[13.5px] text-ui-text outline-none placeholder:text-ui-text-muted"
-                {...input}
-                onKeyDown={(event) => {
-                    if (pending && event.key === 'Enter') {
-                        event.preventDefault();
-                        event.preventBaseUIHandler();
-                        return;
-                    }
-                    onKeyDown?.(event);
-                }}
-            />
+            <PickerInput size="h-9 text-[13.5px]" {...input} />
         </Autocomplete.InputGroup>
     );
 }

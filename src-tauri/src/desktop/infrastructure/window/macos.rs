@@ -13,17 +13,16 @@ use tauri::WebviewWindow;
 pub(crate) struct AppId(i32);
 
 /// Changes the window's `NSWindow` on the main thread, after the calls queued before it (Tauri
-/// queues its own there too, such as a resize or a show).
+/// queues its own there too, such as a resize or a show). Never waits for that thread: the
+/// `NSWindow` too is asked for there.
 fn on_window(window: &WebviewWindow, change: impl FnOnce(&NSWindow) + Send + 'static) {
-    let Ok(pointer) = window.ns_window() else {
-        return;
-    };
-    let pointer = pointer as usize;
+    let target = window.clone();
     let queued = window.run_on_main_thread(move || {
-        // SAFETY: Tauri's `NSWindow` of a window that lives as long as the app, read on the main
-        // thread
-        let ns_window = unsafe { &*(pointer as *const NSWindow) };
-        change(ns_window);
+        let Ok(ns_window) = target.ns_window() else {
+            return;
+        };
+        // SAFETY: Tauri's `NSWindow` of a window that lives as long as the app, on the main thread
+        change(unsafe { &*ns_window.cast::<NSWindow>() });
     });
     if let Err(error) = queued {
         tracing::warn!(%error, "could not reach the window");

@@ -8,3 +8,12 @@ export function splitPath(path: string): { name: string; dir: string } {
         ? { name: path, dir: '' }
         : { name: path.slice(slash + 1), dir: path.slice(0, slash) };
 }
+
+/**
+ * The last part of a path as a system writes it, with either separator: `api` for
+ * `C:\Users\ale\api` and for `/Users/ale/api/`; the whole of one without parts (`/`).
+ */
+export function systemPathName(path: string): string {
+    const parts = path.split(/[\\/]/).filter((part) => part !== '');
+    return parts.at(-1) ?? path;
+}

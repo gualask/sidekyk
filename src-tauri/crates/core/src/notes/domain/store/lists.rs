@@ -70,8 +70,9 @@ impl NotesStore {
         self.delete_book(storage, from)
     }
 
-    /// Brings a moved list back where it was with its notes, and takes them out of the project
-    /// they went to, with the list made for them (undo). `from` and `to` are `moved`'s books.
+    /// Brings a moved list back where it was with its notes, as they are by then (`sent_back`), and
+    /// takes them out of the project they went to, with the list made for them (undo). `from` and
+    /// `to` are `moved`'s books.
     pub fn unmove_list(
         &self,
         storage: &dyn NotesStorage,
@@ -86,7 +87,9 @@ impl NotesStore {
         } = moved;
         let ids: Vec<String> = left.notes.iter().map(|n| n.id.clone()).collect();
         self.exchange(storage, to, from, |giving, taking| {
-            let (_, took) = taking.restore_list(left)?;
+            let back = |was| giving.sent_back(was, to.has_done());
+            let notes = left.notes.into_iter().map(back).collect();
+            let (_, took) = taking.restore_list(DeletedList { notes, ..left })?;
             Ok(((), giving.unabsorb(&into, joined, &ids), took))
         })
     }
@@ -237,6 +240,27 @@ mod tests {
             .unwrap();
         assert_eq!(texts(&store, &storage, &docs(), &theirs.id), ["theirs"]);
         assert_eq!(texts(&store, &storage, &shop(), &release.id), ["moved"]);
+    }
+
+    #[test]
+    fn a_list_comes_back_with_what_was_written_since() {
+        let storage = MemoryStorage::default();
+        let store = NotesStore::default();
+        let release = store.add_list(&storage, &shop(), "Release").unwrap();
+        let id = store
+            .add_note(&storage, &shop(), &release.id, "a".into())
+            .unwrap()
+            .id;
+        let moved = store
+            .move_list(&storage, &shop(), &release.id, &docs())
+            .unwrap();
+        store
+            .set_note_text(&storage, &docs(), &id, "a, longer".into())
+            .unwrap();
+        store
+            .unmove_list(&storage, &shop(), &docs(), moved)
+            .unwrap();
+        assert_eq!(texts(&store, &storage, &shop(), &release.id), ["a, longer"]);
     }
 
     #[test]

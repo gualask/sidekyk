@@ -1,3 +1,4 @@
+import { lineTextEnd } from '@/shared/format/text-lines';
 import type { DiffLine } from '../diff/diff-parser';
 import type { DiffSides } from '../diff/sides';
 import type { LineColors, SyntaxColors, SyntaxTone } from '../project-folder.types';
@@ -29,10 +30,14 @@ export function blockKey({ side, first }: ColorBlock): string {
     return `${side}:${first}`;
 }
 
-/** FNV-1a over the UTF-16 units, as the backend hashes each line it colors. */
+/**
+ * FNV-1a over the UTF-16 units, as the backend hashes each line it colors: a `\r` at its end left
+ * out, which a diff may not have though the file does (`core.autocrlf`).
+ */
 export function lineCheck(text: string): number {
+    const end = lineTextEnd(text);
     let hash = 0x811c9dc5;
-    for (let index = 0; index < text.length; index++) {
+    for (let index = 0; index < end; index++) {
         hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
     }
     return hash;

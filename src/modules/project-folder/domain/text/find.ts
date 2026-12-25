@@ -1,4 +1,4 @@
-import type { DiffRow } from '../diff/diff-rows';
+import { type DiffRow, numberNow } from '../diff/diff-rows';
 
 /** Where the text looked for is in the viewer: its row, and its UTF-16 offsets in the row's text. */
 export interface FindMatch {
@@ -43,8 +43,8 @@ export function matchFrom(
 ): number {
     if (line === null) return 0;
     const at = matches.findIndex((match) => {
-        const row = rows[match.row];
-        return row?.kind === 'line' && row.line.newNumber !== null && row.line.newNumber >= line;
+        const number = numberNow(rows[match.row]);
+        return number !== null && number >= line;
     });
     return Math.max(at, 0);
 }

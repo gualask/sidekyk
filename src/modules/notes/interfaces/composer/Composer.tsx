@@ -1,34 +1,35 @@
 import { IconPhoto, IconScreenshot, IconX } from '@tabler/icons-react';
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { withKeys } from '@/shared/platform/keys';
+import { useSessionState } from '@/shared/ui/session-state';
 import { useCanCapture } from '../../application/captures';
 import { useNotesPort } from '../../application/notes.port';
 import { useNotesSettings } from '../../application/notes-settings';
 import type { PendingImages } from '../../application/pending-images';
-import { autosize, fitLines, linesClass } from '../notes-layout';
+import { linesClass, useFittedField } from '../notes-layout';
 import { useReferenceField } from '../references/use-reference-field';
-import { useNoteDraft } from './use-note-draft';
+import { type DraftImages, NO_DRAFT, useNoteDraft } from './use-note-draft';
 
 /**
  * The field on top of notes: `↵` adds the note, `⇧↵` breaks the line, a paste into the empty field
  * adds it at once; images as `useNoteDraft` says, files and addresses as `useReferenceField`.
- * `⌘N` (the app's key) brings the focus here, as its placeholder says. Where the system captures,
- * an icon at its right starts a capture for a new note in this list.
+ * `⌘N` (the app's key) brings the focus here, as its placeholder says. A note half written waits
+ * for the session, a draft for each list. Where the system captures, an icon at its right starts a
+ * capture for a new note in this list.
  */
 export function Composer({
     book,
     list,
     focus,
     onFocused,
+    onWriting,
     placeholder,
     label,
     hint,
-    onAdd,
-    pasted,
-    dropInto,
     dropping,
-}: {
+    ...images
+}: DraftImages & {
     /** The book the notes go into, whose files it suggests after `@`. */
     book: string;
     /** The list of `book` the notes go into, a capture started here too. */
@@ -36,37 +37,27 @@ export function Composer({
     /** The field takes the focus (as it shows). */
     focus: boolean;
     onFocused: () => void;
+    /** The focus came to the field: a note is written here, no other. */
+    onWriting: () => void;
     placeholder: string;
     label: string;
     /** A line below the field, or null. */
     hint: string | null;
-    /**
-     * Adds the note, its text then its images: whether a note was made, and the images left out
-     * by a step that failed.
-     */
-    onAdd: (
-        text: string,
-        images: readonly PendingImages[],
-    ) => Promise<{ added: boolean; left: PendingImages[] }>;
-    /** Files pasted, as images to add. */
-    pasted: (files: readonly File[]) => PendingImages;
-    /** Where the column hands the images dropped on it, but on a card. */
-    dropInto: RefObject<((images: PendingImages) => void) | null>;
     /** Files are dragged over the column, not over a card: they would come here. */
     dropping: boolean;
 }) {
     const canCapture = useCanCapture();
     const field = useRef<HTMLTextAreaElement>(null);
     const settings = useNotesSettings();
-    const draft = useNoteDraft({ field, onAdd, pasted, dropInto, onCleared: autosize });
+    const draft = useNoteDraft(useSessionState(`note-draft:${book}:${list}`, NO_DRAFT), images);
     const references = useReferenceField({
         book,
         field,
         text: draft.field.value,
         onText: draft.setText,
     });
-    // long lines wrap or not as the setting says (`⌥Z` switches it), the height following
-    useLayoutEffect(() => fitLines(field.current, settings.lines), [settings.lines]);
+    // long lines wrap or not as the setting says (`⌥Z` switches it)
+    useFittedField(field, draft.field.value, settings.lines);
     useEffect(() => {
         if (!focus) return;
         field.current?.focus();
@@ -86,10 +77,7 @@ export function Composer({
                 } ${dropping ? 'border-ui-accent' : 'border-ui-border'} ${linesClass(settings.lines)}`}
                 {...draft.field}
                 {...references.field}
-                onChange={(event) => {
-                    draft.field.onChange(event);
-                    autosize(event.target);
-                }}
+                onFocus={onWriting}
                 onKeyDown={(event) => {
                     if (!references.keyDown(event)) draft.field.onKeyDown(event);
                 }}
@@ -144,7 +132,7 @@ export function PendingList({
     );
 }
 
-/** Images waiting for `↵`: their previews when pasted, their names when dropped; × leaves them out. */
+/** Images waiting for `↵`: a pasted one's preview, else their names; × leaves them out. */
 function PendingChip({ images, onDrop }: { images: PendingImages; onDrop: () => void }) {
     const { t } = useTranslation();
     const name = images.names.join(', ');

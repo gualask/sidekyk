@@ -41,10 +41,18 @@ data flow they feed: `architecture.md`, Data flow; the crates and layers: `backe
   failure (`max_user_watches`); fanotify needs `CAP_SYS_ADMIN`. So, as VS Code and
   Zed, `watch/folders.rs` watches each folder git does not ignore
   (`check-ignore` once per level), each before reading it, not inside a submodule nor through a
-  link; in the git dir itself, `refs/`, `info/`. A folder a batch created is watched before the
-  change is told; one created while hidden when the window shows. A `.gitignore` changed: every
-  folder looked at again. At the system's limit the watches stay, one `warn`, no more asked
-  (8,192 before Linux 5.11, then 1% of RAM within 8,192-1,048,576).
+  link; in the git dir itself, `refs/`, `reftable/`, `info/` with all they hold. The folders a
+  batch names are watched before the change is told, those named while hidden when the window
+  shows, the git dir's again at its every change (a branch `feat/x` makes a folder). A
+  `.gitignore` changed: every folder looked at again. At the system's limit the watches stay, one
+  `warn`, no more asked (8,192 before Linux 5.11, then 1% of RAM within 8,192-1,048,576).
+- No list of the folders watched is kept: the system drops a watch as its folder goes, and a list
+  would take the one put in its place (a branch switch, a clone again) for watched. One asked for
+  again costs a call (`.local/watched-folders/`, container on an M4): 0.2 ms at a git dir's change,
+  15 ms with 305 folders of refs; 360 ms for all of 5,042 folders, as the start.
+- A watch that cannot start (the folder missing, no git there), or whose folder went, is tried
+  again as the window shows and as the folder's kind reads, which the problem's Retry asks for
+  (`watch_again`): no timer waits for the folder.
 - Reports: while an agent writes, the debouncer gives ~8 batches a second (its next deadline is the
   last event of one pending path, whichever it meets first, + 250 ms), each a `check-ignore` and a
   snapshot (~165 ms CPU). `REPORT_INTERVAL` (1 s, `watcher.rs`; a thread per watch,

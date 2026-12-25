@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { NoteActions } from '../application/note-actions/note-actions';
 import { type ImageDrop, useNotesPort } from '../application/notes.port';
 import { type PendingImages, pastedImages } from '../application/pending-images';
@@ -27,35 +27,19 @@ function useImageDrops(
     root: RefObject<HTMLElement | null>,
     book: string,
     actions: NoteActions,
-    onField: (pending: PendingImages) => void,
+    onField: (pending: readonly PendingImages[]) => void,
 ): DropTarget | null {
     const port = useNotesPort();
     const [over, setOver] = useState<DropTarget | null>(null);
-    // the latest callbacks, without following the drags again
-    const latest = useRef({ actions, onField });
-    latest.current = { actions, onField };
-
-    useEffect(
-        () =>
-            port.onImageDrop((drop: ImageDrop) => {
-                if (drop.kind === 'leave') {
-                    setOver(null);
-                    return;
-                }
-                const target = targetAt(root.current, drop.x, drop.y);
-                if (drop.kind === 'over') {
-                    setOver(target);
-                    return;
-                }
-                setOver(null);
-                if (target === null) return;
-                const { actions, onField } = latest.current;
-                const pending = droppedImages(drop, book);
-                if (target === 'field') onField(pending);
-                else void actions.addImages(pending, { kind: 'note', id: target.card });
-            }),
-        [port, book, root],
-    );
+    const dragged = useEffectEvent((drop: ImageDrop) => {
+        const target = drop.kind === 'leave' ? null : targetAt(root.current, drop.x, drop.y);
+        setOver(drop.kind === 'over' ? target : null);
+        if (drop.kind !== 'drop' || target === null) return;
+        const pending = droppedImages(drop, book);
+        if (target === 'field') onField([pending]);
+        else void actions.addImages(pending, { kind: 'note', id: target.card });
+    });
+    useEffect(() => port.onImageDrop((drop) => dragged(drop)), [port]);
     return over;
 }
 
@@ -84,7 +68,7 @@ export function useColumnImages({
     onAdded: (note: Note) => void;
 }) {
     const port = useNotesPort();
-    const dropInto = useRef<((images: PendingImages) => void) | null>(null);
+    const dropInto = useRef<((images: readonly PendingImages[]) => void) | null>(null);
     const over = useImageDrops(root, book, actions, (images) => dropInto.current?.(images));
     return {
         /** The note whose card files are dragged over, if any. */

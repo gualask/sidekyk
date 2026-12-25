@@ -4,10 +4,10 @@ import type { ProjectInfo } from './project-info';
 /** A project's avatar: its letters on its color. Its size and text size come from `className`. */
 export function ProjectAvatar({
     project,
-    className = '',
+    className,
 }: {
     project: Pick<ProjectInfo, 'name' | 'avatar'>;
-    className?: string;
+    className: string;
 }) {
     return (
         <span

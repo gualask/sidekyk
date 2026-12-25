@@ -42,7 +42,7 @@ pub(super) fn now() -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// What only a project's book has: the Inbox has one list, never changed, and no done.
+/// What only a project's book has: the Inbox has one list, never changed, its notes in no order.
 pub(super) fn project_only(book: &Book, what: &str) -> anyhow::Result<()> {
     anyhow::ensure!(!matches!(book, Book::Inbox), "the Inbox has no {what}");
     Ok(())

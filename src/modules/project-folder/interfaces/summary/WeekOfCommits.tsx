@@ -30,8 +30,8 @@ export function WeekOfCommits({ sources }: { sources: readonly ActivitySource[] 
     const activity = useCommitActivities(sources, since);
     const { t } = useTranslation();
     // the baseline alone while the commits are read too, so that the rows line up
-    if (!activity.data) return <div aria-hidden="true" className={BASELINE} />;
-    const days = activityDays(activity.data, since);
+    if (!activity) return <div aria-hidden="true" className={BASELINE} />;
+    const days = activityDays(activity, since);
     const { quiet, additions, deletions } = weekTotals(days);
     const label = quiet
         ? t('week.none', { count: ACTIVITY_DAYS })
@@ -58,7 +58,7 @@ export function WeekOfCommits({ sources }: { sources: readonly ActivitySource[] 
                                 days={days}
                                 additions={additions}
                                 deletions={deletions}
-                                newest={activity.data.more ? activity.data.commits.length : null}
+                                newest={activity.more ? activity.commits.length : null}
                             />
                         )}
                     </Tooltip.Popup>

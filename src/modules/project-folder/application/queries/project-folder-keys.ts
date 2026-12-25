@@ -28,9 +28,6 @@ export const projectFolderKeys = {
         ] as const,
     commits: (folderId: string) => [...projectFolderKeys.of(folderId), 'commits'] as const,
     branches: (folderId: string) => [...projectFolderKeys.of(folderId), 'branches'] as const,
-    /** A diff or a file not asked for yet: a query of its own, never run. */
-    unasked: (folderId: string, what: 'diff' | 'file') =>
-        [...projectFolderKeys.of(folderId), 'unasked', what] as const,
     /**
      * Outside `of`: a change on disk, the window showing again or a project read again leave it
      * alone, since its key names what would change it, HEAD and the first day.
@@ -149,9 +146,8 @@ export const commitKeys = {
         ] as const,
     colors: (folderId: string, sha: string, path: string, first: number) =>
         ['commit', folderId, sha, 'colors', path, first] as const,
-    /** A commit's files or a file's diff not asked for yet: a query of its own, never run. */
-    unasked: (folderId: string, what: 'files' | 'diff') =>
-        ['commit', folderId, 'unasked', what] as const,
+    /** The files while no commit is viewed: a query of its own, never run. */
+    unasked: (folderId: string) => ['commit', folderId, 'unasked'] as const,
 };
 
 /**
