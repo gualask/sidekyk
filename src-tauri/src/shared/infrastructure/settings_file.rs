@@ -85,9 +85,8 @@ impl SettingsFile {
         Some(value)
     }
 
-    /// Stores `value` under `key`, as the changes since it was read, removes the values of
-    /// `removed`, and writes the file. The values hold for the session even when the file cannot
-    /// be written.
+    /// Commit the changed key only once the file is saved. Otherwise a rejected project
+    /// or MCP change could reach disk through a later, unrelated save.
     pub(crate) fn write(
         &self,
         key: &str,
@@ -96,20 +95,25 @@ impl SettingsFile {
     ) -> anyhow::Result<()> {
         let written = serde_json::to_value(value)?;
         let mut contents = lock(&self.contents);
-        let stored = contents.values.remove(key);
-        let stored = with_changes(stored, contents.read.get(key), &written);
+        anyhow::ensure!(
+            contents.writable,
+            "{} could not be read: not written over",
+            self.path.display()
+        );
+        let stored = with_changes(
+            contents.values.get(key).cloned(),
+            contents.read.get(key),
+            &written,
+        );
+        let bytes = contents.encoded(key, &stored, removed)?;
+        write_whole(&self.path, &bytes)?;
         contents.values.insert(key.to_string(), stored);
         contents.read.insert(key.to_string(), written);
         for key in removed {
             contents.values.remove(*key);
             contents.read.remove(*key);
         }
-        anyhow::ensure!(
-            contents.writable,
-            "{} could not be read: not written over",
-            self.path.display()
-        );
-        write_whole(&self.path, &serde_json::to_vec_pretty(&contents.values)?)
+        Ok(())
     }
 
     /// Changes what was read of the value under `key`, given the value as stored: what reading
@@ -124,6 +128,20 @@ impl SettingsFile {
 }
 
 impl Contents {
+    fn encoded(&self, key: &str, stored: &Value, removed: &[&str]) -> anyhow::Result<Vec<u8>> {
+        // Borrow the other keys. Saving a setting need not copy the whole project list.
+        let mut next: std::collections::BTreeMap<&str, &Value> = self
+            .values
+            .iter()
+            .map(|(name, value)| (name.as_str(), value))
+            .filter(|(name, _)| !removed.contains(name))
+            .collect();
+        next.insert(key, stored);
+        let bytes = serde_json::to_vec_pretty(&next)?;
+        anyhow::ensure!(bytes.len() as u64 <= MAX_BYTES, "settings file too large");
+        Ok(bytes)
+    }
+
     fn new(values: Map<String, Value>, writable: bool) -> Self {
         Self {
             values,

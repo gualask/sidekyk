@@ -1,15 +1,11 @@
 import {
-    type ImageTarget,
     INBOX_BOOK,
-    imageFile,
     type MovedList,
     type Note,
-    type NoteImage,
     type NotesPort,
     openNotes,
     type ProjectNotes,
     positionAt,
-    sourceImage,
 } from '@/modules/notes';
 import { type FixtureCapturePort, fixtureCapture } from './capture.fixture';
 import {
@@ -27,17 +23,14 @@ import {
     takeOut,
     targetList,
 } from './note-books.fixture';
-import {
-    type FixtureNoteImages,
-    fixtureNoteImages,
-    onBrowserImageDrop,
-} from './note-images.fixture';
+import { type FixtureNoteImages, fixtureNoteImages, imageCommands } from './note-images.fixture';
 import { initialNotes } from './notes.fixture-data';
 import type { FixtureProjects } from './projects';
 import { failure, newId, type Scenario } from './scenario';
 
 /** The notes port, and what the other fixtures read of it. */
 export type FixtureNotes = NotesPort & {
+    agentCreate: (name: string, text: string) => Promise<void>;
     peek: (book: string) => ProjectNotes;
     drop: (book: string) => void;
     merge: (from: string, into: string, label: string) => void;
@@ -57,17 +50,42 @@ export function fixtureNotes(
     const images = fixtureNoteImages();
     const books = fixtureBooks(scenario, projects, images);
     const { book, drop } = books;
+    const commands = noteCommands(books);
     const port: Omit<FixtureNotes, keyof FixtureCapturePort> = {
+        ...fixtureAgent(projects, book, commands.addNote),
         /** The notes as they are, for the palette's search. */
         peek: (key) => snapshot(book(key)),
         drop,
-        ...noteCommands(books),
+        ...commands,
         ...moveCommands(books),
         ...listCommands(books),
-        ...imageCommands(books, images),
+        ...imageCommands(book, images),
     };
     const capture = fixtureCapture({ ...port, note: (key, id) => noteOf(book(key), id) }, onTaken);
     return { ...port, ...capture };
+}
+
+/** The fixture agent creates cards only, so no client competes for an editor. */
+function fixtureAgent(
+    projects: FixtureProjects,
+    book: FixtureBooks['book'],
+    addNote: NotesPort['addNote'],
+) {
+    const listeners = new Set<(ids: string[]) => void>();
+    return {
+        beginEdit: async () => newId(),
+        endEdit: async () => undefined,
+        onNotesChanged: (listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+        agentCreate: async (name, text) => {
+            const project = projects.list().projects.find((p) => p.name === name);
+            if (!project || !text.trim()) throw failure('unknown');
+            await addNote(project.id, book(project.id).openList, text);
+            for (const listener of listeners) listener([project.id]);
+        },
+    } satisfies Partial<FixtureNotes>;
 }
 
 /** The books in memory, each made as it is first asked for. */
@@ -246,68 +264,5 @@ function listCommands({ projectBook }: FixtureBooks) {
             listOf(b, id);
             b.openList = id;
         },
-    } satisfies Partial<NotesPort>;
-}
-
-/** The images of a book's notes, and a note's copy, which says where they are. */
-function imageCommands({ book }: FixtureBooks, images: FixtureNoteImages) {
-    /** As the backend's `add_images`: the image read, in the note given or a new one. */
-    const addImage: NotesPort['addImage'] = async (key, target: ImageTarget, bytes) => {
-        const b = book(key);
-        const image = await images.read(bytes);
-        const found = target.kind === 'note' ? noteOf(b, target.id) : addedNote(b, target.list, '');
-        found.images = [...found.images, image];
-        found.edited = Date.now();
-        return { ...found };
-    };
-    return {
-        addImage,
-        // as the backend's `mark_image`: the drawn PNG under a new id, the image as given kept
-        markImage: async (key, id, image, marks, drawn) => {
-            const found = noteOf(book(key), id);
-            const index = found.images.findIndex((i) => i.id === image);
-            if (index < 0) throw failure('unknown');
-            const current = found.images[index];
-            const given = sourceImage(current);
-            const source = { id: given.id, kind: given.kind, bytes: given.bytes };
-            let replacement: NoteImage;
-            if (marks.length === 0) {
-                replacement = given;
-            } else {
-                if (!drawn) throw failure('unknown');
-                replacement = {
-                    ...current,
-                    id: images.drawn(drawn),
-                    kind: 'png',
-                    bytes: drawn.length,
-                    marked: { source, marks },
-                };
-            }
-            found.images = found.images.map((i, at) => (at === index ? replacement : i));
-            found.edited = Date.now();
-            return { ...found };
-        },
-        removeImage: async (key, id, image) => {
-            const found = noteOf(book(key), id);
-            found.images = found.images.filter((i) => i.id !== image);
-            found.edited = Date.now();
-            return { ...found };
-        },
-        // as the backend's `copy_text`, the images where a Mac would keep them
-        copyNote: async (key, id) => {
-            const found = noteOf(book(key), id);
-            if (found.images.length === 0) return found.text;
-            const paths = found.images
-                .map(
-                    (i) =>
-                        `/Users/dev/Library/Application Support/sidekyk/notes/${key}/${imageFile(i, false)}`,
-                )
-                .join('\n');
-            const text = found.text.trimEnd();
-            return text === '' ? paths : `${text}\n\n${paths}`;
-        },
-        imagePng: async (_key, image) => (await fetch(images.url(image.id))).blob(),
-        imageUrl: (_key, image) => images.url(image.id),
-        onImageDrop: (listener) => onBrowserImageDrop(addImage, listener),
     } satisfies Partial<NotesPort>;
 }

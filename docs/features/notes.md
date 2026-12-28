@@ -5,6 +5,8 @@ Cards in lists, per project and in the Inbox, at level 0 beside the projects' co
 in notes: `note-images.md`; files and addresses in their text: `note-references.md`. Sync:
 `../../.cflow/plans/notes-sync.md`.
 
+Control [local agent access](agents-mcp.md) to project notes in Settings. The Inbox stays private.
+
 ## Behaviour
 
 - Cards, not documents: plain text and images below it (`note-images.md`), the user's order (new
@@ -70,7 +72,8 @@ in notes: `note-images.md`; files and addresses in their text: `note-references.
   project's actions come from the app
   (`ProjectActions`): notes import no projects. What the app asks of a book (a list, a note, the
   field focused) is a target taken once (`use-target.ts`, `../architecture.md`, Frontend).
-  `useNotes` reads a book once (`['notes', book]`, never stale: only the app writes);
+  `useNotes` caches a book under `['notes', book]`. A change from a [local agent](agents-mcp.md#consistency-and-transport)
+  invalidates the book and its counts after queued edits finish.
   `useNoteActions` changes the cache at once, then sends the change after those before it
   (`ChangeQueue`, per book); only the last answer is shown, a skipped or failed one rereads the
   notes. A card saves 500 ms after typing stops and on close; a save that failed is tried again

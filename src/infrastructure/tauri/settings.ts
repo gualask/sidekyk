@@ -9,6 +9,7 @@ import { onTauriEvent } from './events';
  */
 export const tauriSettings: SettingsPort = {
     getSettings: () => invoke('get_settings'),
+    agentExecutable: () => invoke('agent_executable'),
     setSettings: (settings) => invoke('set_settings', { settings }),
     getGlobalShortcutStatus: () => invoke('get_global_shortcut_status'),
     setShortcutRecording: (recording) => invoke('set_shortcut_recording', { recording }),

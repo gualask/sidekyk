@@ -3,7 +3,7 @@
 //! watch, a folder's reader by its id (`docs/features/projects.md`, `project-folders.md`).
 
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 #[cfg(test)]
 pub(crate) mod fake;
@@ -28,6 +28,9 @@ pub trait ProjectsStorage: Send + Sync {
 pub type OnFolderChange = Arc<dyn Fn(&str, DiskChange) + Send + Sync>;
 
 pub struct Projects {
+    /// Readers pin project membership through a note operation. Writers serialize
+    /// catalog changes without holding the list mutex during storage or book I/O.
+    catalog: RwLock<()>,
     list: Mutex<ProjectList>,
     /// The id of the folder on screen, as the client showing it last told it (`show_folder`):
     /// the client's to choose, as its zoom level, so never stored.
@@ -49,6 +52,7 @@ impl Projects {
         on_change: OnFolderChange,
     ) -> Self {
         Self {
+            catalog: RwLock::default(),
             list: Mutex::new(storage.load()),
             on_screen: Mutex::default(),
             watching: Mutex::default(),
@@ -56,6 +60,11 @@ impl Projects {
             storage,
             on_change,
         }
+    }
+
+    pub fn with_stable_list<T>(&self, work: impl FnOnce(&ProjectList) -> T) -> T {
+        let _read = self.catalog.read().unwrap_or_else(|e| e.into_inner());
+        work(&self.list())
     }
 
     pub fn list(&self) -> ProjectList {
@@ -174,14 +183,14 @@ impl Projects {
         &self,
         change: impl FnOnce(&mut ProjectList, NameCase) -> anyhow::Result<T>,
     ) -> anyhow::Result<(T, ProjectList)> {
-        let mut list = lock(&self.list);
-        let mut changed = list.clone();
+        let _exclusive = self.catalog.write().unwrap_or_else(|e| e.into_inner());
+        let mut changed = self.list();
         let value = change(&mut changed, self.machines.name_case())?;
         // stored while still locked, so concurrent changes reach the disk in their order; one that
         // cannot be stored fails and changes nothing, so the list never says what the next start
         // would not find (a project removed, its notes deleted, back without them)
         self.storage.save(&changed)?;
-        *list = changed.clone();
+        *lock(&self.list) = changed.clone();
         Ok((value, changed))
     }
 

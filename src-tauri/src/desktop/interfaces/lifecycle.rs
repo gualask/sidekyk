@@ -13,6 +13,9 @@ use crate::desktop::application::window;
 pub(crate) fn page_loading(webview: &Webview, payload: &PageLoadPayload<'_>) {
     if payload.event() == PageLoadEvent::Started {
         tracing::info!(webview = webview.label(), "page loading");
+        let app = webview.app_handle();
+        app.state::<crate::desktop::application::note_session::Session>()
+            .replace(&app.state::<sidekyk_core::notes::domain::NotesStore>());
         settings::set_shortcut_recording(webview.app_handle(), false);
         compact_window::forget(webview.app_handle());
         capture::forget(webview.app_handle());

@@ -9,8 +9,6 @@ rule (`AGENTS.md`); out of scope: `docs/product.md`.
 ## Notes
 
 - [ ] Optional Google Drive sync/backup (`.cflow/plans/notes-sync.md`)
-- [ ] Agents read a project's notes and captures over MCP, read-only (design open;
-      `.cflow/plans/agents-mcp.md`)
 
 ## Projects with optional folders
 
@@ -85,6 +83,8 @@ tried as a child process on the Mac and, built for Linux by `build.yml`, in the 
     `foreignObject`), sharp when zoomed, a pinch zooms the diagram and not the page
   - Linux and Windows: images in the viewer through `project-file:` (WebView2's
     `http://project-file.localhost`), a preview's link opened in the browser; WebKitGTK and AVIF
+  - Packaged Linux and Windows [MCP](docs/features/agents-mcp.md) launches, including stdio
+    in the Windows GUI build, cross-user refusal and idle costs with one and four clients
   - Linux and Windows, images in notes (`docs/features/note-images.md`): a screenshot and a file
     copied in the file manager pasted (a `File` with its bytes?); a file drop's position on the
     right card (pixels on Windows, the page's own on Linux); a note's copy written after the backend

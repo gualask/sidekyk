@@ -4,6 +4,7 @@ import type { NoteLines } from '@/shared/notes/note-lines';
 /** What Notes takes from the settings, which the app reads and stores for it. */
 export interface NotesSettings {
     lines: NoteLines;
+    mcpEnabled: boolean;
     setLines: (lines: NoteLines) => void;
 }
 

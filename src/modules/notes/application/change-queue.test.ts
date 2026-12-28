@@ -47,3 +47,45 @@ describe('ChangeQueue', () => {
         expect(await next).toEqual({ kind: 'apply', value: 2 });
     });
 });
+
+describe('a book changed by an agent', () => {
+    it('drops a superseded read and waits for every queued edit before reading again', async () => {
+        const queue = new ChangeQueue();
+        const first = deferred<string>();
+        const last = deferred<void>();
+        const calls: string[] = [];
+        const read = queue.read(async () => {
+            calls.push('read');
+            return calls.length === 1 ? first.promise : 'stored';
+        });
+        const save = queue.run(async () => {
+            calls.push('save');
+            await last.promise;
+        });
+        const later = queue.run(async () => {
+            calls.push('later');
+        });
+        first.answer('stale');
+        await Promise.resolve();
+        expect(calls).toEqual(['read', 'save']);
+        last.answer();
+        await Promise.all([save, later]);
+        expect(await read).toBe('stored');
+        expect(calls).toEqual(['read', 'save', 'later', 'read']);
+    });
+
+    it('a change event during the first fetch invalidates even a failed answer', async () => {
+        const queue = new ChangeQueue();
+        let calls = 0;
+        const read = queue.read(async () => {
+            calls++;
+            if (calls === 1) {
+                queue.changed();
+                throw new Error('old');
+            }
+            return 3;
+        });
+        expect(await read).toBe(3);
+        expect(calls).toBe(2);
+    });
+});

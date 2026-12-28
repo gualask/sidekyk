@@ -2,7 +2,7 @@ export { useCaptures } from './application/captures';
 export { type MoveTargets, MoveTargetsProvider } from './application/move-targets';
 export { type NoteReferences, NoteReferencesProvider } from './application/note-references';
 export { type ImageDrop, type NotesPort, NotesProvider } from './application/notes.port';
-export { useForgetBooks } from './application/notes.queries';
+export { useForgetBooks, useNotesSubscription } from './application/notes.queries';
 export { NotesSettingsProvider } from './application/notes-settings';
 // for the browser fixtures, which keep notes as the backend does
 export {

@@ -93,6 +93,7 @@ impl NotesStore {
             "notes read"
         );
         Ok(KeptBook {
+            versions: None,
             folder,
             notes,
             pending,

@@ -58,7 +58,8 @@ pickers, toasts and problems, errors while rendering. The levels and the top bar
 - Settings in effect: one copy in memory (`AppliedSettings`, `desktop/application/settings.rs`),
   read at startup, written on each change. `set_settings` applies only what differs: theme and
   language set again only when changed, the shortcut only when not registered as asked; a dragged
-  sidebar only writes the file.
+  sidebar only writes the file. Ordinary preferences survive a failed save for this session.
+  [MCP access](agents-mcp.md#consistency-and-transport) keeps its last saved value.
 - Pickers (the palette, Move, the folder to open): one shell, field and row of keys
   (`shared/ui/PickerDialog.tsx`), rows `.pick-row`, names ranked by `useRanking`; each keeps its
   own list and keys.

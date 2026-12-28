@@ -184,6 +184,8 @@ pub struct Settings {
     /// Whether the tree of a repository shows only its changed files; changed only in Files.
     pub only_changed: bool,
     pub note_lines: NoteLines,
+    /// Allow local MCP clients to work with all project notes.
+    pub mcp_enabled: bool,
 }
 
 /// The sidebars gone, whose widths are left out as the settings are read and stored no more: the
@@ -243,6 +245,7 @@ impl Default for Settings {
             repository_view: RepositoryView::default(),
             only_changed: false,
             note_lines: NoteLines::default(),
+            mcp_enabled: false,
         }
     }
 }
@@ -308,6 +311,7 @@ mod tests {
             repository_view: RepositoryView::Tree,
             only_changed: false,
             note_lines: NoteLines::Scroll,
+            mcp_enabled: true,
         };
         let json = serde_json::json!({
             "language": "it",
@@ -325,6 +329,7 @@ mod tests {
             "repositoryView": "tree",
             "onlyChanged": false,
             "noteLines": "scroll",
+            "mcpEnabled": true,
         });
         assert_eq!(serde_json::to_value(&settings).unwrap(), json);
         assert_eq!(serde_json::from_value::<Settings>(json).unwrap(), settings);
@@ -359,6 +364,7 @@ mod tests {
                 repository_view: RepositoryView::Tree,
                 only_changed: false,
                 note_lines: NoteLines::Wrap,
+                mcp_enabled: false,
             }
         );
     }

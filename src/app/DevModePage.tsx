@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createBrowserRuntime } from '@/infrastructure/fixtures/runtime';
 import { isScenario, SCENARIOS } from '@/infrastructure/fixtures/scenario';
+import { createTranslator, detectLocale } from '@/shared/i18n';
 import { AppShell } from './app-shell/AppShell';
 import { AppProviders } from './providers';
 
@@ -20,21 +21,20 @@ export function DevModePage() {
     const [runtime] = useState(() => {
         const made = createBrowserRuntime(isScenario(scenario) ? scenario : 'review');
         const open = params.get('open');
-        if (open) made.openFolder(open);
+        if (open) made.actions.openFolder(open);
         return made;
     });
     // in an effect: the runtime kept, not the one of a second call StrictMode makes and drops
     useEffect(() => {
-        const { openFolder, gitInit, gitRemove, stopDistro, writeFile, quickNote } = runtime;
-        Object.assign(window, {
-            sidekykDev: { openFolder, gitInit, gitRemove, stopDistro, writeFile, quickNote },
-        });
+        Object.assign(window, { sidekykDev: runtime.actions });
     }, [runtime]);
 
     if (scenario !== null && !isScenario(scenario)) {
+        const locale = detectLocale(navigator.languages);
+        const { t } = createTranslator(locale, locale);
         return (
             <p className="p-6 text-sm">
-                Unknown scenario “{scenario}”. Try one of: {SCENARIOS.join(', ')}.
+                {t('dev.unknownScenario', { scenario, options: SCENARIOS.join(', ') })}
             </p>
         );
     }

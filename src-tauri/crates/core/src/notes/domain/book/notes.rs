@@ -152,10 +152,8 @@ impl NoteBook {
         position: f64,
     ) -> anyhow::Result<(Vec<Note>, Vec<Touched>)> {
         let note = self.note_mut(id)?;
-        note.list = list.into();
-        note.position = position;
-        let note = note.clone();
-        Ok((vec![note.clone()], vec![Touched::Note(note.id)]))
+        let touched = reposition(note, list, position);
+        Ok((vec![note.clone()], vec![touched]))
     }
 
     /// The notes of `order` put in `list`, numbered from 0 in that order.
@@ -165,13 +163,12 @@ impl NoteBook {
         order: Vec<String>,
     ) -> anyhow::Result<(Vec<Note>, Vec<Touched>)> {
         let mut changed = Vec::with_capacity(order.len());
+        let mut touched = Vec::with_capacity(order.len());
         for (place, note_id) in order.iter().enumerate() {
             let note = self.note_mut(note_id)?;
-            note.list = list.into();
-            note.position = place as f64;
+            touched.push(reposition(note, list, place as f64));
             changed.push(note.clone());
         }
-        let touched = order.into_iter().map(Touched::Note).collect();
         Ok((changed, touched))
     }
 
@@ -263,6 +260,16 @@ impl NoteBook {
     }
 }
 
+fn reposition(note: &mut Note, list: &str, position: f64) -> Touched {
+    note.position = position;
+    if note.list == list {
+        Touched::Position(note.id.clone())
+    } else {
+        note.list = list.into();
+        Touched::Note(note.id.clone())
+    }
+}
+
 /// The position between a note's new neighbors (`before` above, `after` below, either absent at
 /// an end of the list), or none when no room is left between them.
 fn position_between(before: Option<f64>, after: Option<f64>) -> Option<f64> {
@@ -299,7 +306,7 @@ mod tests {
         let (changed, touched) = book.place(&d, GENERAL, 1).unwrap();
         assert_eq!(order(&book, GENERAL), ["a", "d", "b", "c"]);
         assert_eq!(changed.len(), 1);
-        assert_eq!(touched, vec![Touched::Note(d)]);
+        assert_eq!(touched, vec![Touched::Position(d)]);
 
         let a = id_of(&book, "a");
         book.place(&a, GENERAL, 99).unwrap();

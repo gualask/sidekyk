@@ -60,7 +60,7 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     a time, no console window).
 - `src-tauri/` (`sidekyk`), the desktop app, the same modules over Tauri:
   - `bootstrap/`: the composition root, the only place that names both adapters and entry points:
-    plugins, managed state, the commands; the machines' adapters, `Projects` over `ProjectsStore`,
+    plugins, managed state, the command registry (`commands.rs`), the machines' adapters, `Projects` over `ProjectsStore`,
     this machine's reader (through the helper with `SIDEKYK_AGENT=local`), `FolderLookup` over the
     list; the notes' ports (`Ports`: notes storage, files given to a note, files an export
     writes); what the tray's items, the shortcuts' presses and the app's events call.
@@ -68,7 +68,10 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     `desktop/application` or a Tauri plugin (dialog, opener); a URI scheme beside its commands. No
     entry point imports another; a module's helpers are none (`project_folder/interfaces/reading.rs`:
     a folder by its id; `notes/interfaces/access.rs`: a book's notes, the `Ports`).
-    `notes/interfaces/projects.rs`: removing or merging a project, which reaches its notes.
+    `notes/interfaces/projects.rs` handles project removal and merging. `stdio.rs` and
+    `local.rs` handle [MCP calls](features/agents-mcp.md) in separate processes, joined by
+    `notes/infrastructure/ipc/`. `bootstrap` selects stdio before starting Tauri.
+    `notes/application.rs` owns the client session and the request shared by both transports.
   - `<module>/infrastructure/`: `projects_store.rs` and `settings_store.rs` over one settings file;
     `notes_files.rs`, `host_files.rs` (files given to a note, an export).
   - `desktop/`: the window's session. `application/`: the first show, showing and hiding it,

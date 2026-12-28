@@ -26,10 +26,13 @@ impl NotesStorage for Shelf {
             .map(|(_, name)| name.clone())
             .collect())
     }
-    fn read(&self, folder: &str, file: &str, _: u64) -> anyhow::Result<Option<Vec<u8>>> {
-        Ok(lock(&self.files)
-            .get(&(folder.into(), file.into()))
-            .cloned())
+    fn read(&self, folder: &str, file: &str, limit: u64) -> anyhow::Result<Option<Vec<u8>>> {
+        let files = lock(&self.files);
+        let bytes = files.get(&(folder.into(), file.into()));
+        if bytes.is_some_and(|b| b.len() as u64 > limit) {
+            return Err(crate::shared::error::ReadLimitExceeded(limit).into());
+        }
+        Ok(bytes.cloned())
     }
     fn write(&self, folder: &str, file: &str, bytes: &[u8]) -> anyhow::Result<()> {
         lock(&self.files).insert((folder.into(), file.into()), bytes.to_vec());

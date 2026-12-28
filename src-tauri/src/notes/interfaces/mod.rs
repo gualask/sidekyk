@@ -6,17 +6,20 @@ pub(crate) mod access;
 pub(crate) mod image_scheme;
 pub(crate) mod images;
 pub(crate) mod lists;
+pub(crate) mod local;
 pub(crate) mod projects;
+pub(crate) mod stdio;
 
 use std::path::PathBuf;
 
+use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::notes::interfaces::access::{notes, ports, with_notes, with_store};
 use crate::shared::interfaces::blocking::blocking;
 use crate::shared::texts;
 use sidekyk_core::notes::domain::{
-    ExportWords, ListTarget, MovedNote, Note, NotesCount, ProjectNotes,
+    ExportWords, ListTarget, MovedNote, Note, NotesCount, NotesStore, ProjectNotes,
 };
 use sidekyk_core::shared::error::AppError;
 
@@ -53,9 +56,14 @@ pub(crate) async fn set_note_text(
     id: String,
     text: String,
 ) -> Result<Note, AppError> {
-    with_notes("set_note_text", app, book, move |store, files, book| {
-        store.set_note_text(files, book, &id, text)
-    })
+    // Keep an already submitted save protected through page replacement.
+    let _pending = app.state::<NotesStore>().inner().pending_save(&book, &id);
+    with_notes(
+        "set_note_text",
+        app.clone(),
+        book,
+        move |store, files, book| store.set_note_text(files, book, &id, text),
+    )
     .await
 }
 

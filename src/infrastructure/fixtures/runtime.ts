@@ -8,8 +8,7 @@ import { fixtureSettings } from './settings';
 import { fixtureWindow } from './window';
 
 /** The fixtures' runtime: the ports, and what stands in for the command line. */
-export interface BrowserRuntime {
-    ports: RuntimePorts;
+interface BrowserActions {
     /**
      * As `sidekyk <folder>` (`open_folder`): the project of that name, else one added for a folder
      * of that name; on screen, and the frontend told the list changed.
@@ -19,6 +18,8 @@ export interface BrowserRuntime {
     gitInit: (name: string) => void;
     /** As its `.git` removed. */
     gitRemove: (name: string) => void;
+    /** Simulate a saved MCP create in a project. */
+    agentCreate: (name: string, text: string) => Promise<void>;
     /** As `wsl --shutdown` of the distro of the project of that name: started again by a read. */
     stopDistro: (name: string) => void;
     /**
@@ -32,8 +33,12 @@ export interface BrowserRuntime {
 }
 
 /** Browser-safe ports for `?dev=…` fixtures: fixed data, no native backend. */
-export function createBrowserRuntime(scenario: Scenario): BrowserRuntime {
+export function createBrowserRuntime(scenario: Scenario): {
+    ports: RuntimePorts;
+    actions: BrowserActions;
+} {
     const projects = fixtureProjectList(scenario);
+    const settings = fixtureSettings(scenario);
     const shownWindow = fixtureWindow();
     const notes = fixtureNotes(scenario, projects, shownWindow.openCapture);
     const projectsPort = fixtureProjectsPort(projects, notes);
@@ -44,14 +49,20 @@ export function createBrowserRuntime(scenario: Scenario): BrowserRuntime {
             projects: projectsPort.port,
             projectFolder: projectFolder.port,
             search: fixtureSearchPort(projects, projectFolder.folders, notes),
-            settings: fixtureSettings(scenario),
+            settings,
             ...shownWindow.ports,
         },
-        openFolder: projectsPort.openFolder,
-        gitInit: (name) => projectFolder.setKind(name, 'repository'),
-        gitRemove: (name) => projectFolder.setKind(name, 'plain'),
-        stopDistro: projectFolder.stopDistro,
-        writeFile: projectFolder.writeFile,
-        quickNote: shownWindow.toggleQuickNote,
+        actions: {
+            openFolder: projectsPort.openFolder,
+            gitInit: (name) => projectFolder.setKind(name, 'repository'),
+            gitRemove: (name) => projectFolder.setKind(name, 'plain'),
+            stopDistro: projectFolder.stopDistro,
+            agentCreate: async (name, text) => {
+                if (!(await settings.getSettings()).mcpEnabled) throw new Error('MCP disabled');
+                return notes.agentCreate(name, text);
+            },
+            writeFile: projectFolder.writeFile,
+            quickNote: shownWindow.toggleQuickNote,
+        },
     };
 }

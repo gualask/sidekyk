@@ -5,6 +5,8 @@ import type { RecentFile } from '../project-folder.types';
 /** When a file changed, by the local calendar, as a file manager groups by date modified. */
 export type RecentGroup = 'today' | 'yesterday' | 'week' | 'month' | 'earlier';
 
+export const RECENT_DAYS = { week: 7, month: 30 } as const;
+
 /** Each group's heading in the catalogs. */
 export const RECENT_GROUP_LABEL = {
     today: 'files.recent.today',
@@ -21,16 +23,16 @@ export type RecentRow =
     | { kind: 'more'; count: number };
 
 /**
- * The group of a change at `modified`, seen at `now`: today, yesterday, the 7 days before today,
- * the 30 days before today, or earlier. A time ahead of the clock is today.
+ * The group of a change at `modified`, seen at `now`: today, yesterday, the preceding
+ * week or month, or earlier. A time ahead of the clock is today.
  */
 export function recentGroupOf(now: number): (modified: number) => RecentGroup {
     const daysBack = (days: number) => localMidnight(new Date(now), -days).getTime();
     const bounds: [number, RecentGroup][] = [
         [daysBack(0), 'today'],
         [daysBack(1), 'yesterday'],
-        [daysBack(7), 'week'],
-        [daysBack(30), 'month'],
+        [daysBack(RECENT_DAYS.week), 'week'],
+        [daysBack(RECENT_DAYS.month), 'month'],
     ];
     return (modified) => bounds.find(([start]) => modified >= start)?.[1] ?? 'earlier';
 }

@@ -17,6 +17,8 @@ pub const MAX_NOTE_BYTES: usize = 1024 * 1024;
 pub(super) enum Touched {
     /// A note to write as it now is, or to remove when it is gone.
     Note(String),
+    /// A position changes the order of a page but leaves the card revision valid.
+    Position(String),
     Lists,
     State,
 }
@@ -142,8 +144,22 @@ impl NoteBook {
 
     /// Puts a note in, in place of the one with its id if any.
     pub(super) fn replace(&mut self, note: Note) -> Touched {
-        self.notes.retain(|n| n.id != note.id);
-        let touched = Touched::Note(note.id.clone());
+        let previous = self
+            .notes
+            .iter()
+            .position(|n| n.id == note.id)
+            .map(|index| self.notes.remove(index));
+        let position_only = previous.is_some_and(|n| {
+            n.list == note.list
+                && n.text == note.text
+                && n.done == note.done
+                && n.images == note.images
+        });
+        let touched = if position_only {
+            Touched::Position(note.id.clone())
+        } else {
+            Touched::Note(note.id.clone())
+        };
         self.notes.push(note);
         touched
     }

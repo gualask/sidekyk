@@ -58,7 +58,8 @@ function useUpdateSettings() {
             await queryClient.cancelQueries({ queryKey: settingsKey, exact: true });
             queryClient.setQueryData(settingsKey, settings);
         },
-        onSuccess: () => {
+        onSettled: () => {
+            // Shortcuts may already be applied when saving an MCP change fails.
             void queryClient.invalidateQueries({ queryKey: shortcutStatusKey });
         },
         onError: () => {

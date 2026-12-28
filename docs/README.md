@@ -30,6 +30,7 @@ the others point to it.
   - `diagrams.md`: Mermaid diagrams in the preview: colors, font, zoom, merman.
   - `search.md`: palette, by name, notes, in contents.
   - `notes.md`: cards, lists as chips, the Inbox, the notes at level 0, the Move dialog.
+  - [agents-mcp.md](features/agents-mcp.md) covers the global switch, project selection and local clients.
   - `note-storage.md`: books, their files, the store in memory, moves, export, removal.
   - `note-images.md`: images in notes: in, thumbnails, copy, export, files.
   - `note-references.md`: files and addresses in a note's text, `@` suggesting files.

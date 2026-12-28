@@ -34,9 +34,7 @@ pub(crate) fn set_recording(_app: &AppHandle, _recording: bool) {}
 
 /// This executable (the AppImage, for one) with the flag, quoted when its path has spaces.
 fn toggle_command(flag: &str) -> String {
-    let executable = std::env::var_os("APPIMAGE")
-        .map(std::path::PathBuf::from)
-        .or_else(|| std::env::current_exe().ok())
+    let executable = crate::desktop::infrastructure::launch_executable()
         .map(|path| path.to_string_lossy().into_owned())
         .unwrap_or_else(|| "sidekyk".to_string());
     if executable.contains(' ') {

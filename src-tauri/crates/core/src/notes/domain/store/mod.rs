@@ -9,6 +9,7 @@
 //! An image's files outlive its note until the book is first read in the next session, so an undo
 //! finds them; a note moved to another book takes copies of them.
 
+mod agents;
 mod books;
 mod capture;
 mod images;
@@ -49,6 +50,7 @@ pub(super) fn project_only(book: &Book, what: &str) -> anyhow::Result<()> {
 }
 
 pub(super) struct KeptBook {
+    versions: Option<Box<agents::Versions>>,
     /// `None` until something of the book is written.
     pub(super) folder: Option<String>,
     pub(super) notes: NoteBook,
@@ -66,6 +68,7 @@ pub struct BookNotes<'a> {
 /// Every book's notes, through the storage given to each call.
 #[derive(Default)]
 pub struct NotesStore {
+    edits: Mutex<HashMap<String, (String, String)>>,
     /// Which folder holds each project's notes, by project id: read once.
     folders: Mutex<Option<HashMap<String, String>>>,
     /// Every book read, by key: notes change only through here, so they stay until the app quits
@@ -131,6 +134,17 @@ impl NotesStore {
         book: &Book,
         change: impl FnOnce(&mut KeptBook) -> anyhow::Result<(T, Vec<Touched>)>,
     ) -> anyhow::Result<T> {
+        self.commit(storage, book, change, |_, value| value)
+    }
+
+    /// Build a reply from the same locked book, after the last file was saved.
+    fn commit<T, R>(
+        &self,
+        storage: &dyn NotesStorage,
+        book: &Book,
+        change: impl FnOnce(&mut KeptBook) -> anyhow::Result<(T, Vec<Touched>)>,
+        saved: impl FnOnce(&mut KeptBook, T) -> R,
+    ) -> anyhow::Result<R> {
         let mut books = lock(&self.books);
         let kept = self.kept_book(&mut books, storage, book)?;
         let (value, touched) = change(kept)?;
@@ -138,7 +152,7 @@ impl NotesStore {
             books.remove(book.key());
             return Err(error);
         }
-        Ok(value)
+        Ok(saved(kept, value))
     }
 
     /// Runs a change that moves notes from `giver` to `taker`, two books, and writes `taker`'s
@@ -198,6 +212,9 @@ impl NotesStore {
     ) -> anyhow::Result<()> {
         if touched.is_empty() {
             return Ok(());
+        }
+        if let Some(versions) = &mut kept.versions {
+            versions.changed(&touched);
         }
         let folder = self.folder(storage, book, kept)?;
         touched.append(&mut kept.pending);
@@ -292,6 +309,7 @@ pub mod tests {
     #[derive(Default)]
     pub struct MemoryStorage {
         pub files: Mutex<BTreeMap<(String, String), Vec<u8>>>,
+        pub fail_reads: std::sync::atomic::AtomicBool,
         pub fail_writes: std::sync::atomic::AtomicBool,
         pub reads: std::sync::atomic::AtomicUsize,
     }
@@ -315,11 +333,18 @@ pub mod tests {
 
         fn read(&self, folder: &str, file: &str, limit: u64) -> anyhow::Result<Option<Vec<u8>>> {
             self.reads.fetch_add(1, Ordering::Relaxed);
+            anyhow::ensure!(
+                !self.fail_reads.load(Ordering::Relaxed),
+                "permission denied"
+            );
             let files = lock(&self.files);
             let Some(bytes) = files.get(&(folder.into(), file.into())) else {
                 return Ok(None);
             };
-            anyhow::ensure!(bytes.len() as u64 <= limit, "too long");
+            anyhow::ensure!(
+                bytes.len() as u64 <= limit,
+                crate::shared::error::ReadLimitExceeded(limit)
+            );
             Ok(Some(bytes.clone()))
         }
 

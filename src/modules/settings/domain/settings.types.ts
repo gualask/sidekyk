@@ -56,6 +56,8 @@ export interface Settings {
     onlyChanged: boolean;
     /** How a note's long lines show. */
     noteLines: NoteLines;
+    /** Local agents may read all projects and create, complete and reopen their cards. */
+    mcpEnabled: boolean;
 }
 
 /**

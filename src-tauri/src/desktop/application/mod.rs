@@ -6,6 +6,7 @@
 pub(crate) mod capture;
 pub(crate) mod compact_window;
 pub(crate) mod launch;
+pub(crate) mod note_session;
 pub(crate) mod settings;
 pub(crate) mod update;
 pub(crate) mod window;

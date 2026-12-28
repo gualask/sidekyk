@@ -13,7 +13,8 @@ the top bar. Why two levels: `../product.md`. Keys, settings, toasts and what ev
   several folders the one on screen after the project, `project-folders.md`) in the top bar is
   the only "where am I": the panel has no title row.
 - The zoom between them (View Transitions, 320 ms): the projects' column becomes Files' sidebar,
-  the notes the viewer; back the other way.
+  the notes the viewer. A hidden window changes level immediately because WebKit rejects
+  a transition before the first show.
 - Start: level 0, the row selected last (the Inbox's included); `sidekyk <folder>` opens its
   project at level 1. A project of several folders asks which on entering (`project-folders.md`);
   a project without folder has no level 1: entering its row focuses its notes' field. Until a

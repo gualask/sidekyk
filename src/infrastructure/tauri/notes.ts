@@ -56,8 +56,19 @@ function onImageDrop(listener: (drop: ImageDrop) => void): () => void {
     );
 }
 
+let page: Promise<string> | undefined;
+
 /** Native notes adapter: the commands in `src-tauri/src/notes/interfaces/`. */
 export const tauriNotes: NotesPort = {
+    onNotesChanged: (listener) => onTauriEvent<string[]>('notes-changed', listener),
+    beginEdit: async (book, id) => {
+        page ??= invoke<string>('note_page').catch((error) => {
+            page = undefined;
+            throw error;
+        });
+        return invoke('begin_note_edit', { page: await page, book, id });
+    },
+    endEdit: (token) => invoke('end_note_edit', { token }),
     getNotes: (book) => invoke('get_notes', { book }),
     addNote: (book, list, text) => invoke('add_note', { book, list, text }),
     setNoteText: (book, id, text) => invoke('set_note_text', { book, id, text }),

@@ -3,6 +3,7 @@ import { useTranslation } from '@/shared/i18n';
 import { hasShortcutModifier } from '@/shared/platform/shortcut';
 import type { NoteActions } from '../../../application/note-actions/note-actions';
 import { onNoteFieldKey, useNotesSettings } from '../../../application/notes-settings';
+import { useNoteEdit } from '../../../application/use-note-edit';
 import type { Note } from '../../../domain/notes.types';
 import { linesClass, useFittedField } from '../../notes-layout';
 import { useReferenceField } from '../../references/use-reference-field';
@@ -30,7 +31,9 @@ export function NoteEditor({
     // long lines wrap or not as the setting says (`⌥Z` switches it)
     useFittedField(field, text, settings.lines);
     const saving = useTextSaving(actions, note);
+    const registration = useNoteEdit(book, note.id, settings.mcpEnabled);
     const change = (value: string) => {
+        if (registration !== 'ready') return;
         setText(value);
         saving.typed(value);
     };
@@ -39,7 +42,13 @@ export function NoteEditor({
 
     return (
         <>
+            {registration === 'failed' ? (
+                <p role="alert" className="text-xs text-ui-danger">
+                    {t('agents.editorError')}
+                </p>
+            ) : null}
             <textarea
+                readOnly={registration !== 'ready'}
                 ref={field}
                 value={text}
                 spellCheck={false}
@@ -57,6 +66,7 @@ export function NoteEditor({
                     onClose();
                 }}
                 onKeyDown={(event) => {
+                    if (registration !== 'ready') return;
                     if (references.keyDown(event)) return;
                     if (onNoteFieldKey(event, settings)) return;
                     if (event.key === 'Enter' && hasShortcutModifier(event)) {

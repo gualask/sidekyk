@@ -23,10 +23,11 @@ export function zoomControlAt(target: EventTarget | null): HTMLElement | null {
 /**
  * Changes the zoom level inside a view transition, so the column on the left and what fills the
  * rest turn into the other level's. The update renders at once (`flushSync`) for the transition to
- * capture it. Without the API (older WebKitGTK) or with reduced motion, the level just changes.
+ * capture it. A folder launch can arrive before first show, when WebKit rejects transitions.
  */
 export function zoomTransition(update: () => void): void {
     if (
+        document.hidden ||
         !document.startViewTransition ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {

@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod agents;
 #[cfg(test)]
 mod fake;
 pub mod note_references;

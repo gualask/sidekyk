@@ -7,7 +7,7 @@ import { NotesSettingsProvider } from '../../application/notes-settings';
 import type { PendingImages } from '../../application/pending-images';
 import { type AddNote, NO_DRAFT, useNoteDraft } from './use-note-draft';
 
-const SETTINGS = { lines: 'wrap', setLines: () => undefined } as const;
+const SETTINGS = { lines: 'wrap', mcpEnabled: false, setLines: () => undefined } as const;
 
 /** An image waiting, without a preview. */
 const image = (name: string): PendingImages => ({

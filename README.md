@@ -23,7 +23,10 @@ idle when it sits in the background.
 - One palette: `⌘K` by name (projects, files, lists, notes), `⌘F` in the files' contents.
 - Notes per project, as cards in lists, and an Inbox for whatever comes to mind; a new note over
   any view (`⌘N`); export to Markdown.
-- In the background: a tray icon, a global shortcut to show or hide, no work while hidden.
+- Enable [local MCP](docs/features/agents-mcp.md) in Settings to let agents read notes and
+  marked screenshots, add cards, complete them and reopen them across all projects.
+  MCP starts off. The Inbox stays private.
+- A tray icon and a global shortcut to show or hide the window. Idle while waiting for work.
 
 ## Docs
 

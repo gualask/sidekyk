@@ -24,6 +24,7 @@ export function fixtureSettings(scenario: Scenario): SettingsPort {
     // only kept
     let settings: Settings = {
         language: null,
+        mcpEnabled: false,
         theme: 'dark',
         globalShortcut: { enabled: true, keys: STORED_SHORTCUT },
         captureShortcut: { enabled: true, keys: STORED_CAPTURE_SHORTCUT },
@@ -44,6 +45,7 @@ export function fixtureSettings(scenario: Scenario): SettingsPort {
     const progressListeners = new Set<(percent: number | null) => void>();
     return {
         getSettings: async () => settings,
+        agentExecutable: async () => 'sidekyk',
         // as the backend: a shortcut's settings unchanged change nothing, even refused
         setSettings: async (next) => {
             for (const action of SHORTCUT_ACTIONS) {

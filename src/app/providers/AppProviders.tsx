@@ -8,6 +8,7 @@ import {
     MoveTargetsProvider,
     NotesProvider,
     NotesSettingsProvider,
+    useNotesSubscription,
 } from '@/modules/notes';
 import { ProjectFolderProvider, ProjectFolderSettingsProvider } from '@/modules/project-folder';
 import { ProjectsProvider, useProjects } from '@/modules/projects';
@@ -134,16 +135,20 @@ function ProjectFolderSettingsBridge({ children }: { children: ReactNode }) {
     return <ProjectFolderSettingsProvider value={value}>{children}</ProjectFolderSettingsProvider>;
 }
 
-/** How Notes shows long lines, from the settings, and how it switches them (`⌥Z`). */
+/** Notes receives line wrapping and the global MCP switch from Settings. */
 function NotesSettingsBridge({ children }: { children: ReactNode }) {
-    const lines = useSettingsWhenRead()?.noteLines ?? DEFAULT_VIEW_SETTINGS.noteLines;
+    useNotesSubscription();
+    const settings = useSettingsWhenRead();
+    const lines = settings?.noteLines ?? DEFAULT_VIEW_SETTINGS.noteLines;
+    const mcpEnabled = settings?.mcpEnabled ?? false;
     const { change } = useChangeSettings();
     const value = useMemo(
         () => ({
             lines,
+            mcpEnabled,
             setLines: (noteLines: NoteLines) => change((settings) => ({ ...settings, noteLines })),
         }),
-        [lines, change],
+        [lines, mcpEnabled, change],
     );
     return <NotesSettingsProvider value={value}>{children}</NotesSettingsProvider>;
 }

@@ -2,6 +2,7 @@
 //! app (never in a repository), one file per note. Where the files are belongs to the layers
 //! around it (`NotesStorage`).
 
+pub mod agents;
 mod book;
 pub mod capture;
 mod contracts;
@@ -11,9 +12,11 @@ mod markdown;
 mod ports;
 mod store;
 #[cfg(test)]
+pub(crate) use store::tests::MemoryStorage;
+#[cfg(test)]
 mod testing;
 
-pub use book::note_title;
+pub use book::{note_title, MAX_NOTE_BYTES};
 pub use contracts::{
     Book, DeletedList, ImageKind, ImageTarget, ListTarget, Mark, MarkPoint, MarkedImage, MovedList,
     MovedNote, Note, NoteImage, NoteList, NotesCount, ProjectNotes, SourceImage, INBOX_BOOK,

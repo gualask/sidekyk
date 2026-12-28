@@ -9,7 +9,7 @@ pub trait NotesStorage: Send + Sync {
     /// The names of the files in a folder; none when it does not exist.
     fn files(&self, folder: &str) -> anyhow::Result<Vec<String>>;
 
-    /// A file's bytes, or `None` when it is missing; one longer than `limit` bytes fails.
+    /// A file's bytes, or `None` when it is missing; a longer file fails with `ReadLimitExceeded`.
     fn read(&self, folder: &str, file: &str, limit: u64) -> anyhow::Result<Option<Vec<u8>>>;
 
     /// Replaces a file whole, or creates it and its folder: a reader finds the old bytes or the

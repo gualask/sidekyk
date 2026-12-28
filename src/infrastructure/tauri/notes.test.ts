@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ImageDrop } from '@/modules/notes';
 import * as system from '@/shared/platform/system';
@@ -37,5 +38,20 @@ describe('a file dragged over the window', () => {
         const here = [{ kind: 'over', ...at }];
         expect(told(false, at)).toEqual(here);
         expect(told(true, { x: 1400, y: 800 })).toEqual(here);
+    });
+});
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+
+it('can register a reopened editor after a transient page lookup failure', async () => {
+    const calls = vi.mocked(invoke);
+    calls.mockRejectedValueOnce(new Error('page unavailable'));
+    await expect(tauriNotes.beginEdit('project', 'card')).rejects.toThrow('page unavailable');
+    calls.mockResolvedValueOnce('page').mockResolvedValueOnce('token');
+    await expect(tauriNotes.beginEdit('project', 'card')).resolves.toBe('token');
+    expect(calls).toHaveBeenLastCalledWith('begin_note_edit', {
+        page: 'page',
+        book: 'project',
+        id: 'card',
     });
 });

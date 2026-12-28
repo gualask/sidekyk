@@ -48,9 +48,12 @@ export interface KeyboardEventLike {
     metaKey: boolean;
 }
 
-/** F1 to F20: they take no character from any app, so a shortcut may be one alone. */
+/** Function keys take no character from any app, so a shortcut may be one alone. */
+const LAST_FUNCTION_KEY = 20;
+export const FUNCTION_KEY_RANGE = `F1–F${LAST_FUNCTION_KEY}`;
+
 function isFunctionKey(code: string): boolean {
-    return /^F([1-9]|1[0-9]|20)$/.test(code);
+    return /^F[1-9]\d*$/.test(code) && Number(code.slice(1)) <= LAST_FUNCTION_KEY;
 }
 
 /**

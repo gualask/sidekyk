@@ -1,7 +1,7 @@
 import { CHANGE_MARK_TONE, CHANGE_MARK_WORD, type ChangeMark } from '@/shared/git/change-mark';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import { splitPath } from '@/shared/projects/file-path';
-import { RECENT_GROUP_LABEL, type RecentRow } from '../../../domain/tree/recent-files';
+import { RECENT_DAYS, RECENT_GROUP_LABEL, type RecentRow } from '../../../domain/tree/recent-files';
 import { LIST_HEADING, LIST_MONO, LIST_MORE } from '../../lists/list-styles';
 import { useVirtualRows } from '../../lists/use-virtual-rows';
 import { VirtualItems } from '../../lists/VirtualItems';
@@ -77,7 +77,12 @@ export function RecentList({
                     const row = rows[index];
                     if (!row) return null;
                     if (row.kind === 'group') {
-                        return <GroupHeading row={row} label={t(RECENT_GROUP_LABEL[row.group])} />;
+                        return (
+                            <GroupHeading
+                                row={row}
+                                label={t(RECENT_GROUP_LABEL[row.group], RECENT_DAYS)}
+                            />
+                        );
                     }
                     if (row.kind === 'more') {
                         return (

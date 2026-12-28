@@ -44,9 +44,28 @@ impl NotesStore {
         list: &str,
         text: String,
     ) -> anyhow::Result<Note> {
-        self.change(storage, book, |notes| {
-            notes.add(new_note_id(notes), list, text, now())
-        })
+        self.create(storage, book, list, text, || Ok(()), |_, note| note)
+    }
+
+    pub(super) fn create<R>(
+        &self,
+        storage: &dyn NotesStorage,
+        book: &Book,
+        list: &str,
+        text: String,
+        check: impl FnOnce() -> anyhow::Result<()>,
+        saved: impl FnOnce(&mut super::KeptBook, Note) -> R,
+    ) -> anyhow::Result<R> {
+        self.commit(
+            storage,
+            book,
+            |kept| {
+                check()?;
+                let notes = &mut kept.notes;
+                notes.add(new_note_id(notes), list, text, now())
+            },
+            saved,
+        )
     }
 
     pub fn set_note_text(
@@ -66,8 +85,29 @@ impl NotesStore {
         id: &str,
         done: bool,
     ) -> anyhow::Result<Note> {
+        self.complete(storage, book, id, done, |_| Ok(()), |_, note, _| note)
+    }
+
+    pub(super) fn complete<R>(
+        &self,
+        storage: &dyn NotesStorage,
+        book: &Book,
+        id: &str,
+        done: bool,
+        check: impl FnOnce(&mut super::KeptBook) -> anyhow::Result<()>,
+        saved: impl FnOnce(&mut super::KeptBook, Note, bool) -> R,
+    ) -> anyhow::Result<R> {
         anyhow::ensure!(book.has_done(), "the Inbox has no done");
-        self.change(storage, book, |notes| notes.set_done(id, done, now()))
+        self.commit(
+            storage,
+            book,
+            |kept| {
+                check(kept)?;
+                let (note, touched) = kept.notes.set_done(id, done, now())?;
+                Ok(((note, !touched.is_empty()), touched))
+            },
+            |kept, (note, changed)| saved(kept, note, changed),
+        )
     }
 
     /// Moves a note to `index` among the open notes of `list`; the notes whose place changed come

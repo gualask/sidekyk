@@ -42,6 +42,35 @@ mod tests {
     use crate::shared::infrastructure::settings_file::{stored, STORE_FILE};
     use sidekyk_core::settings::domain::{Language, Theme};
 
+    #[test]
+    fn only_a_saved_global_switch_enables_agents() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(STORE_FILE);
+        fs::write(
+            &path,
+            r#"{"projects":{"projects":[{"grant":{"access":"readWrite"}}]}}"#,
+        )
+        .unwrap();
+        let file = SettingsFile::open(dir.path());
+        let mut settings = settings_in(&file);
+        assert!(!settings.mcp_enabled);
+
+        let temp = crate::shared::infrastructure::files::temp_path(&path);
+        fs::create_dir(&temp).unwrap();
+        settings.mcp_enabled = true;
+        assert!(save_in(&file, &settings).is_err());
+        fs::remove_dir(&temp).unwrap();
+        file.write("other", &1, &[]).unwrap();
+        let reloaded = || settings_in(&SettingsFile::open(dir.path())).mcp_enabled;
+        assert!(!reloaded());
+
+        save_in(&file, &settings).unwrap();
+        assert!(reloaded());
+        settings.mcp_enabled = false;
+        save_in(&file, &settings).unwrap();
+        assert!(!reloaded());
+    }
+
     /// A value another version wrote, or a typo: its default in use, stored as it is until the
     /// user changes it; the settings beside it read.
     #[test]

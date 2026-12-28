@@ -13,6 +13,7 @@ import { MACOS } from '@/shared/platform/system';
 import { KeyHint } from '@/shared/ui/KeyCaps';
 import { useShortcutRecording } from '../application/settings.queries';
 import {
+    FUNCTION_KEY_RANGE,
     neededModifiers,
     pendingShortcut,
     type ShortcutHint,
@@ -156,7 +157,8 @@ function useRecording(keys: string, onRecord: (keys: string) => void) {
 function hintText(hint: ShortcutHint | null, i18n: Translator): string {
     const needed = neededModifiers(MACOS, i18n);
     if (hint === 'needsModifier') return i18n.t('shortcut.hint.needsModifier', { needed });
-    if (hint === 'unsupportedKey') return i18n.t('shortcut.hint.unsupportedKey');
+    if (hint === 'unsupportedKey')
+        return i18n.t('shortcut.hint.unsupportedKey', { range: FUNCTION_KEY_RANGE });
     const start = i18n.t('shortcut.hint.start', { needed });
     return MACOS ? `${start} ${i18n.t('shortcut.hint.macos')}` : start;
 }

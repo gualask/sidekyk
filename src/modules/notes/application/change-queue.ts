@@ -16,9 +16,33 @@ export class ChangeQueue {
     private tail: Promise<unknown> = Promise.resolve();
     private waiting = 0;
     private skipped = false;
+    private generation = 0;
+
+    changed() {
+        this.generation += 1;
+    }
+
+    /** A local change queued during an outstanding read supersedes its answer. */
+    async read<T>(call: () => Promise<T>): Promise<T> {
+        for (;;) {
+            if (this.waiting) await this.drained();
+            const start = this.generation;
+            try {
+                const value = await call();
+                if (start === this.generation) return value;
+            } catch (error) {
+                if (start === this.generation) throw error;
+            }
+        }
+    }
+
+    async drained(): Promise<void> {
+        while (this.waiting > 0) await this.tail;
+    }
 
     /** Runs `call` after the changes made before it. A failure rejects, as `call` did. */
     async run<T>(call: () => Promise<T>): Promise<Answer<T>> {
+        this.changed();
         this.waiting += 1;
         const result = this.tail.then(call);
         this.tail = result.catch(() => undefined);

@@ -18,6 +18,7 @@ import type { Settings, Theme } from '../domain/settings.types';
 import { AboutSetting } from './AboutSetting';
 import { CopyTemplateSetting } from './CopyTemplateSetting';
 import { GlobalShortcutSetting } from './GlobalShortcutSetting';
+import { McpSetting } from './McpSetting';
 import { Setting } from './Setting';
 import { UpdateSetting } from './UpdateSetting';
 
@@ -167,6 +168,9 @@ export function SettingsDialog({
                             value={settings.noteLines}
                             onChange={set('noteLines')}
                         />
+                    </Section>
+                    <Section title={t('agents.title')}>
+                        <McpSetting enabled={settings.mcpEnabled} onChange={set('mcpEnabled')} />
                     </Section>
                     <Section title={t('common.shortcuts')}>
                         {SHORTCUT_ACTIONS.map((action) => (

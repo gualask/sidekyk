@@ -4,6 +4,7 @@ import type { GlobalShortcutStatuses, Settings } from '../domain/settings.types'
 /** The settings' runtime boundary: the native backend, or a fixture in browser dev mode. */
 export interface SettingsPort {
     getSettings(): Promise<Settings>;
+    agentExecutable(): Promise<string | null>;
     /**
      * Applies the settings at once (the window's theme, the global shortcuts) and stores them. A
      * shortcut the system turns down fails with `shortcut_taken`, one with the other's keys with

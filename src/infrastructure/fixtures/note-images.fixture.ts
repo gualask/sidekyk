@@ -1,4 +1,13 @@
-import type { ImageDrop, ImageTarget, Note, NoteImage, NotesPort } from '@/modules/notes';
+import {
+    type ImageDrop,
+    type ImageTarget,
+    imageFile,
+    type Note,
+    type NoteImage,
+    type NotesPort,
+    sourceImage,
+} from '@/modules/notes';
+import { addedNote, type Book, noteOf } from './note-books.fixture';
 import { failure, newId } from './scenario';
 
 /** An image as Vite serves it, with its size on disk and in pixels. */
@@ -96,7 +105,7 @@ function hasFiles(event: DragEvent): boolean {
 }
 
 /** The browser's own file drags, as the app's (`tauri/notes.ts`) follows the system's. */
-export function onBrowserImageDrop(
+function onBrowserImageDrop(
     addImage: NotesPort['addImage'],
     listener: (drop: ImageDrop) => void,
 ): () => void {
@@ -130,4 +139,67 @@ export function onBrowserImageDrop(
         window.removeEventListener('dragleave', leave);
         window.removeEventListener('drop', drop);
     };
+}
+
+/** The images of a book's notes, and a note's copy, which says where they are. */
+export function imageCommands(book: (key: string) => Book, images: FixtureNoteImages) {
+    /** As the backend's `add_images`: the image read, in the note given or a new one. */
+    const addImage: NotesPort['addImage'] = async (key, target: ImageTarget, bytes) => {
+        const b = book(key);
+        const image = await images.read(bytes);
+        const found = target.kind === 'note' ? noteOf(b, target.id) : addedNote(b, target.list, '');
+        found.images = [...found.images, image];
+        found.edited = Date.now();
+        return { ...found };
+    };
+    return {
+        addImage,
+        // as the backend's `mark_image`: the drawn PNG under a new id, the image as given kept
+        markImage: async (key, id, image, marks, drawn) => {
+            const found = noteOf(book(key), id);
+            const index = found.images.findIndex((i) => i.id === image);
+            if (index < 0) throw failure('unknown');
+            const current = found.images[index];
+            const given = sourceImage(current);
+            const source = { id: given.id, kind: given.kind, bytes: given.bytes };
+            let replacement: NoteImage;
+            if (marks.length === 0) {
+                replacement = given;
+            } else {
+                if (!drawn) throw failure('unknown');
+                replacement = {
+                    ...current,
+                    id: images.drawn(drawn),
+                    kind: 'png',
+                    bytes: drawn.length,
+                    marked: { source, marks },
+                };
+            }
+            found.images = found.images.map((i, at) => (at === index ? replacement : i));
+            found.edited = Date.now();
+            return { ...found };
+        },
+        removeImage: async (key, id, image) => {
+            const found = noteOf(book(key), id);
+            found.images = found.images.filter((i) => i.id !== image);
+            found.edited = Date.now();
+            return { ...found };
+        },
+        // as the backend's `copy_text`, the images where a Mac would keep them
+        copyNote: async (key, id) => {
+            const found = noteOf(book(key), id);
+            if (found.images.length === 0) return found.text;
+            const paths = found.images
+                .map(
+                    (i) =>
+                        `/Users/dev/Library/Application Support/sidekyk/notes/${key}/${imageFile(i, false)}`,
+                )
+                .join('\n');
+            const text = found.text.trimEnd();
+            return text === '' ? paths : `${text}\n\n${paths}`;
+        },
+        imagePng: async (_key, image) => (await fetch(images.url(image.id))).blob(),
+        imageUrl: (_key, image) => images.url(image.id),
+        onImageDrop: (listener) => onBrowserImageDrop(addImage, listener),
+    } satisfies Partial<NotesPort>;
 }

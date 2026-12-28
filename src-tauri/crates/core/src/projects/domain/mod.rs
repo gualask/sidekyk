@@ -1,6 +1,7 @@
 //! The projects Sidekyk knows, which one is on screen, and how the list changes. Pure
 //! bookkeeping: opening, watching and storing the projects belong to the layers around it.
 
+mod agents;
 mod avatar;
 mod contracts;
 mod list;

@@ -39,6 +39,9 @@ export type ImageDrop =
  */
 export interface NotesPort {
     getNotes(book: string): Promise<ProjectNotes>;
+    onNotesChanged(listener: (books: string[]) => void): () => void;
+    beginEdit(book: string, id: string): Promise<string | null>;
+    endEdit(token: string): Promise<void>;
     /** Writes a new note on top of a list. */
     addNote(book: string, list: string, text: string): Promise<Note>;
     setNoteText(book: string, id: string, text: string): Promise<Note>;

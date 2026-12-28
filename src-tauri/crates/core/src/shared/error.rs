@@ -1,5 +1,10 @@
 use std::fmt;
 
+/// A bounded read saw more bytes than its caller allows.
+#[derive(Debug, thiserror::Error)]
+#[error("file is longer than {0} bytes")]
+pub struct ReadLimitExceeded(pub u64);
+
 /// Top-level error type returned by Tauri commands.
 ///
 /// The frontend receives a stable payload `{ code, message }` via the custom `Serialize`

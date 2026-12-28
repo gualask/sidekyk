@@ -21,11 +21,10 @@ pub(crate) fn read_within(path: &Path, limit: u64) -> anyhow::Result<Option<Vec<
         .take(limit + 1)
         .read_to_end(&mut bytes)
         .with_context(|| format!("reading {}", path.display()))?;
-    anyhow::ensure!(
-        bytes.len() as u64 <= limit,
-        "{} is longer than {limit} bytes",
-        path.display()
-    );
+    if bytes.len() as u64 > limit {
+        return Err(sidekyk_core::shared::error::ReadLimitExceeded(limit))
+            .with_context(|| format!("reading {}", path.display()));
+    }
     Ok(Some(bytes))
 }
 
@@ -66,6 +65,16 @@ fn write_flushed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_read_over_the_limit_reports_its_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("image");
+        fs::write(&path, [1, 2]).unwrap();
+        assert_eq!(read_within(&path, 2).unwrap(), Some(vec![1, 2]));
+        let error = read_within(&path, 1).unwrap_err();
+        assert!(error.is::<sidekyk_core::shared::error::ReadLimitExceeded>());
+    }
 
     #[test]
     fn a_file_is_replaced_whole_and_no_copy_stays() {

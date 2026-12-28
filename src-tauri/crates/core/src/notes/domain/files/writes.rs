@@ -22,7 +22,7 @@ pub(in crate::notes::domain) fn write_touched(
     touched: Touched,
 ) -> anyhow::Result<()> {
     match touched {
-        Touched::Note(id) => write_note(storage, folder, notes, &id),
+        Touched::Note(id) | Touched::Position(id) => write_note(storage, folder, notes, &id),
         Touched::Lists => write_json(
             storage,
             folder,

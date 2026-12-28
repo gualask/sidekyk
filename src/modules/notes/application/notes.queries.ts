@@ -1,7 +1,8 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { errorToast, useShowToast } from '@/shared/ui/toasts';
+import { changeQueue } from './change-queue';
 import { type NotesPort, useNotesPort } from './notes.port';
 
 /**
@@ -13,14 +14,43 @@ export const notesKey = (book: string) => ['notes', book] as const;
 const countKey = (book: string) => [...notesKey(book), 'count'] as const;
 export const openKey = (book: string) => [...notesKey(book), 'open'] as const;
 
+/** Refresh active lists and row counts together after the local queue settles. */
+export function useNotesSubscription() {
+    const client = useQueryClient();
+    const port = useNotesPort();
+    useEffect(() => {
+        let pending: Set<string> | null = new Set();
+        const refresh = async (book: string) => {
+            if (!pending) return;
+            const queue = changeQueue(book);
+            queue.changed();
+            if (pending.has(book)) return;
+            pending.add(book);
+            await queue.drained();
+            if (!pending) return;
+            pending.delete(book);
+            void client.invalidateQueries(
+                { queryKey: notesKey(book), refetchType: 'active' },
+                { cancelRefetch: false },
+            );
+        };
+        const stop = port.onNotesChanged((books) => {
+            for (const book of books) void refresh(book);
+        });
+        return () => {
+            pending = null;
+            stop();
+        };
+    }, [port, client]);
+}
+
 /**
- * A book's notes, read once: only the app writes them, and every change goes through the cache
- * too.
+ * A book stays fresh until a local edit or an agent's commit changes it.
  */
 export function notesQuery(port: NotesPort, book: string) {
     return queryOptions({
         queryKey: notesKey(book),
-        queryFn: () => port.getNotes(book),
+        queryFn: () => changeQueue(book).read(() => port.getNotes(book)),
         staleTime: Number.POSITIVE_INFINITY,
     });
 }
@@ -60,7 +90,7 @@ export function useNotesCount(book: string) {
     return useQuery({
         queryKey: countKey(book),
         queryFn: async () => {
-            const { open, done } = await port.countNotes(book);
+            const { open, done } = await changeQueue(book).read(() => port.countNotes(book));
             return open + done;
         },
         gcTime: 0,
@@ -76,7 +106,7 @@ export function useOpenNotes(book: string) {
     const port = useNotesPort();
     return useQuery({
         queryKey: openKey(book),
-        queryFn: async () => (await port.countNotes(book)).open,
+        queryFn: async () => (await changeQueue(book).read(() => port.countNotes(book))).open,
         staleTime: 0,
     });
 }

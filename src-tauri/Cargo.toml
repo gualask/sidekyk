@@ -50,6 +50,10 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 sidekyk-core.workspace = true
+# Local MCP over stdio. The desktop runs the private listener on Tauri's Tokio runtime.
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io", "base64"] }
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros", "io-util"] }
+
 # `tray-icon`: the change count in the tray (+235 KiB on the release binary with its menu). On
 # Linux it loads libayatana-appindicator3 at runtime; without it the app runs with no tray.
 tauri = { version = "2", features = ["tray-icon"] }
@@ -67,6 +71,9 @@ tauri-plugin-opener = "2"
 # `tauri-plugin-process` (`AppHandle::restart`). Default features: rustls, the system's proxy, and
 # `zip` (tar and gzip), which the macOS bundle's archive needs.
 tauri-plugin-updater = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Threading"] }
 
 [dev-dependencies]
 tempfile.workspace = true
