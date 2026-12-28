@@ -13,6 +13,7 @@ use ::tauri::{Emitter, Manager};
 use crate::desktop::application::capture::CaptureSession;
 use crate::desktop::application::compact_window::CompactWindow;
 use crate::desktop::application::launch::Launch;
+use crate::desktop::application::mcp_clients::McpClients;
 use crate::desktop::application::settings::{apply_language, AppliedSettings};
 use crate::desktop::application::update::Updates;
 use crate::desktop::application::window::{self, FirstShow};
@@ -41,6 +42,7 @@ use sidekyk_core::projects::application::machines::Machines;
 use sidekyk_core::projects::application::Projects;
 use sidekyk_core::projects::infrastructure::machines::local::LocalMachine;
 use sidekyk_core::projects::infrastructure::machines::wsl::WslFolders;
+use sidekyk_core::shared::mcp::{SERVER_NAME, STDIO_FLAG};
 
 /// This machine's folders, read here. A dev build started with `SIDEKYK_AGENT=local` reads them
 /// through the helper instead, a child process beside the app's binary, as it reads a WSL
@@ -84,7 +86,7 @@ pub(crate) fn run() {
     match stdio::launch(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
         Ok(true) => stdio::run(ipc::call),
         Err(()) => {
-            eprintln!("Usage: sidekyk --mcp");
+            eprintln!("Usage: {SERVER_NAME} {STDIO_FLAG}");
             std::process::exit(2);
         }
         Ok(false) => desktop(),
@@ -137,6 +139,7 @@ fn desktop() {
         .manage(NotesStore::default())
         .manage(crate::desktop::application::note_session::Session::default())
         .manage(Launch::default())
+        .manage(McpClients::default())
         .manage(FirstShow::default())
         .manage(CaptureSession::default())
         .manage(CompactWindow::default())

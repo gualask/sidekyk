@@ -1,0 +1,18 @@
+{
+    "disabled": {
+        "available": null,
+        "cliMissing": null,
+        "conflict": null,
+        "installed": "available",
+        "manual": null
+    },
+    "enabled": {
+        "available": "installed",
+        "cliMissing": null,
+        "conflict": null,
+        "installed": "available",
+        "manual": null
+    },
+    "flag": "--mcp",
+    "server": "sidekyk"
+}

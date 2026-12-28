@@ -4,6 +4,7 @@
 
 pub(crate) mod capture;
 pub(crate) mod global_shortcuts;
+pub(crate) mod mcp_clients;
 pub(crate) mod tray;
 pub(crate) mod window;
 

@@ -28,6 +28,17 @@ const MAX_STDERR_BYTES: usize = 64 * 1024;
 #[error("the process did not end in time and was killed")]
 pub(crate) struct TimedOut;
 
+/// A desktop command with no input, both pipes bounded and no console window.
+pub fn run_hidden(
+    command: &mut Command,
+    max_stdout: usize,
+    timeout: Duration,
+) -> anyhow::Result<ProcessOutput> {
+    hide_console(command);
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    run(command, None, max_stdout, timeout)
+}
+
 /// Runs `command`, writing `input` to it, and reads its output within `max_stdout` bytes and
 /// `timeout`. Each pipe is read on a thread of its own, so the caller can give up on both: a
 /// reader left behind ends when the pipe closes. Past `max_stdout` the child is killed and its

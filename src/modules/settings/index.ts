@@ -6,8 +6,11 @@ export {
 } from './application/settings.queries';
 export { useUpdateNotice } from './application/updates';
 export { SHORTCUT_ACTIONS, SHORTCUT_SETTING } from './domain/global-shortcuts';
+export { mcpChange } from './domain/mcp-clients';
 export type {
     GlobalShortcutStatuses,
+    McpClient,
+    McpClientStatus,
     Settings,
 } from './domain/settings.types';
 export { DEFAULT_VIEW_SETTINGS } from './domain/settings-defaults';

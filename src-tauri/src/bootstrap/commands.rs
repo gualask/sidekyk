@@ -7,6 +7,8 @@ pub(super) fn handler() -> impl Fn(::tauri::ipc::Invoke) -> bool + Send + Sync +
         crate::projects::interfaces::create_project,
         crate::projects::interfaces::edit_project,
         crate::desktop::interfaces::settings::agent_executable,
+        crate::desktop::interfaces::settings::mcp_client_status,
+        crate::desktop::interfaces::settings::set_mcp_client,
         crate::desktop::interfaces::window::note_page,
         crate::desktop::interfaces::window::begin_note_edit,
         crate::desktop::interfaces::window::end_note_edit,

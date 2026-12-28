@@ -4,6 +4,7 @@
 
 mod contracts;
 mod global_shortcut;
+mod mcp;
 pub mod shortcut_keys;
 
 pub use contracts::{
@@ -11,4 +12,8 @@ pub use contracts::{
     Settings, Theme,
 };
 pub use global_shortcut::{GlobalShortcuts, RegisterError, ShortcutAction, ShortcutRegistrar};
+pub use mcp::{McpClient, McpClientStatus};
 pub use shortcut_keys::ShortcutKeys;
+
+#[cfg(test)]
+mod frontend;

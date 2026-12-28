@@ -25,7 +25,8 @@ idle when it sits in the background.
   any view (`⌘N`); export to Markdown.
 - Enable [local MCP](docs/features/agents-mcp.md) in Settings to let agents read notes and
   marked screenshots, add cards, complete them and reopen them across all projects.
-  MCP starts off. The Inbox stays private.
+  Install Sidekyk for all your projects in Codex or Claude Code from the same settings,
+  or copy the configuration for another client. MCP starts off. The Inbox stays private.
 - A tray icon and a global shortcut to show or hide the window. Idle while waiting for work.
 
 ## Docs

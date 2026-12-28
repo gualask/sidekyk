@@ -1,6 +1,9 @@
 import {
     DEFAULT_VIEW_SETTINGS,
     type GlobalShortcutStatuses,
+    type McpClient,
+    type McpClientStatus,
+    mcpChange,
     type Settings,
     type SettingsPort,
     SHORTCUT_ACTIONS,
@@ -20,9 +23,49 @@ const STORED_NOTE_SHORTCUT = 'Control+Alt+KeyN';
 
 /** The settings port: the settings kept, the global shortcuts as the system answers. */
 export function fixtureSettings(scenario: Scenario): SettingsPort {
+    let settings = storedSettings();
+    const shortcuts = fixtureShortcuts(scenario);
+    return {
+        getSettings: async () => settings,
+        agentExecutable: async () => null,
+        ...fixtureMcpClients(scenario, () => settings.mcpEnabled),
+        setSettings: async (next) => {
+            shortcuts.apply(settings, next);
+            settings = next;
+            return settings;
+        },
+        getGlobalShortcutStatus: async () => ({ ...shortcuts.status }),
+        setShortcutRecording: async () => undefined,
+        getVersion: async () => '0.1.0',
+        // a browser tab has no file manager to show it in
+        revealLog: async () => undefined,
+        ...fixtureUpdates(scenario),
+    };
+}
+
+/** A fresh instance is a separate simulated desktop, even in the same browser tab. */
+function fixtureMcpClients(
+    scenario: Scenario,
+    enabled: () => boolean,
+): Pick<SettingsPort, 'mcpClientStatus' | 'setMcpClient'> {
+    const clients: Record<McpClient, McpClientStatus> =
+        scenario === 'problems'
+            ? { codex: 'conflict', claudeCode: 'cliMissing' }
+            : { codex: 'available', claudeCode: 'available' };
+    return {
+        mcpClientStatus: async (client) => clients[client],
+        setMcpClient: async (client, installed) => {
+            const change = mcpChange(clients[client], enabled());
+            if (change?.install === installed) clients[client] = change.target;
+            return clients[client];
+        },
+    };
+}
+
+function storedSettings(): Settings {
     // a browser tab follows the system's theme, or the one the devtools emulate: the setting is
     // only kept
-    let settings: Settings = {
+    return {
         language: null,
         mcpEnabled: false,
         theme: 'dark',
@@ -33,6 +76,9 @@ export function fixtureSettings(scenario: Scenario): SettingsPort {
         sidebarWidths: {},
         ...DEFAULT_VIEW_SETTINGS,
     };
+}
+
+function fixtureShortcuts(scenario: Scenario) {
     // in `problems`, another app holds the stored shortcut since startup
     const taken = scenario === 'problems' ? [...TAKEN_SHORTCUTS, STORED_SHORTCUT] : TAKEN_SHORTCUTS;
     const shortcutStatus: GlobalShortcutStatuses = {
@@ -42,12 +88,10 @@ export function fixtureSettings(scenario: Scenario): SettingsPort {
         capture: { kind: 'active', keys: STORED_CAPTURE_SHORTCUT, conflict: false },
         note: { kind: 'active', keys: STORED_NOTE_SHORTCUT, conflict: false },
     };
-    const progressListeners = new Set<(percent: number | null) => void>();
     return {
-        getSettings: async () => settings,
-        agentExecutable: async () => 'sidekyk',
-        // as the backend: a shortcut's settings unchanged change nothing, even refused
-        setSettings: async (next) => {
+        status: shortcutStatus,
+        // A shortcut unchanged in the settings stays as it is, even if refused.
+        apply(settings: Settings, next: Settings) {
             for (const action of SHORTCUT_ACTIONS) {
                 const { enabled, keys } = next[SHORTCUT_SETTING[action]];
                 const current = settings[SHORTCUT_SETTING[action]];
@@ -62,14 +106,15 @@ export function fixtureSettings(scenario: Scenario): SettingsPort {
                     ? { kind: 'active', keys, conflict: MACOS_SHORTCUTS.includes(keys) }
                     : { kind: 'off' };
             }
-            settings = next;
-            return settings;
         },
-        getGlobalShortcutStatus: async () => ({ ...shortcutStatus }),
-        setShortcutRecording: async () => undefined,
-        getVersion: async () => '0.1.0',
-        // a browser tab has no file manager to show it in
-        revealLog: async () => undefined,
+    };
+}
+
+function fixtureUpdates(
+    scenario: Scenario,
+): Pick<SettingsPort, 'checkUpdate' | 'installUpdate' | 'onUpdateProgress'> {
+    const progressListeners = new Set<(percent: number | null) => void>();
+    return {
         // in `problems`, a newer version waits: its toast, its row in the settings
         checkUpdate: async () => (scenario === 'problems' ? '0.2.0' : null),
         // the download told as it goes, then nothing: a browser tab does not restart

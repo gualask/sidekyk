@@ -8,11 +8,30 @@ open and completed [cards](notes.md) and displayed [images](note-images.md). The
 add, complete and reopen cards immediately. The Inbox stays private. Moving an Inbox
 card to a project makes it available to agents.
 
-**Copy configuration** gives an `mcpServers` entry with the executable path and the single
-argument `--mcp`. Paste it into a client accepting that format, or use its `command` and
-`args` in the client's own format. Sidekyk leaves client settings alone. Keep Sidekyk
-running. A hidden app serves calls without taking focus. After Quit, start the app and
-repeat the read. The next call reconnects.
+Choose **Install** beside [Codex](https://developers.openai.com/codex/mcp/) or
+[Claude Code](https://code.claude.com/docs/en/mcp#user-scope). Each client's CLI registers
+`sidekyk` for the current OS user across projects. No project files change. **Installed**
+means registered. Open a new client session if its tools have not appeared. Keep Sidekyk
+running. A hidden app serves calls without taking focus. After Quit, start it again and
+repeat the read.
+
+The rows check on first view. Codex reports the entry via `mcp get sidekyk --json`.
+Claude Code's `get` can start the configured command, so Sidekyk reads the user entry in
+`~/.claude.json` or `$CLAUDE_CONFIG_DIR/.claude.json`. **Remove** requires the same executable,
+`--mcp` and the registration's `SIDEKYK_MANAGED=1` environment marker. Manage manual or
+conflicting entries in the client.
+
+Before each change, Sidekyk reads the entry again and stops if the file appeared,
+disappeared or changed size or modification time during that check. Avoid editing the
+same entry while the CLI runs. The CLI writes by name and cannot check a file version.
+Sidekyk verifies the result after a successful command. After an error, use the row's
+refresh button to check the current registration.
+
+Switching off leaves registrations in place. **Manage MCP installations** allows removal
+while access stays off.
+
+For other clients or a missing CLI, **Copy configuration** gives an `mcpServers` entry.
+Use its `command` and `args` in the client's own format.
 
 The switch applies to local clients running as the same OS user. A client can send
 content to its model provider. Switching off blocks subsequent calls, including project

@@ -17,17 +17,15 @@ use crate::notes::application::{Bridge, Request, REQUEST_LIMIT};
 use sidekyk_core::notes::domain::agents::{
     Failure, Operation, Outcome, Reply, Size, Status, DEFAULT_ROWS, MAX_ROWS,
 };
+use sidekyk_core::shared::mcp::{SERVER_NAME, STDIO_FLAG};
 
 pub(crate) fn launch(args: &[OsString]) -> Result<bool, ()> {
     match args {
-        [flag] if flag == "--mcp" => Ok(true),
-        _ if args.iter().any(|arg| {
-            arg == "--mcp"
-                || arg == "--project"
-                || arg
-                    .to_str()
-                    .is_some_and(|s| s.starts_with("--mcp=") || s.starts_with("--project="))
-        }) =>
+        [flag] if flag == STDIO_FLAG => Ok(true),
+        _ if args
+            .iter()
+            .filter_map(|arg| arg.to_str())
+            .any(|arg| matches!(arg.split('=').next(), Some(STDIO_FLAG | "--project"))) =>
         {
             Err(())
         }
@@ -172,7 +170,7 @@ where
 {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("sidekyk", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION")))
             .with_protocol_version(ProtocolVersion::V_2025_11_25)
             .with_instructions(
                 "Sidekyk exposes project todos. The Inbox is private. \

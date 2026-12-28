@@ -1,0 +1,16 @@
+{
+    "copyFields": {
+        "row": "{row}",
+        "text": "{text}"
+    },
+    "view": {
+        "codeLines": "scroll",
+        "commitsPlace": "sidebar",
+        "copyTemplate": "{row}\n{text}",
+        "diffScrollbar": "narrow",
+        "fileView": "preview",
+        "noteLines": "wrap",
+        "onlyChanged": false,
+        "repositoryView": "tree"
+    }
+}

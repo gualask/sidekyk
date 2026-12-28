@@ -1,8 +1,9 @@
-//! The settings' commands (`desktop/application/settings.rs`).
+//! Preferences and access in `desktop/application/settings.rs`, client registration in
+//! `desktop/application/mcp_clients.rs`.
 
-use crate::desktop::application::settings;
+use crate::desktop::application::{mcp_clients::McpClients, settings};
 use crate::shared::interfaces::blocking::blocking;
-use sidekyk_core::settings::domain::Settings;
+use sidekyk_core::settings::domain::{McpClient, McpClientStatus, Settings};
 use sidekyk_core::shared::error::AppError;
 use tauri::Manager;
 
@@ -31,4 +32,30 @@ pub(crate) async fn set_settings(
 #[tauri::command]
 pub(crate) async fn agent_executable() -> Option<String> {
     settings::agent_executable()
+}
+
+#[tauri::command]
+pub(crate) async fn mcp_client_status(
+    app: tauri::AppHandle,
+    client: McpClient,
+) -> Result<McpClientStatus, AppError> {
+    blocking("mcp_client_status", app, move |app| {
+        app.state::<McpClients>().status(client)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_mcp_client(
+    app: tauri::AppHandle,
+    client: McpClient,
+    installed: bool,
+) -> Result<McpClientStatus, AppError> {
+    blocking("set_mcp_client", app, move |app| {
+        app.state::<McpClients>()
+            .set_installed(client, installed, || {
+                app.state::<settings::AppliedSettings>().mcp_enabled()
+            })
+    })
+    .await
 }

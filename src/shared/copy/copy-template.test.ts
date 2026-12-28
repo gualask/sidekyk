@@ -18,4 +18,12 @@ describe('copy template', () => {
         expect(isCopyTemplate('Look at this')).toBe(false);
         expect(isCopyTemplate('{ row }')).toBe(false);
     });
+
+    it('keeps unknown fields literal and recognizes a row on its own', () => {
+        expect(isCopyTemplate('{row}')).toBe(true);
+        expect(isCopyTemplate('{unknown}')).toBe(false);
+        expect(fillCopyTemplate('{unknown} {row}', { row: 'file:1', text: '' })).toBe(
+            '{unknown} file:1',
+        );
+    });
 });

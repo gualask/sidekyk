@@ -10,6 +10,8 @@ import { onTauriEvent } from './events';
 export const tauriSettings: SettingsPort = {
     getSettings: () => invoke('get_settings'),
     agentExecutable: () => invoke('agent_executable'),
+    mcpClientStatus: (client) => invoke('mcp_client_status', { client }),
+    setMcpClient: (client, installed) => invoke('set_mcp_client', { client, installed }),
     setSettings: (settings) => invoke('set_settings', { settings }),
     getGlobalShortcutStatus: () => invoke('get_global_shortcut_status'),
     setShortcutRecording: (recording) => invoke('set_shortcut_recording', { recording }),

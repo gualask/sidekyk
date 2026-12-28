@@ -60,8 +60,7 @@ in `features/`.
   Accessibility permission on macOS, X11 or opt-in Wayland support on Linux, and fails against
   elevated terminals on Windows (UIPI); a panel anchored to the tray.
 - A search launcher: OCR, semantic search, a query language, dates in natural
-  language, a local LLM, a launcher window. MCP clients connected by writing their config: an
-  adapter per client.
+  language, a local LLM, a launcher window.
 
 ## Out of scope
 

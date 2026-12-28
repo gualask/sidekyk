@@ -28,6 +28,11 @@ impl AppliedSettings {
         self.0.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// Sample permission just before installing. Never hold the access lock across CLI I/O.
+    pub(crate) fn mcp_enabled(&self) -> bool {
+        self.0.read().unwrap_or_else(|e| e.into_inner()).mcp_enabled
+    }
+
     /// Keep a permission change exclusive with calls already in progress.
     pub(crate) fn for_agent<T>(&self, call: impl FnOnce() -> T) -> Result<T, Failure> {
         let settings = self.0.read().unwrap_or_else(|e| e.into_inner());

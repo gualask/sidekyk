@@ -94,7 +94,9 @@ pub enum NoteLines {
 #[serde(transparent)]
 pub struct CopyTemplate(String);
 
-/// The default: where, then what, with no formatting that could break where it is pasted.
+pub(super) const COPY_FIELDS: [(&str, &str); 2] = [("row", "{row}"), ("text", "{text}")];
+
+/// Where, then what, with no formatting that could break where it is pasted.
 pub const DEFAULT_COPY_TEMPLATE: &str = "{row}\n{text}";
 
 impl Default for CopyTemplate {
@@ -108,7 +110,10 @@ impl Default for CopyTemplate {
 impl<'de> Deserialize<'de> for CopyTemplate {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let template = String::deserialize(deserializer)?;
-        if template.contains("{row}") || template.contains("{text}") {
+        if COPY_FIELDS
+            .iter()
+            .any(|(_, token)| template.contains(token))
+        {
             Ok(Self(template))
         } else {
             Ok(Self::default())
@@ -224,9 +229,7 @@ pub fn take_sidebars_gone(stored: &serde_json::Value, read: &mut serde_json::Val
     }
 }
 
-/// The panels take the defaults of how they show things before the settings are read
-/// (`DEFAULT_VIEW_SETTINGS`, `src/modules/settings/domain/settings-defaults.ts`): one changed here
-/// changes there.
+/// The frontend uses the same view defaults before the first settings read (see `frontend.rs`).
 impl Default for Settings {
     fn default() -> Self {
         Self {

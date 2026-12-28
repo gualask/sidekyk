@@ -1,10 +1,18 @@
 import { createContext, createElement, type ReactNode, useContext } from 'react';
-import type { GlobalShortcutStatuses, Settings } from '../domain/settings.types';
+import type {
+    GlobalShortcutStatuses,
+    McpClient,
+    McpClientStatus,
+    Settings,
+} from '../domain/settings.types';
 
 /** The settings' runtime boundary: the native backend, or a fixture in browser dev mode. */
 export interface SettingsPort {
     getSettings(): Promise<Settings>;
     agentExecutable(): Promise<string | null>;
+    mcpClientStatus(client: McpClient): Promise<McpClientStatus>;
+    /** Recheck before writing. A manual registration or another server is left alone. */
+    setMcpClient(client: McpClient, installed: boolean): Promise<McpClientStatus>;
     /**
      * Applies the settings at once (the window's theme, the global shortcuts) and stores them. A
      * shortcut the system turns down fails with `shortcut_taken`, one with the other's keys with

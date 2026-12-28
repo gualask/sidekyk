@@ -53,10 +53,18 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     `project_removal.rs`: a project removed or merged with its notes, the notes first;
     `note_references.rs`: the folders holding a file a note names).
   - `search/`: `domain/` (the palette's ranking across projects, files, lists and notes),
-    `application/` (the palette's search). `settings/domain/`.
+    `application/` (the palette's search).
+  - `settings/domain/` owns preferences, shortcuts and MCP registration rules. Its
+    `frontend_settings_contract` test checks view defaults and copy fields in
+    `src/shared/settings/contract.json`. The client actions in
+    `src/modules/settings/domain/mcp-contract.json` load with the settings dialog.
+    To regenerate both files, set
+    `SIDEKYK_UPDATE_SETTINGS_CONTRACT=1` for
+    `cargo test --manifest-path src-tauri/Cargo.toml -p sidekyk-core --lib frontend_settings_contract`.
   - `shared/`: `AppError` and `ErrorPayload` (`{ code, message }`; a new code needs its key in
     `app-error.ts` and both catalogs), `coalesce.rs` (one run in flight, later callers share the
-    next), `threads.rs` (8 at most); `infrastructure/process.rs` (a child within an output size and
+    next), `threads.rs` (8 at most), `mcp.rs` (the server name and stdio flag),
+    `infrastructure/process.rs` (a child within an output size and
     a time, no console window).
 - `src-tauri/` (`sidekyk`), the desktop app, the same modules over Tauri:
   - `bootstrap/`: the composition root, the only place that names both adapters and entry points:
@@ -78,9 +86,12 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     closing into the tray (`window.rs`), the compact window (`compact_window/`: its views opened and
     closed, `stage.rs` where it stands, `frame.rs` its sizes and places, `page.rs` what the page is
     told and paints), one capture at a time (`capture.rs`), the settings in effect
-    (`settings.rs`), what a launch opened or why it failed (`launch.rs`), the update; inside it,
-    `window -> compact_window`, `capture -> compact_window, window`, `settings -> window`.
+    (`settings.rs`), per-client registration locks (`mcp_clients.rs`), what a launch opened
+    or why it failed (`launch.rs`) and the update. Internal dependencies are
+    `window -> compact_window`, `capture -> compact_window, window`, `mcp_clients -> settings`
+    and `settings -> window`.
     `infrastructure/`: `tray.rs`, `global_shortcuts/`, `capture/`,
+    `mcp_clients/` ([user registrations](features/agents-mcp.md#connect-a-client) through client CLIs),
     `window/` (hiding and bringing back the window, a Dock reopen, the platform the page is told);
     it never imports `application` nor `interfaces`: what a tray item, a click or a press does
     comes as a callback from `bootstrap/`. `interfaces/`: the window's, the compact window's,

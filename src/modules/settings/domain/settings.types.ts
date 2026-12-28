@@ -1,5 +1,6 @@
 /**
- * Wire contracts with the Rust backend (`src-tauri/crates/core/src/settings/domain/contracts.rs`).
+ * Wire contracts with the Rust backend (`contracts.rs` and `mcp.rs` in
+ * `src-tauri/crates/core/src/settings/domain/`).
  * Change both sides together.
  */
 
@@ -15,9 +16,14 @@ import type { NoteLines } from '@/shared/notes/note-lines';
 /** The app's colors: a choice of its own, never the system's; dark by default. */
 export type Theme = 'dark' | 'light';
 
+export type McpClient = 'codex' | 'claudeCode';
+
+/** Global registration for this user, independent of access and of any live connection. */
+export type McpClientStatus = 'cliMissing' | 'available' | 'installed' | 'manual' | 'conflict';
+
 /**
- * A global shortcut, from any app: the one that shows and hides Sidekyk, or the one that captures
- * an area of the screen. `keys` is its combination as the backend registers it: modifiers first,
+ * A shortcut from any app for showing Sidekyk, capturing an area or opening a quick note.
+ * `keys` is its combination as the backend registers it: modifiers first,
  * then a `KeyboardEvent.code`, such as `Control+Alt+Space` (see `shortcut-keys.ts`). Kept on Linux,
  * which registers no shortcut of its own.
  */
