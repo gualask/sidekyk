@@ -95,8 +95,8 @@ pub struct RepositorySummary {
     pub truncated: bool,
 }
 
-/// Everything the Changes panel shows of a repository. Its summary is the one
-/// `get_repository_summary` returns, built from the same git output.
+/// A repository's changes, whole. Its summary is the one `get_repository_summary` returns, built
+/// from the same git output.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepositorySnapshot {

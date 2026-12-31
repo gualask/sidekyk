@@ -103,17 +103,29 @@ describe('a note cut at its entities', () => {
         ]);
     });
 
+    it('gives a part of the text alone, its entities by the same index', () => {
+        const lines = 'read a/b.ts\nand c/d.ts too';
+        const found = noteEntities(lines);
+        expect(entityParts(lines, found, { within: { start: 12, end: 22 } })).toEqual([
+            { kind: 'text', start: 12, text: 'and ' },
+            { kind: 'entity', start: 16, text: 'c/d.ts', entity: found[1], index: 1 },
+        ]);
+        expect(entityParts(lines, found, { within: { start: 0, end: 4 } })).toEqual([
+            { kind: 'text', start: 0, text: 'read' },
+        ]);
+    });
+
     it('marks where the `@` being typed is, in the text, at an entity or at the end', () => {
-        expect(entityParts('a @b', [], 2)).toEqual([
+        expect(entityParts('a @b', [], { anchor: 2 })).toEqual([
             { kind: 'text', start: 0, text: 'a ' },
             { kind: 'anchor', start: 2 },
             { kind: 'text', start: 2, text: '@b' },
         ]);
-        expect(entityParts(text, entities, 4).slice(1, 3)).toEqual([
+        expect(entityParts(text, entities, { anchor: 4 }).slice(1, 3)).toEqual([
             { kind: 'anchor', start: 4 },
             { kind: 'entity', start: 4, text: '@a.ts', entity: entities[0], index: 0 },
         ]);
-        expect(entityParts('a ', [], 2).at(-1)).toEqual({ kind: 'anchor', start: 2 });
+        expect(entityParts('a ', [], { anchor: 2 }).at(-1)).toEqual({ kind: 'anchor', start: 2 });
     });
 });
 

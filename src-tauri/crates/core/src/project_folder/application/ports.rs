@@ -8,10 +8,10 @@ use super::reader::Folders;
 use crate::project_folder::domain::FolderInfo;
 
 /// Whether a call may start the machine holding a folder: "a distro starts only when asked: one
-/// rule for every way in" (`docs/features/wsl.md`). The reads of the repository opened, a
+/// rule for every way in" (`docs/features/wsl.md`). The reads of the folder opened, a
 /// project's Start button and a note's copy may; the projects' rows, the searches, the images and
-/// the folders holding a file never do, and fail `distro_stopped` instead. Each read decides it
-/// once, in `reads.rs`.
+/// the folders holding a file never do, and fail `distro_stopped` instead. Every read of a folder
+/// decides it in `reads.rs`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Start {
     May,

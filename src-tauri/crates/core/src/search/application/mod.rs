@@ -3,7 +3,7 @@
 
 use crate::notes::application::project_book;
 use crate::notes::domain::{Book, NotesStorage, NotesStore};
-use crate::project_folder::application::ports::Start;
+use crate::project_folder::application::reads::Reads;
 use crate::projects::application::Projects;
 use crate::search::domain::{
     self as search, search_every_book, search_notes, SearchRequest, SearchResults,
@@ -26,8 +26,7 @@ pub fn search(
     let query = request.query.as_str();
     let files_of = |id: &str| {
         let (_, folder) = on_screen.as_ref().filter(|(p, _)| p.id == id)?;
-        let on = projects.reader(&folder.id, Start::Never).ok()?;
-        on.reader.search_files(&on.info, query)
+        Reads(projects).search_files(&folder.id, query).ok()
     };
     let notes_of = |id: &str| {
         let project = list.find(id).ok()?;

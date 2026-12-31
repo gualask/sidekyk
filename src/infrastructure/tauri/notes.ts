@@ -58,7 +58,7 @@ function onImageDrop(listener: (drop: ImageDrop) => void): () => void {
 
 let page: Promise<string> | undefined;
 
-/** Native notes adapter: the commands in `src-tauri/src/notes/interfaces/`. */
+/** Native notes adapter; where each command is: `src-tauri/src/bootstrap/commands.rs`. */
 export const tauriNotes: NotesPort = {
     onNotesChanged: (listener) => onTauriEvent<string[]>('notes-changed', listener),
     beginEdit: async (book, id) => {
@@ -72,8 +72,9 @@ export const tauriNotes: NotesPort = {
     getNotes: (book) => invoke('get_notes', { book }),
     addNote: (book, list, text) => invoke('add_note', { book, list, text }),
     setNoteText: (book, id, text) => invoke('set_note_text', { book, id, text }),
-    setNoteDone: (book, id, done) => invoke('set_note_done', { book, id, done }),
-    placeNote: (book, id, list, index) => invoke('place_note', { book, id, list, index }),
+    setNoteStatus: (book, id, status, since) =>
+        invoke('set_note_status', { book, id, status, since }),
+    placeNote: (book, id, list, after) => invoke('place_note', { book, id, list, after }),
     restoreNote: (book, note) => invoke('restore_note', { book, note }),
     deleteNote: (book, id) => invoke('delete_note', { book, id }),
     moveNote: (from, id, to, list) => invoke('move_note', { from, id, to, list }),
@@ -87,10 +88,11 @@ export const tauriNotes: NotesPort = {
     openList: (book, id) => invoke('open_note_list', { book, id }),
     countNotes: (book) => invoke('count_notes', { book }),
     exportNotes: (projectId) => invoke('export_notes', { projectId }),
-    // the bytes cross raw, as the body; the book and the target as headers (`notes.rs`, `pasted`)
+    // the bytes cross raw, as the body; the book and the target as headers (`pasted` in
+    // `notes/interfaces/images.rs`)
     addImage: (book, target, bytes) =>
         invoke('add_note_image', bytes, {
-            headers: { 'x-book': encodeURIComponent(book), 'x-target': JSON.stringify(target) },
+            headers: { 'x-book': book, 'x-target': JSON.stringify(target) },
         }),
     // `mark_note_image`: the marking, then the PNG drawn with its marks, none without
     markImage: (book, id, image, marks, drawn) =>
@@ -104,10 +106,9 @@ export const tauriNotes: NotesPort = {
                 type: 'image/png',
             },
         ),
-    // `notes/interfaces/image_scheme.rs`: the book and the file encoded whole, the book once
-    // before (an older id is a path)
+    // `notes/interfaces/image_scheme.rs`: the book and the file encoded whole
     imageUrl: (book, image, thumb) =>
-        convertFileSrc(`${encodeURIComponent(book)}/${imageFile(image, thumb)}`, 'note-image'),
+        convertFileSrc(`${book}/${imageFile(image, thumb)}`, 'note-image'),
     onImageDrop,
     // `capture/`
     canCapture: () => invoke('can_capture'),

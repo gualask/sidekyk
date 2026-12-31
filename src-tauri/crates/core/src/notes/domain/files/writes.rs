@@ -2,7 +2,7 @@
 
 use super::{note_file, LISTS_FILE, STATE_FILE};
 use crate::notes::domain::book::{NoteBook, Touched};
-use crate::notes::domain::contracts::{StoredLists, StoredNote, StoredState, STORED_VERSION};
+use crate::notes::domain::contracts::{StoredLists, StoredState};
 use crate::notes::domain::ports::NotesStorage;
 
 pub(in crate::notes::domain) fn write_json(
@@ -28,7 +28,6 @@ pub(in crate::notes::domain) fn write_touched(
             folder,
             LISTS_FILE,
             &StoredLists {
-                version: STORED_VERSION,
                 lists: notes.lists.clone(),
             },
         ),
@@ -37,8 +36,7 @@ pub(in crate::notes::domain) fn write_touched(
             folder,
             STATE_FILE,
             &StoredState {
-                version: STORED_VERSION,
-                open_list: Some(notes.open_list.clone()),
+                open_list: notes.open_list.clone(),
             },
         ),
     }
@@ -52,15 +50,7 @@ fn write_note(
     id: &str,
 ) -> anyhow::Result<()> {
     match notes.note(id) {
-        Some(note) => write_json(
-            storage,
-            folder,
-            &note_file(id),
-            &StoredNote {
-                version: STORED_VERSION,
-                note: note.clone(),
-            },
-        ),
+        Some(note) => write_json(storage, folder, &note_file(id), note),
         None => storage.remove(folder, &note_file(id)),
     }
 }

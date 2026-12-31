@@ -28,11 +28,13 @@ fn endpoint(profile: &str, create: bool) -> io::Result<PathBuf> {
     Ok(dir.join("notes.sock"))
 }
 
+/// Refuses who is not this user, and who left before it could be told: macOS no longer says who
+/// they were.
 fn checked(stream: UnixStream) -> io::Result<UnixStream> {
-    if stream.peer_cred()?.uid() != uid() {
-        return Err(ErrorKind::PermissionDenied.into());
+    match stream.peer_cred() {
+        Ok(peer) if peer.uid() == uid() => Ok(stream),
+        _ => Err(ErrorKind::PermissionDenied.into()),
     }
-    Ok(stream)
 }
 
 pub(super) async fn connect(profile: &str) -> io::Result<UnixStream> {
@@ -64,5 +66,7 @@ impl Listener {
 impl Drop for Listener {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.1);
+        // its folder, made for it alone
+        let _ = self.1.parent().map(fs::remove_dir);
     }
 }

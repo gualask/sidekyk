@@ -1,9 +1,12 @@
-//! The store's changes to a book's notes: adding, editing, placing, deleting and moving them.
+//! The store's changes to a book's notes: adding, editing, placing, deleting and moving them,
+//! giving them a status.
 
 use super::lists::new_list_id;
 use super::{now, project_only, NotesStore};
 use crate::notes::domain::book::{NoteBook, Touched};
-use crate::notes::domain::contracts::{Book, ImageTarget, ListTarget, MovedNote, Note};
+use crate::notes::domain::contracts::{
+    Book, ImageTarget, ListTarget, MovedNote, Note, NoteStatus, Place,
+};
 use crate::notes::domain::ports::NotesStorage;
 use crate::shared::id::new_id_unused;
 
@@ -44,28 +47,9 @@ impl NotesStore {
         list: &str,
         text: String,
     ) -> anyhow::Result<Note> {
-        self.create(storage, book, list, text, || Ok(()), |_, note| note)
-    }
-
-    pub(super) fn create<R>(
-        &self,
-        storage: &dyn NotesStorage,
-        book: &Book,
-        list: &str,
-        text: String,
-        check: impl FnOnce() -> anyhow::Result<()>,
-        saved: impl FnOnce(&mut super::KeptBook, Note) -> R,
-    ) -> anyhow::Result<R> {
-        self.commit(
-            storage,
-            book,
-            |kept| {
-                check()?;
-                let notes = &mut kept.notes;
-                notes.add(new_note_id(notes), list, text, now())
-            },
-            saved,
-        )
+        self.change(storage, book, |notes| {
+            notes.add(new_note_id(notes), list, text, now())
+        })
     }
 
     pub fn set_note_text(
@@ -78,50 +62,34 @@ impl NotesStore {
         self.change(storage, book, |notes| notes.set_text(id, text, now()))
     }
 
-    pub fn set_note_done(
+    /// Gives a note a status begun now, or at `since`, the start it had, when an undo gives it back.
+    pub fn set_note_status(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
         id: &str,
-        done: bool,
+        status: NoteStatus,
+        since: Option<u64>,
     ) -> anyhow::Result<Note> {
-        self.complete(storage, book, id, done, |_| Ok(()), |_, note, _| note)
+        anyhow::ensure!(book.has_statuses(), "the Inbox has no statuses");
+        self.change(storage, book, |notes| {
+            notes.set_status(id, status, since.unwrap_or_else(now))
+        })
     }
 
-    pub(super) fn complete<R>(
-        &self,
-        storage: &dyn NotesStorage,
-        book: &Book,
-        id: &str,
-        done: bool,
-        check: impl FnOnce(&mut super::KeptBook) -> anyhow::Result<()>,
-        saved: impl FnOnce(&mut super::KeptBook, Note, bool) -> R,
-    ) -> anyhow::Result<R> {
-        anyhow::ensure!(book.has_done(), "the Inbox has no done");
-        self.commit(
-            storage,
-            book,
-            |kept| {
-                check(kept)?;
-                let (note, touched) = kept.notes.set_done(id, done, now())?;
-                Ok(((note, !touched.is_empty()), touched))
-            },
-            |kept, (note, changed)| saved(kept, note, changed),
-        )
-    }
-
-    /// Moves a note to `index` among the open notes of `list`; the notes whose place changed come
-    /// back.
+    /// Puts a note in `list` right after its note `after`, or on top; the notes whose place
+    /// changed come back.
     pub fn place_note(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
         id: &str,
         list: &str,
-        index: usize,
+        after: Option<&str>,
     ) -> anyhow::Result<Vec<Note>> {
         project_only(book, "order")?;
-        self.change(storage, book, |notes| notes.place(id, list, index))
+        let place = after.map_or(Place::Top, |after| Place::After(after.into()));
+        self.change(storage, book, |notes| notes.place(id, list, &place))
     }
 
     pub fn restore_note(
@@ -143,7 +111,7 @@ impl NotesStore {
     }
 
     /// Moves a note to another book, or to another list of its own, keeping its id: on top of
-    /// the list's open notes. A done note stays done, but in the Inbox, which has no done.
+    /// the list. It keeps its status, but in the Inbox, which has none.
     pub fn move_note(
         &self,
         storage: &dyn NotesStorage,
@@ -157,14 +125,13 @@ impl NotesStore {
         }
         let note = if from.key() == to.key() {
             self.change(storage, from, |notes| {
-                let note = notes.find(id)?.clone();
-                notes.receive(note, list, new_list_id(notes), to.has_done())
+                let note = entering(notes.find(id)?, to);
+                notes.receive(note, list, new_list_id(notes))
             })?
         } else {
             self.exchange(storage, from, to, |giving, taking| {
-                let note = giving.find(id)?.clone();
-                let new_list = new_list_id(taking);
-                let (note, took) = taking.receive(note, list, new_list, to.has_done())?;
+                let note = entering(giving.find(id)?, to);
+                let (note, took) = taking.receive(note, list, new_list_id(taking))?;
                 Ok((note, giving.take_out(id), took))
             })?
         };
@@ -185,15 +152,24 @@ impl NotesStore {
     ) -> anyhow::Result<Note> {
         if at.key() == home.key() {
             return self.change(storage, home, |notes| {
-                notes.restore(notes.sent_back(original, at.has_done()))
+                notes.restore(notes.sent_back(original, at.has_statuses()))
             });
         }
         let id = original.id.clone();
         self.exchange(storage, at, home, |giving, taking| {
-            let (note, took) = taking.restore(giving.sent_back(original, at.has_done()))?;
+            let (note, took) = taking.restore(giving.sent_back(original, at.has_statuses()))?;
             Ok((note, giving.take_out(&id), took))
         })
     }
+}
+
+/// A copy of `note` as it goes into `to`: in a book without statuses to do, as one written there.
+fn entering(note: &Note, to: &Book) -> Note {
+    let mut note = note.clone();
+    if !to.has_statuses() {
+        note.set_status(NoteStatus::Todo, now());
+    }
+    note
 }
 
 #[cfg(test)]
@@ -202,7 +178,7 @@ mod tests {
 
     use super::super::tests::*;
     use super::*;
-    use crate::notes::domain::INBOX_BOOK;
+    use crate::notes::domain::{done_at, INBOX_BOOK};
     use crate::shared::error::{user_facing_code, UserFacingErrorCode};
     use crate::shared::id::new_id;
 
@@ -215,21 +191,21 @@ mod tests {
             .add_note(&storage, &shop(), &general, "a".into())
             .unwrap();
         store
-            .set_note_done(&storage, &shop(), &note.id, true)
+            .set_note_status(&storage, &shop(), &note.id, NoteStatus::Done, None)
             .unwrap();
         let inbox = store.notes(&storage, &Book::Inbox).unwrap().open_list;
         store
             .add_note(&storage, &Book::Inbox, &inbox, "b".into())
             .unwrap();
 
-        // into the Inbox a done note opens again, on top
+        // into the Inbox a note leaves its status, on top
         let moved = store
             .move_note(&storage, &shop(), &note.id, &Book::Inbox, ListTarget::Open)
             .unwrap();
         assert_eq!(moved.to, INBOX_BOOK);
         assert_eq!(
-            (moved.note.id.as_str(), moved.note.done),
-            (note.id.as_str(), None)
+            (moved.note.id.as_str(), moved.note.status),
+            (note.id.as_str(), NoteStatus::Todo)
         );
         assert_eq!(texts(&store, &storage, &Book::Inbox, &inbox), ["a", "b"]);
         assert!(store.notes(&storage, &shop()).unwrap().notes.is_empty());
@@ -245,15 +221,19 @@ mod tests {
         assert_eq!(texts(&store, &storage, &docs(), &ideas), ["a"]);
         assert_eq!(texts(&store, &storage, &Book::Inbox, &inbox), ["b"]);
 
-        // a done note stays done between projects
-        store
-            .set_note_done(&storage, &docs(), &note.id, true)
+        // between projects it keeps it
+        let there = store
+            .set_note_status(&storage, &docs(), &note.id, NoteStatus::ToConfirm, None)
             .unwrap();
         let moved = store
             .move_note(&storage, &docs(), &note.id, &shop(), ListTarget::Open)
             .unwrap();
-        assert!(moved.note.done.is_some());
-        assert_eq!(moved.note.list, general);
+        let expected = Note {
+            list: general.clone(),
+            position: moved.note.position,
+            ..there
+        };
+        assert_eq!(moved.note, expected);
 
         // as read from the files
         let fresh = NotesStore::default();
@@ -346,6 +326,27 @@ mod tests {
     }
 
     #[test]
+    fn a_status_given_back_has_the_start_it_had() {
+        let storage = MemoryStorage::default();
+        let store = NotesStore::default();
+        let general = store.notes(&storage, &shop()).unwrap().open_list;
+        let id = store
+            .add_note(&storage, &shop(), &general, "a".into())
+            .unwrap()
+            .id;
+        let set = |status, since| {
+            store
+                .set_note_status(&storage, &shop(), &id, status, since)
+                .unwrap()
+        };
+        let started = set(NoteStatus::InProgress, Some(5));
+        let done = set(NoteStatus::Done, None);
+        assert_eq!(done, done_at(started.clone(), done.since));
+        assert!(done.since > started.since);
+        assert_eq!(set(started.status, Some(started.since)), started);
+    }
+
+    #[test]
     fn an_undone_move_keeps_what_was_written_since() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
@@ -354,8 +355,10 @@ mod tests {
             .add_note(&storage, &shop(), &general, "a".into())
             .unwrap()
             .id;
-        // the Inbox opens it: it goes back done
-        let was = store.set_note_done(&storage, &shop(), &id, true).unwrap();
+        // the Inbox takes its status away: it goes back with it
+        let was = store
+            .set_note_status(&storage, &shop(), &id, NoteStatus::InProgress, Some(5))
+            .unwrap();
         let release = ListTarget::New {
             name: "Release".into(),
         };

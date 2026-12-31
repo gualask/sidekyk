@@ -158,7 +158,7 @@ export function useActivateProject() {
     );
 }
 
-/** Forgets a project; its repository is left as it is. A failure is a toast. */
+/** Forgets a project; its folders are left as they are. A failure is a toast. */
 export function useRemoveProject() {
     const port = useProjectsPort();
     const queryClient = useQueryClient();

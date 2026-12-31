@@ -53,26 +53,28 @@ interface PaletteProps {
  */
 export function CommandPalette({
     open,
-    onOpenChange,
+    onClose,
     actions,
     ...palette
 }: PaletteProps & {
     open: boolean;
-    onOpenChange: (open: boolean) => void;
+    onClose: () => void;
     actions: PaletteActions;
 }) {
     const { t } = useTranslation();
     return (
         <PickerDialog
             open={open}
-            onOpenChange={onOpenChange}
+            onOpenChange={(next) => {
+                if (!next) onClose();
+            }}
             label={t('palette.label')}
             width="w-[min(680px,calc(100vw-32px))]"
         >
             <Palette
                 {...palette}
                 onOpen={(item) => {
-                    onOpenChange(false);
+                    onClose();
                     openItem(actions, item);
                 }}
             />

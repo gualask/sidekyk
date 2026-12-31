@@ -46,7 +46,7 @@ Level 0, all projects: the projects' column on the left, the selected row's note
   a row is always the selection's, its ring after a first key (`ui-conventions.md`).
 - Week of commits (`get_commit_activity`): `git log --since=@<local midnight 6 days ago>
   --no-merges --shortstat -n 501 HEAD`, `LC_ALL=C`, at most 500 commits and 256 KiB, summed by
-  local day in the frontend (`activityDays`). Keyed by HEAD and first day, outside the repository's
+  local day in the frontend (`activityDays`). Keyed by HEAD and first day, outside the folder's
   keys: changes on disk leave it alone. 80 ms here (68 commits), 0.5 s on a 4,366-file Rust repository (129). The
   line (`domain/history/sparkline.ts`) is a monotone cubic (Steffen's): never under the baseline nor past
   the busiest day.

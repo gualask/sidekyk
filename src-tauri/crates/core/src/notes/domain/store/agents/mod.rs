@@ -1,11 +1,13 @@
 //! Operations on one project book. No client can supply a file name or ask for an original.
+mod changes;
 mod pages;
 
 use std::collections::{hash_map::RandomState, HashMap};
 use std::hash::BuildHasher;
 
-use super::{Book, KeptBook, Note, NotesStorage, NotesStore, Touched};
+use super::{now, Book, KeptBook, Note, NotesStorage, NotesStore, Touched};
 use crate::notes::domain::agents::{Failure, Operation, Outcome, Reply, Size, MAX_IMAGE};
+use crate::notes::domain::book::MAX_NOTE_BYTES;
 use crate::notes::domain::images::{image_file, thumb_file};
 use crate::notes::domain::ImageKind;
 use crate::shared::error::{user_facing_code, ReadLimitExceeded, UserFacingErrorCode};
@@ -38,27 +40,14 @@ impl Versions {
     }
 }
 
-fn saved(kept: &mut KeptBook, note: Note, changed: bool) -> (Reply, bool) {
-    let revision = kept
-        .versions
-        .get_or_insert_with(Default::default)
-        .revision(&note.id);
-    let result =
-        serde_json::json!({"id": note.id, "done": note.done.is_some(), "revision":revision});
-    (Reply::Text(result.to_string()), changed)
-}
-
+/// Why a change or a reading failed: the reason it gives, else the files.
 fn failure(error: anyhow::Error) -> Failure {
-    if let Some(reason) = error.downcast_ref::<Failure>() {
-        return *reason;
+    if user_facing_code(&error) == Some(UserFacingErrorCode::NoteTooLong) {
+        return Failure::invalid(format!(
+            "a card holds at most {MAX_NOTE_BYTES} bytes of text"
+        ));
     }
-    match user_facing_code(&error) {
-        Some(UserFacingErrorCode::NoteTooLong) => Failure::Invalid,
-        Some(UserFacingErrorCode::NoteMissing | UserFacingErrorCode::NoteListMissing) => {
-            Failure::Missing
-        }
-        _ => Failure::Storage,
-    }
+    error.downcast().unwrap_or(Failure::Storage)
 }
 
 fn active(cancelled: &dyn Fn() -> bool) -> Result<(), Failure> {
@@ -102,90 +91,43 @@ impl NotesStore {
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
-        project_id: &str,
         operation: Operation,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(Reply, bool), Failure> {
         active(cancelled)?;
         match operation {
-            Operation::CreateTodo { list_id, text } => {
-                if text.trim().is_empty() {
-                    return Err(Failure::Invalid);
-                }
-                self.create(
-                    storage,
-                    book,
-                    &list_id,
-                    text,
-                    || Ok(active(cancelled)?),
-                    |kept, note| saved(kept, note, true),
-                )
-                .map_err(failure)
-            }
-            Operation::SetTodoDone { id, done, revision } => self
-                .complete(
-                    storage,
-                    book,
-                    &id,
-                    done,
-                    |kept| {
-                        self.check_edit(kept, book, &id, &revision)?;
-                        Ok(active(cancelled)?)
-                    },
-                    saved,
-                )
-                .map_err(failure),
-            Operation::GetImage { id, image_id, size } => {
-                let image = self.displayed(storage, book, &id, &image_id, size, cancelled)?;
+            Operation::CreateTodos(new) => self.create_todos(storage, book, new, cancelled),
+            Operation::UpdateTodos(changes) => self.update_todos(storage, book, changes, cancelled),
+            Operation::GetImage {
+                todo_id,
+                image_id,
+                size,
+            } => {
+                let image = self.displayed(storage, book, &todo_id, &image_id, size, cancelled)?;
                 Ok((image, false))
             }
             read => {
-                let page = self.page(storage, book, project_id, read, cancelled)?;
+                let page = self.page(storage, book, read, cancelled)?;
                 Ok((page, false))
             }
         }
-    }
-
-    fn check_edit(
-        &self,
-        kept: &KeptBook,
-        book: &Book,
-        id: &str,
-        revision: &str,
-    ) -> anyhow::Result<()> {
-        kept.notes.find(id)?;
-        if lock(&self.edits)
-            .values()
-            .any(|(b, n)| b == book.key() && n == id)
-        {
-            return Err(Failure::Editing.into());
-        }
-        if kept
-            .versions
-            .as_ref()
-            .is_none_or(|v| v.revision(id) != revision)
-        {
-            return Err(Failure::Conflict.into());
-        }
-        Ok(())
     }
 
     fn page(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
-        project_id: &str,
         read: Operation,
         cancelled: &dyn Fn() -> bool,
     ) -> Outcome {
-        let Book::Project { name, .. } = book else {
+        let Book::Project { id, name } = book else {
             return Err(Failure::Unavailable);
         };
         let mut books = lock(&self.books);
         active(cancelled)?;
         let kept = self.kept_book(&mut books, storage, book).map_err(failure)?;
         let versions = kept.versions.get_or_insert_with(Default::default);
-        pages::read(&kept.notes, versions, project_id, name, read, cancelled)
+        pages::read(&kept.notes, versions, id, name, read, cancelled)
     }
 
     fn displayed(
@@ -209,12 +151,9 @@ impl NotesStore {
                     Failure::Storage
                 }
             })?
-            .ok_or(Failure::Missing)?;
-        if bytes.len() > MAX_IMAGE {
-            return Err(Failure::TooLarge);
-        }
+            .ok_or_else(|| Failure::Missing(image_id.into()))?;
         if attachment()? != found {
-            return Err(Failure::Missing);
+            return Err(Failure::Missing(image_id.into()));
         }
         Ok(Reply::Image(found.2, bytes))
     }
@@ -229,12 +168,11 @@ impl NotesStore {
     ) -> Result<(String, String, ImageKind), Failure> {
         let mut books = lock(&self.books);
         let kept = self.kept_book(&mut books, storage, book).map_err(failure)?;
-        let image = kept
-            .notes
-            .note(id)
-            .and_then(|n| n.images.iter().find(|i| i.id == image_id))
-            .ok_or(Failure::Missing)?;
-        let folder = kept.folder.clone().ok_or(Failure::Missing)?;
+        let missing = |id: &str| Failure::Missing(id.into());
+        let note = kept.notes.note(id).ok_or_else(|| missing(id))?;
+        let image = note.images.iter().find(|i| i.id == image_id);
+        let image = image.ok_or_else(|| missing(image_id))?;
+        let folder = kept.folder.clone().ok_or_else(|| missing(image_id))?;
         match size {
             Size::Full if image.bytes > MAX_IMAGE as u64 => Err(Failure::TooLarge),
             Size::Full => Ok((folder, image_file(image), image.kind)),

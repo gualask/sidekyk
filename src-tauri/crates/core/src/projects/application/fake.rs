@@ -1,5 +1,5 @@
 //! Fakes for the tests of the application service: a machine that reads nothing, recording what
-//! it is told to watch and keep and what it is told of the window; notes kept in memory.
+//! it is told to watch and keep and what it is told of the window; a project list kept in memory.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -126,8 +126,8 @@ impl Folders for Told {
     fn retain(&self, roots: &[String]) {
         lock(&self.retained).push(roots.to_vec());
     }
-    fn watch(&self, repository: Option<&FolderInfo>, _: OnChange) {
-        lock(&self.watched).push(repository.map(|r| r.root.clone()));
+    fn watch(&self, folder: Option<&FolderInfo>, _: OnChange) {
+        lock(&self.watched).push(folder.map(|r| r.root.clone()));
     }
     fn set_visible(&self, visible: bool) -> Option<String> {
         if visible {

@@ -5,7 +5,6 @@ use crate::notes::interfaces::access::{notes, ports, with_notes, with_store};
 use crate::shared::interfaces::raw::json_line;
 use sidekyk_core::notes::domain::{as_png, given_images, prepare, ImageTarget, Mark, Note};
 use sidekyk_core::shared::error::AppError;
-use sidekyk_core::shared::url::percent_decoded;
 
 #[tauri::command]
 /// Adds the image files dropped on a note, or on the field that writes a new one: all of them, or
@@ -25,8 +24,8 @@ pub(crate) async fn add_note_image_files(
 }
 
 #[tauri::command]
-/// Adds an image pasted: its bytes are the request's body, so they cross as they are; the book
-/// (percent-encoded) and the target are its headers.
+/// Adds an image pasted: its bytes are the request's body, so they cross as they are; the book and
+/// the target are its headers.
 pub(crate) async fn add_note_image(
     app: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,
@@ -50,7 +49,7 @@ fn pasted(request: &tauri::ipc::Request<'_>) -> anyhow::Result<(String, ImageTar
             .and_then(|value| value.to_str().ok())
             .ok_or_else(|| anyhow::anyhow!("no {name} header"))
     };
-    let book = percent_decoded(header("x-book")?);
+    let book = header("x-book")?.to_string();
     let target = serde_json::from_str(header("x-target")?)?;
     Ok((book, target, bytes.clone()))
 }

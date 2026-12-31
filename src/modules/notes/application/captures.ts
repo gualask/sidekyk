@@ -1,6 +1,7 @@
-import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useEffectEvent } from 'react';
 import { type Translator, useTranslation } from '@/shared/i18n';
+import { sessionValue, useSessionState } from '@/shared/ui/session-state';
 import { errorToast, type ToastRequest, useShowToast } from '@/shared/ui/toasts';
 import {
     type CaptureDraft,
@@ -23,15 +24,17 @@ import type {
     Note,
     ProjectNotes,
 } from '../domain/notes.types';
-import { bookChanges } from './note-actions/book-changes';
+import { type BookChanges, bookChanges } from './note-actions/book-changes';
+import { listFor } from './note-actions/list-actions';
 import { type NotesPort, useNotesPort } from './notes.port';
-import { notesKey, notesQuery } from './notes.queries';
+import { notesQuery } from './notes.queries';
 
 const canCaptureKey = ['can-capture'] as const;
 /** The capture window's draft, while it is open: kept apart from any view, as captures add to it. */
-const draftKey = ['capture-draft'] as const;
+const DRAFT_KEY = 'capture-draft';
+const heldDraft = sessionValue<CaptureDraft | null>(DRAFT_KEY, null);
 /** The place last chosen for a capture, for the session. */
-const lastPlaceKey = ['capture-last-place'] as const;
+const lastPlace = sessionValue<CapturePlace | null>('capture-last-place', null);
 
 /** Whether this system captures, read once: false until the backend answers. */
 export function useCanCapture(): boolean {
@@ -45,39 +48,26 @@ export function useCanCapture(): boolean {
     );
 }
 
-/** A value held for the session in the cache, never fetched. */
-function useHeld<T>(key: readonly string[]): T | null {
-    return (
-        useQuery<T | null>({
-            queryKey: key,
-            queryFn: () => null,
-            initialData: null,
-            staleTime: Number.POSITIVE_INFINITY,
-            gcTime: Number.POSITIVE_INFINITY,
-        }).data ?? null
-    );
+/** Changes the draft, if one is held. */
+function updateDraft(change: (draft: CaptureDraft) => CaptureDraft) {
+    heldDraft.set((held) => (held ? change(held) : held));
+}
+
+/** Ends the draft: as it was by then, the crops that joined it a moment before included. */
+function endDraft(): CaptureDraft | null {
+    const held = heldDraft.read();
+    heldDraft.set(null);
+    return held;
 }
 
 /**
- * The capture window's draft, and what changes or ends it. `end` gives back the draft as it was
- * at its end, crops that joined it a moment before included, for them to be let go.
+ * The capture window's draft, and what changes or ends it; the crops of one ended are to be let go.
+ * A change shows at once, never a moment later: React would put the text back meanwhile in the
+ * field it is typed in, the caret at its end and a composition cut.
  */
 export function useCaptureDraft() {
-    const client = useQueryClient();
-    const draft = useHeld<CaptureDraft>(draftKey);
-    const update = useCallback(
-        (change: (draft: CaptureDraft) => CaptureDraft) =>
-            client.setQueryData<CaptureDraft | null>(draftKey, (held) =>
-                held ? change(held) : held,
-            ),
-        [client],
-    );
-    const end = useCallback((): CaptureDraft | null => {
-        const held = client.getQueryData<CaptureDraft | null>(draftKey) ?? null;
-        client.setQueryData(draftKey, null);
-        return held;
-    }, [client]);
-    return { draft, update, end };
+    const [draft] = useSessionState<CaptureDraft | null>(DRAFT_KEY, null);
+    return { draft, update: updateDraft, end: endDraft };
 }
 
 /**
@@ -103,30 +93,24 @@ export function useCaptures(onScreen: () => string | null) {
         }
         const { crop, width, height, into } = event;
         const taken: Crop = { crop, width, height };
-        const held = client.getQueryData<CaptureDraft | null>(draftKey);
-        if (held) {
-            client.setQueryData(draftKey, withCrop(held, taken));
+        if (heldDraft.read()) {
+            updateDraft((held) => withCrop(held, taken));
             return;
         }
-        const last = client.getQueryData<CapturePlace | null>(lastPlaceKey) ?? null;
-        const destination = initialDestination(into, last, onScreen());
+        const destination = initialDestination(into, lastPlace.read(), onScreen());
         try {
-            const note =
-                destination.kind === 'note'
-                    ? findNote(await bookNotes(client, port, destination.book), destination.note)
-                    : null;
-            client.setQueryData(draftKey, newDraft(destination, note, taken));
+            let note: Note | null = null;
+            if (destination.kind === 'note') {
+                const notes = await client.fetchQuery(notesQuery(port, destination.book));
+                note = findNote(notes, destination.note);
+            }
+            heldDraft.set(newDraft(destination, note, taken));
         } catch (error) {
             void port.dropCrops([crop]).catch(() => undefined);
             showToast(errorToast(t('notes.captureFailed'), error, i18n));
         }
     });
     useEffect(() => port.onCapture((event) => void told(event)), [port]);
-}
-
-/** A book's notes, from the cache, else read and cached. */
-function bookNotes(client: QueryClient, port: NotesPort, book: string): Promise<ProjectNotes> {
-    return client.fetchQuery(notesQuery(port, book));
 }
 
 function findNote(notes: ProjectNotes, id: string): Note {
@@ -161,9 +145,9 @@ export type CaptureWhere =
     { kind: 'new'; book: string; list: ListTarget } | { kind: 'note'; book: string; note: string };
 
 /**
- * Writes a draft's note: the marks drawn over each image marked, then, among the book's changes
- * (`bookChanges`), its list made first when new and the note in one step; the place kept as the
- * last one chosen (not a note's), the crops gone. The note written, or null when it failed (a
+ * Writes a draft's note: the marks drawn over each image marked, its list found or made
+ * (`listFor`), then the note in one step among the book's changes (`bookChanges`); the place kept as
+ * the last one chosen (not a note's), the crops gone. The note written, or null when it failed (a
  * toast says why, the draft and its crops stay).
  */
 export function useWriteCapture(draw: DrawMarks) {
@@ -182,19 +166,16 @@ export function useWriteCapture(draw: DrawMarks) {
                 showToast(errorToast(failed, error, i18n));
                 return null;
             }
-            const { send, update } = bookChanges({ book, port, client, showToast, i18n });
-            const note = await send(
+            const changes = bookChanges({ book, port, client, showToast, i18n });
+            const target = await imageTarget(changes, where);
+            if (!target) return null;
+            const note = await changes.send(
                 failed,
-                async () => {
-                    const target = await imageTarget(client, port, where);
-                    return port.writeCapture({ book, target, text: draftText(draft), images });
-                },
-                (written) => update((notes) => withNotes(notes, [written])),
+                () => port.writeCapture({ book, target, text: draftText(draft), images }),
+                (written) => changes.update((notes) => withNotes(notes, [written])),
             );
             if (!note) return null;
-            if (where.kind === 'new') {
-                client.setQueryData<CapturePlace>(lastPlaceKey, { book, list: note.list });
-            }
+            if (where.kind === 'new') lastPlace.set({ book, list: note.list });
             return note;
         },
         [client, port, draw, showToast, i18n],
@@ -212,21 +193,11 @@ export function useDropCrops() {
     );
 }
 
-/** The note the images go to: a note there, or a new one on a list (made first when new). */
-async function imageTarget(
-    client: QueryClient,
-    port: NotesPort,
-    where: CaptureWhere,
-): Promise<ImageTarget> {
+/** The note the images go to: a note there, or a new one on a list; null without its list. */
+async function imageTarget(changes: BookChanges, where: CaptureWhere): Promise<ImageTarget | null> {
     if (where.kind === 'note') return { kind: 'note', id: where.note };
-    const { book, list } = where;
-    if (list.kind === 'list') return { kind: 'new', list: list.id };
-    if (list.kind === 'open') {
-        return { kind: 'new', list: (await bookNotes(client, port, book)).openList };
-    }
-    const made = await port.addList(book, list.name);
-    await client.invalidateQueries({ queryKey: notesKey(book), exact: true });
-    return { kind: 'new', list: made.id };
+    const list = await listFor(changes, where.list);
+    return list === undefined ? null : { kind: 'new', list };
 }
 
 /** The draft's images to write, each marked one with its PNG drawn over the image under it. */

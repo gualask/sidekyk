@@ -1,6 +1,6 @@
 //! The helper installed and started on a Linux machine the app reaches only by starting processes
 //! there: a WSL distro (`wsl.exe`), or a container (`docker exec`), as the container fixture is
-//! (`docs/features/wsl.md`).
+//! (`docs/features/wsl-helper.md`).
 
 use std::hash::{DefaultHasher, Hasher};
 use std::path::{Path, PathBuf};
@@ -20,12 +20,18 @@ const HELPER_PREFIX: &str = "sidekyk-agent-";
 /// The machine may start first (a stopped WSL distro) before it runs anything.
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_OUTPUT: usize = 64 * 1024;
-const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Writes the helper read from stdin, under a temporary name first (`.<name>.<pid>`, as
-/// `is_helper_file` knows it), so a copy cut short is never taken for the helper. `$1` the folder, `$2` the helper's
-/// name.
-const STREAM: &str = r#"set -e; mkdir -p "$1"; tmp="$1/.$2.$$"; cat > "$tmp"; chmod 755 "$tmp"; mv -f "$tmp" "$1/$2""#;
+/// The script that installs the helper: `$1` the folder, `$2` the helper's name. `bring` writes its
+/// bytes to `$tmp`, a temporary name (`.<name>.<pid>`, as `is_helper_file` knows it), so a copy cut
+/// short is never taken for the helper.
+fn install_script(bring: &str) -> String {
+    format!(
+        r#"set -e; mkdir -p "$1"; tmp="$1/.$2.$$"; {bring}; chmod 755 "$tmp"; mv -f "$tmp" "$1/$2""#
+    )
+}
+
+/// Brings the helper from stdin.
+const FROM_STDIN: &str = r#"cat > "$tmp""#;
 
 /// A Linux machine the app reaches by starting a process there.
 pub trait LinuxMachine: Send + Sync {
@@ -36,9 +42,10 @@ pub trait LinuxMachine: Send + Sync {
     /// from the home is found. Stdout and stderr piped.
     fn command(&self, program: &str) -> Command;
 
-    /// A command that puts `file` (this machine's) at `<folder>/<name>` there, faster than
-    /// through stdin, if the machine has one; it fails when it cannot, and stdin is used.
-    fn copy(&self, _file: &Path, _folder: &str, _name: &str) -> Option<Command> {
+    /// A step of `sh` that copies `file` (this machine's) to `$tmp` there, faster than through
+    /// stdin, if the machine has one, and how it names the file, its `$3`; it fails when it cannot,
+    /// and stdin is used.
+    fn copy(&self, _file: &Path) -> Option<(&'static str, String)> {
         None
     }
 }
@@ -46,7 +53,7 @@ pub trait LinuxMachine: Send + Sync {
 /// The helper to install on Linux machines: this machine's copy of it.
 pub struct LinuxHelper {
     file: PathBuf,
-    /// Made from its content, so a build is never taken for another of the same version.
+    /// Made from its content, so a build is never taken for another.
     name: OnceLock<String>,
 }
 
@@ -95,10 +102,17 @@ impl LinuxHelper {
     }
 
     fn install(&self, machine: &dyn LinuxMachine, name: &str) -> anyhow::Result<()> {
-        let unanswered = || format!("{} did not answer", machine.name());
-        if let Some(mut copy) = machine.copy(&self.file, SERVER_DIR, name) {
-            let copied = process::run(&mut copy, None, MAX_OUTPUT, START_TIMEOUT)
-                .with_context(unanswered)?;
+        let run = |bring: &str, file: Option<String>, input: Option<&[u8]>| {
+            let mut install = machine.command("sh");
+            install
+                .args(["-c", &install_script(bring), "sidekyk-install"])
+                .args([SERVER_DIR, name])
+                .args(file);
+            process::run(&mut install, input, MAX_OUTPUT, START_TIMEOUT)
+                .with_context(|| format!("{} did not answer", machine.name()))
+        };
+        if let Some((copy, file)) = machine.copy(&self.file) {
+            let copied = run(copy, Some(file), None)?;
             if copied.code == 0 {
                 return Ok(());
             }
@@ -108,10 +122,7 @@ impl LinuxHelper {
             );
         }
         let bytes = std::fs::read(&self.file)?;
-        let mut stream = machine.command("sh");
-        stream.args(["-c", STREAM, "sidekyk-install", SERVER_DIR, name]);
-        let streamed = process::run(&mut stream, Some(&bytes), MAX_OUTPUT, START_TIMEOUT)
-            .with_context(unanswered)?;
+        let streamed = run(FROM_STDIN, None, Some(&bytes))?;
         anyhow::ensure!(
             streamed.code == 0,
             "could not install the helper in {}: {}",
@@ -131,11 +142,11 @@ fn runs(machine: &dyn LinuxMachine, path: &str) -> anyhow::Result<bool> {
     Ok(output.code == 0)
 }
 
-/// `sidekyk-agent-<version>-<hash of its content>`.
+/// `sidekyk-agent-<hash of its content>`.
 fn installed_name(helper: &[u8]) -> String {
     let mut hasher = DefaultHasher::new();
     hasher.write(helper);
-    format!("{HELPER_PREFIX}{VERSION}-{:016x}", hasher.finish())
+    format!("{HELPER_PREFIX}{:016x}", hasher.finish())
 }
 
 /// Whether a file in `SERVER_DIR` is a helper: one installed (`installed_name`), or a copy cut
@@ -153,7 +164,6 @@ mod tests {
     #[test]
     fn a_helper_is_installed_under_a_name_from_its_content() {
         let name = installed_name(b"one build");
-        assert!(name.starts_with(&format!("sidekyk-agent-{VERSION}-")));
         assert_eq!(name, installed_name(b"one build"));
         assert_ne!(name, installed_name(b"another build"));
     }

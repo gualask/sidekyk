@@ -36,12 +36,13 @@ in the viewer (`viewer.md`).
 
 ## How it is built
 
-- Snapshot, in parallel: `git status --porcelain=v2 -z --branch --untracked-files=all`, `git diff
-  --numstat -z` unstaged, and the staged area: `--cached --name-status` names it, then, if not
-  empty, `--cached --numstat` beside `HEAD --numstat -- <its paths, literal>` (the whole diff past
-  16 KiB of paths). The summary is against HEAD: unstaged counts but for staged paths. One in
-  flight per project. Untracked files read to count lines (binary: NUL in the first 8 KiB): 4 MiB per
-  file, 32 MiB and 2,000 files per snapshot. At most 10,000 changed paths (`truncated`, `10k+`).
+- Snapshot, in parallel: `git status --porcelain=v2 -z --branch --untracked-files=all`,
+  `git diff --numstat -z` unstaged, and the staged area: `--cached --name-status` names it, then, if
+  not empty, `--cached --numstat` beside `HEAD --numstat -- <its paths, literal>` (the whole diff
+  past 16 KiB of paths). The summary is against HEAD: unstaged counts but for staged paths. One in
+  flight per project. Untracked files read to count lines (binary: NUL in the first 8,000 bytes, as
+  git): 4 MiB per file, 32 MiB and 2,000 files per snapshot. At most 10,000 changed paths
+  (`truncated`, `10k+`).
 - Diff: `git diff [--cached] --no-color --no-ext-diff --no-textconv -U3 -- <path>` (both paths for a staged
   rename, `--no-index /dev/null <path>` for untracked); full file with `-U` at git's maximum. Parsed
   from the first `@@`, so `diff.noprefix` and the like do not matter; a file that became a link, or
@@ -61,7 +62,7 @@ in the viewer (`viewer.md`).
   the columns are unchanged. "Check all changes": `git diff --numstat -z --ignore-all-space`,
   unstaged and `--cached` together (`get_changes_ignoring_whitespace`), against the snapshot's
   counts per file and area; git leaves out a file that is all formatting, so a missing one counts
-  whole; a cut read answers "too many". Its query is outside the repository's keys: a change on
+  whole; a cut read answers "too many". Its query is outside the folder's keys: a change on
   disk never runs it again. The answer goes with the snapshot read it was asked on, by its time:
   a read with the same counts keeps the same files, not the same lines.
 

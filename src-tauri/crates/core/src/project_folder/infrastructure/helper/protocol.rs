@@ -1,6 +1,6 @@
 //! Frames between the app and the helper: a u32 little-endian length, then a JSON message.
 //! Requests go down the helper's stdin, each with an id; replies, the files a search in contents
-//! finds and the changes the watcher sees come up its stdout (`docs/features/wsl.md`).
+//! finds and the changes the watcher sees come up its stdout (`docs/features/wsl-helper.md`).
 
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
@@ -28,7 +28,7 @@ pub struct RequestFrame {
     pub request: Request,
 }
 
-/// One per method of `Folders`, and `LinuxPath`.
+/// One per method of `Folders`, `LinuxPath`, and `Ping`, which asks whether the helper answers.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Request {
@@ -39,91 +39,91 @@ pub enum Request {
         folder: FolderInfo,
     },
     FolderKind {
-        repository: FolderInfo,
+        folder: FolderInfo,
     },
     Snapshot {
-        repository: FolderInfo,
+        folder: FolderInfo,
     },
     Summary {
-        repository: FolderInfo,
+        folder: FolderInfo,
     },
     FileDiff {
-        repository: FolderInfo,
+        folder: FolderInfo,
         request: FileDiffRequest,
     },
     ChangesIgnoringWhitespace {
-        repository: FolderInfo,
+        folder: FolderInfo,
     },
     RecentCommits {
-        repository: FolderInfo,
+        folder: FolderInfo,
         skip: usize,
     },
     Branches {
-        repository: FolderInfo,
+        folder: FolderInfo,
     },
     SwitchBranch {
-        repository: FolderInfo,
+        folder: FolderInfo,
         request: BranchSwitch,
     },
     CommitActivity {
-        repository: FolderInfo,
+        folder: FolderInfo,
         since: i64,
     },
     CommitFiles {
-        repository: FolderInfo,
+        folder: FolderInfo,
         commit: CommitRequest,
     },
     CommitFileDiff {
-        repository: FolderInfo,
+        folder: FolderInfo,
         request: CommitFileDiffRequest,
     },
     Directory {
-        repository: FolderInfo,
+        folder: FolderInfo,
         path: String,
         deleted: Vec<String>,
     },
     RecentFiles {
-        repository: FolderInfo,
+        folder: FolderInfo,
     },
     FolderSize {
-        repository: FolderInfo,
+        folder: FolderInfo,
     },
     FileContent {
-        repository: FolderInfo,
+        folder: FolderInfo,
         path: String,
     },
     MarkdownPreview {
-        repository: FolderInfo,
+        folder: FolderInfo,
         path: String,
     },
     FileStamp {
-        repository: FolderInfo,
+        folder: FolderInfo,
         path: String,
     },
     TreeHoldsNow {
-        repository: FolderInfo,
+        folder: FolderInfo,
         path: String,
     },
     /// Answered with `Message::Bytes`.
     Image {
-        repository: FolderInfo,
+        folder: FolderInfo,
         path: String,
         blob: Option<String>,
     },
     BlobSize {
-        repository: FolderInfo,
+        folder: FolderInfo,
         blob: String,
     },
     SyntaxColors {
-        repository: FolderInfo,
+        folder: FolderInfo,
         request: SyntaxRequest,
     },
     SearchFiles {
-        repository: FolderInfo,
+        folder: FolderInfo,
         query: String,
     },
     SearchContents {
-        repository: FolderInfo,
+        folder: FolderInfo,
         query: String,
     },
     StopContentSearch,
@@ -134,7 +134,7 @@ pub enum Request {
         roots: Vec<String>,
     },
     Watch {
-        repository: Option<FolderInfo>,
+        folder: Option<FolderInfo>,
     },
     SetVisible {
         visible: bool,
@@ -159,7 +159,7 @@ pub enum Message {
     Bytes { id: u64 },
     /// Files a search in contents (request `id`) found, before its reply.
     Contents { id: u64, files: Vec<ContentFile> },
-    /// A change of the repository watched that shows.
+    /// A change of the folder watched that shows.
     Changed(DiskChange),
 }
 
@@ -262,7 +262,7 @@ mod tests {
         let request = RequestFrame {
             id: 7,
             request: Request::Directory {
-                repository: FolderInfo {
+                folder: FolderInfo {
                     root: "/r".into(),
                     name: "r".into(),
                 },

@@ -1,6 +1,6 @@
-//! The repository and folder modules' backend on this machine: the `git` CLI (no libgit2: every
-//! answer is what the user's own git would print), the disk read directly (`worktree_files`), and
-//! the walk of a folder without git (`folder_walk`).
+//! The module's backend on this machine: the `git` CLI (no libgit2: every answer is what the
+//! user's own git would print), the disk read directly (`worktree_files`), and the walk of a
+//! folder without git (`folder_walk`).
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -18,9 +18,9 @@ use crate::project_folder::domain::{
 use crate::shared::error::{user_facing, user_facing_code, UserFacingError, UserFacingErrorCode};
 use crate::shared::infrastructure::process::{self, hide_console, TimedOut};
 
-/// No git call takes longer: past it git is killed and the call fails with `git_timed_out`, so a
-/// hung command (a network drive, a huge repository) cannot hold a snapshot forever. Its message
-/// in `app-error.ts` names it.
+/// No git call that reads takes longer: past it git is killed and the call fails with
+/// `git_timed_out`, so a hung command (a network drive, a huge repository) cannot hold a snapshot
+/// forever.
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A git that writes (a branch switch, its hooks: git-lfs fetching files) is killed only past this,
@@ -128,8 +128,8 @@ fn log_git(args: &[&str], started: Instant, output: &anyhow::Result<GitOutput>) 
     }
 }
 
-/// `process::run`, past its time a `git_timed_out` (`app-error.ts` names git), and a repository git
-/// refuses for its owner a `repository_unsafe_owner`.
+/// `process::run`, past its time a `git_timed_out`, and a repository git refuses for its owner a
+/// `repository_unsafe_owner`.
 fn run(
     command: &mut Command,
     input: Option<&[u8]>,

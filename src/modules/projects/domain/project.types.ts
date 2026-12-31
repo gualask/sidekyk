@@ -56,8 +56,5 @@ export type Opened =
     | { kind: 'choice'; choice: FolderChoice }
     | { kind: 'failed'; name: string; error: AppErrorPayload };
 
+/** Carries nothing: the list is read again. */
 export const PROJECTS_CHANGED_EVENT = 'projects-changed';
-
-export interface ProjectsChangedEvent {
-    version: 1;
-}

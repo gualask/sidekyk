@@ -1,10 +1,6 @@
 import { useEffect } from 'react';
-import { NoteReferencesProvider, useCaptures } from '@/modules/notes';
-import {
-    filesPanel,
-    useFolderKind,
-    useRepositoryChangeSubscription,
-} from '@/modules/project-folder';
+import { INBOX_BOOK, NoteReferencesProvider, useCaptures } from '@/modules/notes';
+import { filesPanel, useFolderChangeSubscription, useFolderKind } from '@/modules/project-folder';
 import { useProjects } from '@/modules/projects';
 import { useSettingsWhenRead, useUpdateNotice } from '@/modules/settings';
 import { errorMessage } from '@/shared/errors/app-error';
@@ -30,7 +26,7 @@ import { Workspace } from './Workspace';
 
 /** The window: the top bar, and below it the workspace at its zoom level. */
 export function AppShell() {
-    useRepositoryChangeSubscription();
+    useFolderChangeSubscription();
     const projects = useProjects();
     const i18n = useTranslation();
     // the project and folder on screen, which its panel reads, and the ways into a project
@@ -55,11 +51,7 @@ export function AppShell() {
     const settingsRead = useSettingsWhenRead() !== undefined;
     useShowWindowWhen(!projects.isPending && settingsRead);
     const dialogs = useDialogs();
-    const { openProject, openRow, newNote } = useOpening({
-        entry,
-        nav,
-        openNoteBox: () => dialogs.setNoteBox(true),
-    });
+    const { openProject, openRow } = useOpening({ entry, nav, openNewNote: dialogs.openNewNote });
     const asks = useOverviewAsks({ enter: entry.enter, nav });
     const fixProject = useProjectFixes({ openProject, remove: dialogs.setRemoving });
     const problems = useProblems(projects.data, dialogs.openSettings, fixProject);
@@ -77,14 +69,15 @@ export function AppShell() {
         hasFiles,
         openInFiles: (fileAsked, folderId, among) => {
             if (!project) return;
-            // the folder on screen, or that one first; picked among several, whichever is
+            dialogs.close('newNote');
+            // for the folder it is in; picked among several, for whichever comes on screen
             const of = { project: project.id, folder: folderId };
             entry.enter(project.id, () => nav.toPanel(filesPanel, fileAsked, of), folderId, among);
         },
     });
 
     const palette = usePaletteContent({
-        open: dialogs.palette.open,
+        open: dialogs.main === 'palette',
         list: projects.data,
         project,
         folder,
@@ -102,8 +95,9 @@ export function AppShell() {
         dialogs,
         openProject,
         openRow,
-        newNote,
     });
+    // the row selected at all projects is also the project on screen in its panel
+    const book = entry.selected ?? INBOX_BOOK;
 
     // the settings and the palette are a key away: their code is fetched while nothing else
     // happens
@@ -118,31 +112,31 @@ export function AppShell() {
 
     return (
         <CompactHost>
-            <div className="flex h-full flex-col">
-                <TopBar
-                    level={level}
-                    project={project}
-                    folder={folder}
-                    problems={problems}
-                    onZoom={zoom}
-                    onOpenSettings={dialogs.toggleSettings}
-                    onOpenPalette={() => dialogs.togglePalette('names')}
-                    helpOpen={dialogs.helpOpen}
-                    onToggleHelp={dialogs.toggleHelp}
-                    facts={level === 1 && repository}
-                    diskSpace={level === 1 && hasFiles}
-                    onShowFolder={entry.showFolder}
-                    onEditFolders={() => dialogs.setEditing(project)}
-                    onSwitchBranch={() => dialogs.setBranching(folder)}
-                />
-                <main className="min-h-0 flex-1">
-                    {projects.isError ? (
-                        <div className="flex h-full items-center justify-center p-8 text-sm text-ui-danger">
-                            {errorMessage(projects.error, i18n)}
-                        </div>
-                    ) : projects.data ? (
-                        // the notes' references: only the workspace shows notes
-                        <NoteReferencesProvider value={noteReferences}>
+            <NoteReferencesProvider value={noteReferences}>
+                <div className="flex h-full flex-col">
+                    <TopBar
+                        level={level}
+                        project={project}
+                        folder={folder}
+                        problems={problems}
+                        onZoom={zoom}
+                        onOpenSettings={dialogs.toggleSettings}
+                        onOpenPalette={() => dialogs.togglePalette('names')}
+                        helpOpen={dialogs.helpOpen}
+                        onToggleHelp={dialogs.toggleHelp}
+                        onNewNote={dialogs.openNewNote}
+                        facts={level === 1 && repository}
+                        diskSpace={level === 1 && hasFiles}
+                        onShowFolder={entry.showFolder}
+                        onEditFolders={() => dialogs.setEditing(project)}
+                        onSwitchBranch={() => dialogs.setBranching(folder)}
+                    />
+                    <main className="min-h-0 flex-1">
+                        {projects.isError ? (
+                            <div className="flex h-full items-center justify-center p-8 text-sm text-ui-danger">
+                                {errorMessage(projects.error, i18n)}
+                            </div>
+                        ) : projects.data ? (
                             <Workspace
                                 list={projects.data}
                                 selected={entry.selected}
@@ -162,16 +156,20 @@ export function AppShell() {
                                 asked={asks.asked}
                                 onAskedTaken={asks.takeAsked}
                             />
-                        </NoteReferencesProvider>
-                    ) : null}
-                </main>
-                <ShellDialogs
-                    dialogs={dialogs}
-                    picker={entry.picker}
-                    palette={palette}
-                    project={project?.id ?? null}
-                />
-            </div>
+                        ) : null}
+                    </main>
+                    <ShellDialogs
+                        dialogs={dialogs}
+                        picker={entry.picker}
+                        palette={palette}
+                        newNote={{
+                            book,
+                            shown: level === 0 ? book : null,
+                            onShow: (target) => nav.toNotes(book, target),
+                        }}
+                    />
+                </div>
+            </NoteReferencesProvider>
         </CompactHost>
     );
 }

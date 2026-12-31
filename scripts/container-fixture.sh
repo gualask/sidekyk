@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drives the container fixture (tests/container): a Linux box that stands in for a WSL distro.
-# See docs/testing.md. A bare invocation prints usage and does nothing else.
+# See docs/container-fixture.md. A bare invocation prints usage and does nothing else.
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -8,7 +8,7 @@ fixture_dir="$repo_root/tests/container"
 project=/home/ubuntu/project
 
 # A Colima VM of its own, as small as the fixture allows, larger only while `test` builds (sizes
-# and measures in docs/testing.md). Disks are ceilings, thin-provisioned; Colima refuses a smaller
+# and measures in docs/container-fixture.md). Disks are ceilings, thin-provisioned; Colima refuses a smaller
 # disk than the VM has, and the root disk is set only when the VM is created.
 colima_profile=sidekyk
 fixture_size=(1 512)
@@ -109,11 +109,11 @@ colima_start_sized() {
 # ensure_docker makes `docker info` answer: the fixture's own Colima VM at <cpus> <MiB> (the
 # fixture's size by default), or without Colima the current Docker context as it is found.
 ensure_docker() {
-	command -v docker >/dev/null 2>&1 || die "docker CLI not found, see docs/testing.md"
+	command -v docker >/dev/null 2>&1 || die "docker CLI not found, see docs/container-fixture.md"
 	if command -v colima >/dev/null 2>&1; then
 		colima_start_sized "${1:-${fixture_size[0]}}" "${2:-${fixture_size[1]}}"
 	fi
-	docker info >/dev/null 2>&1 || die "no Docker engine reachable, see docs/testing.md"
+	docker info >/dev/null 2>&1 || die "no Docker engine reachable, see docs/container-fixture.md"
 }
 
 fixture_running() { [ -n "$(compose ps -q distro 2>/dev/null)" ]; }

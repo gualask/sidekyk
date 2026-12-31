@@ -7,9 +7,9 @@ import { Probe } from './probe';
 
 /**
  * Renders a hook in a component of its own, for a test in a DOM (`// @vitest-environment
- * happy-dom` at the top of its file): what it returned last, and a render with other props. Each
- * render runs inside React's `act`, effects included; `vi.waitFor` waits for what comes later,
- * such as a query's answer. `wrapper` gives the providers the hook reads.
+ * happy-dom` at the top of its file): what it returned last, a render with other props, and its
+ * end. Each render runs inside React's `act`, effects included; `vi.waitFor` waits for what comes
+ * later, such as a query's answer. `wrapper` gives the providers the hook reads.
  */
 export function renderHook<P, R>(
     hook: (props: P) => R,
@@ -29,5 +29,5 @@ export function renderHook<P, R>(
             ),
         );
     rerender(props as P);
-    return { result, rerender };
+    return { result, rerender, unmount: () => act(() => root.unmount()) };
 }

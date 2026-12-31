@@ -13,16 +13,9 @@ const VENDOR_CHUNKS = [
     {
         name: 'react-vendor',
         test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
-        priority: 4,
+        priority: 3,
     },
-    { name: 'icons-vendor', test: /[\\/]node_modules[\\/]@tabler[\\/]/, priority: 3 },
-    // Base UI and what only it uses, fetched with the first code that needs an overlay: in
-    // `vendor` they would be preloaded with the first paint
-    {
-        name: 'base-ui-vendor',
-        test: /[\\/]node_modules[\\/](@base-ui|@floating-ui|@babel[\\/]runtime|reselect|use-sync-external-store)[\\/]/,
-        priority: 2,
-    },
+    { name: 'icons-vendor', test: /[\\/]node_modules[\\/]@tabler[\\/]/, priority: 2 },
     { name: 'vendor', test: /[\\/]node_modules[\\/]/, priority: 1 },
 ];
 

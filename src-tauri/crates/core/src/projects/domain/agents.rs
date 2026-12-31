@@ -1,23 +1,10 @@
 //! Select a project without following the UI selection, opening a folder or running Git.
-use std::borrow::Cow;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 use super::place::local_parts;
 use super::{Location, NameCase, Project, ProjectList};
-use crate::shared::id::is_id;
 
 impl Project {
-    /// Modern project IDs are already opaque. Legacy IDs can contain absolute paths.
-    pub fn agent_id(&self) -> Cow<'_, str> {
-        if is_id(&self.id) {
-            return Cow::Borrowed(&self.id);
-        }
-        let mut hash = DefaultHasher::new();
-        self.id.hash(&mut hash);
-        Cow::Owned(format!("legacy-{:016x}", hash.finish()))
-    }
-
     /// Zero for no match. A matching root we cannot resolve rules out any fallback.
     fn match_depth(
         &self,
@@ -46,12 +33,6 @@ impl Project {
 }
 
 impl ProjectList {
-    pub fn agent_project(&self, id: &str) -> Option<&Project> {
-        let mut matches = self.projects.iter().filter(|p| p.agent_id() == id);
-        let project = matches.next()?;
-        matches.next().is_none().then_some(project)
-    }
-
     /// The deepest resolved local root wins. An unresolved or ambiguous nested
     /// match cannot silently route a write to its parent.
     pub fn project_for_directory(

@@ -33,14 +33,9 @@ export function ChangesSummary({ project, folder, part }: PanelSummaryProps) {
     return <Week folder={folder} />;
 }
 
-/** One summary for every part: read once, each time the row shows. */
-function useRowSummary(folder: ProjectFolder) {
-    return useRepositorySummary(folder.id, { freshOnShow: true });
-}
-
 /** The branch, or why the repository could not be read. */
 function BranchOrProblem({ folder }: { folder: ProjectFolder }) {
-    const summary = useRowSummary(folder);
+    const summary = useRepositorySummary(folder.id);
     const i18n = useTranslation();
     // never started for a row: it says so
     const distro = remoteMachine(folder);
@@ -66,7 +61,7 @@ function BranchOrProblem({ folder }: { folder: ProjectFolder }) {
 
 /** The lines not committed, once the repository is read. */
 function Uncommitted({ folder }: { folder: ProjectFolder }) {
-    const summary = useRowSummary(folder);
+    const summary = useRepositorySummary(folder.id);
     if (!summary.data) return null;
     return <Changed totals={summary.data} />;
 }
@@ -90,7 +85,7 @@ function Lead({
 
 /** The week of commits of the branch, once the repository is read. */
 function Week({ folder }: { folder: ProjectFolder }) {
-    const summary = useRowSummary(folder);
+    const summary = useRepositorySummary(folder.id);
     if (!summary.data) return null;
     return <WeekOfCommits sources={[{ folderId: folder.id, head: summary.data.branch.commit }]} />;
 }

@@ -7,10 +7,7 @@ import {
 } from '@/modules/project-folder';
 import { onTauriEvent } from './events';
 
-/**
- * Native repository adapter: commands in `src-tauri/src/project_folder/interfaces/reads.rs`, and the
- * window's visibility in `window.rs`.
- */
+/** Native project folder adapter; where each command is: `src-tauri/src/bootstrap/commands.rs`. */
 export const tauriProjectFolder: ProjectFolderPort = {
     getFolderKind: (folderId, start) => invoke('get_folder_kind', { folderId, start }),
     getSnapshot: (folderId) => invoke('get_repository_snapshot', { folderId }),
@@ -32,10 +29,10 @@ export const tauriProjectFolder: ProjectFolderPort = {
         invoke('folders_holding', { projectId, first, path }),
     getFileStamp: (folderId, path) => invoke('get_file_stamp', { folderId, path }),
     getBlobSize: (folderId, blob) => invoke('get_blob_size', { folderId, blob }),
-    // `project_folder/interfaces/file_scheme.rs`: the project and the path encoded whole, the id
-    // once before (an older one is a path), the stamp or the object as a query
+    // `project_folder/interfaces/file_scheme.rs`: the folder and the path encoded whole, the stamp
+    // or the object as a query
     projectFileUrl: (folderId, path, source) =>
-        `${convertFileSrc(`${encodeURIComponent(folderId)}/${path}`, 'project-file')}?${
+        `${convertFileSrc(`${folderId}/${path}`, 'project-file')}?${
             source.kind === 'blob'
                 ? `blob=${source.blob}`
                 : `v=${source.stamp.modified}-${source.stamp.size}`

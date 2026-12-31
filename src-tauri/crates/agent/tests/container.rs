@@ -1,4 +1,4 @@
-//! The Linux helper end to end in the container fixture (`docs/testing.md`, Container fixture), a
+//! The Linux helper end to end in the container fixture (`docs/container-fixture.md`), a
 //! stand-in for a WSL distro reached with `docker exec` instead of `wsl.exe`: installed as in a
 //! distro, then reading, watching with inotify, and closing once idle. Run by
 //! `scripts/container-fixture.sh helper <sidekyk-agent>`, a Linux build for the fixture's arch.
@@ -89,10 +89,10 @@ fn env(name: &str) -> String {
 fn the_linux_helper_installs_reads_watches_and_closes_in_the_fixture() {
     let container = Arc::new(Container(env("SIDEKYK_CONTAINER")));
     let helper = Arc::new(LinuxHelper::new(PathBuf::from(env("SIDEKYK_LINUX_HELPER"))));
-    // a fresh home, with an older build the new one removes when it starts; the seed's file this
-    // test edits, kept for the end
+    // a fresh home, with another build this one removes when it starts; the seed's file this test
+    // edits, kept for the end
     container.run(&format!(
-        "rm -rf {SERVER_DIR} && mkdir {SERVER_DIR} && touch {SERVER_DIR}/sidekyk-agent-0.0.0-old \
+        "rm -rf {SERVER_DIR} && mkdir {SERVER_DIR} && touch {SERVER_DIR}/sidekyk-agent-other \
          && cp {PROJECT}/src/cart.ts /tmp/cart.ts.seed"
     ));
 
@@ -123,10 +123,8 @@ fn the_linux_helper_installs_reads_watches_and_closes_in_the_fixture() {
 
     let installed = container.run(&format!("ls -A {SERVER_DIR}"));
     let installed: Vec<&str> = installed.lines().collect();
-    assert_eq!(installed.len(), 1, "the older build removed: {installed:?}");
-    assert!(
-        installed[0].starts_with("sidekyk-agent-") && installed[0] != "sidekyk-agent-0.0.0-old"
-    );
+    assert_eq!(installed.len(), 1, "the other build removed: {installed:?}");
+    assert!(installed[0].starts_with("sidekyk-agent-") && installed[0] != "sidekyk-agent-other");
 
     // changes from inside, as an agent's
     let received = watched(&agent, &info);
@@ -162,14 +160,17 @@ fn the_linux_helper_installs_reads_watches_and_closes_in_the_fixture() {
     let vault = agent.resolve(Path::new(VAULT)).unwrap();
     assert_eq!(vault.root, VAULT);
     assert_eq!(agent.folder_kind(&vault).unwrap(), FolderKind::Plain);
-    let names: Vec<String> = agent
-        .directory(&vault, "", &[])
-        .unwrap()
+    let root = agent.directory(&vault, "", &[]).unwrap();
+    let names: Vec<(&str, bool)> = root
         .entries
-        .into_iter()
-        .map(|entry| entry.name)
+        .iter()
+        .map(|e| (e.name.as_str(), e.ignored))
         .collect();
-    assert_eq!(names, ["notes", ".ignore"]);
+    // what `.ignore` hides shows dimmed, as git's ignored files
+    assert_eq!(
+        names,
+        [("drafts", true), ("notes", false), (".ignore", false)]
+    );
     let vault_received = watched(&agent, &vault);
     settle(&vault_received);
     container.run(&format!("echo again > {VAULT}/drafts/d.md"));

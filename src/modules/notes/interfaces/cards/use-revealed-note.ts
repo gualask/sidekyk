@@ -1,43 +1,33 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import type { CardRowsState } from './use-card-rows';
 
-/** How long a note brought into view stays lit up, as its animation (`.note-flash`). */
+/** How long a note brought into view stays lit up: its animation's too (`.note-flash`). */
 const FLASH_MS = 1200;
 
 /**
- * Brings a note asked for (one found in the palette) into view among the cards, and lights it up
- * for a moment: the note lit up, if any. `index` is its row, -1 when it has none; `folded` says
- * it is there but hidden (a done one under its group), and `unfold` shows it first.
+ * Brings a note asked for (found in the palette, just added) into view among the cards (`show`),
+ * and lights it up for a moment: the note lit up, if any. `index` is its row, -1 when it has none.
  */
 export function useRevealedNote({
     reveal,
     index,
-    folded = false,
-    unfold = () => undefined,
-    virtualizer,
+    show,
     onRevealed,
 }: {
     reveal: string | null;
     index: number;
-    folded?: boolean;
-    unfold?: () => void;
-    virtualizer: CardRowsState['virtualizer'];
+    show: (index: number) => void;
     onRevealed: () => void;
 }): string | null {
     const [flash, setFlash] = useState<string | null>(null);
-    const unfolding = useEffectEvent(unfold);
+    const bringIntoView = useEffectEvent(show);
     useEffect(() => {
         if (!reveal) return;
-        if (index < 0 && folded) {
-            unfolding();
-            return;
-        }
         if (index >= 0) {
-            virtualizer.scrollToIndex(index, { align: 'center' });
+            bringIntoView(index);
             setFlash(reveal);
         }
         onRevealed();
-    }, [reveal, index, folded, virtualizer, onRevealed]);
+    }, [reveal, index, onRevealed]);
     useEffect(() => {
         if (!flash) return;
         const timer = window.setTimeout(() => setFlash(null), FLASH_MS);

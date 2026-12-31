@@ -1,9 +1,8 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog';
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { type ProjectInfo, projectFolder } from '@/shared/projects/project-info';
-import { notesKey, useExportNotes, useNotesCount } from '../application/notes.queries';
+import { useExportNotes, useNotesCount } from '../application/notes.queries';
 
 /**
  * Removing a project deletes its notes: with none, it goes at once; with some, this asks first,
@@ -20,14 +19,11 @@ export function RemoveProjectDialog({
     onRemove: () => void;
     onClose: () => void;
 }) {
-    const client = useQueryClient();
     const exportNotes = useExportNotes(project.id);
     const count = useNotesCount(project.id);
     const { t, tp } = useTranslation();
 
     const removeProject = () => {
-        // what was read of its notes goes too: added again, it starts with none
-        client.removeQueries({ queryKey: notesKey(project.id) });
         onRemove();
         onClose();
     };
@@ -54,7 +50,7 @@ export function RemoveProjectDialog({
                     </AlertDialog.Title>
                     <AlertDialog.Description className="mt-1.5 text-ui-text-secondary">
                         {notes === null ? t('remove.notes') : tp('remove.notesCount', notes)}
-                        {/* a project without folder has no repository to leave as it is */}
+                        {/* a project without folder has none to leave as it is */}
                         {projectFolder(project) ? ` ${t('remove.folderStays')}` : null}
                     </AlertDialog.Description>
                     <RemoveChoices exportNotes={exportNotes} onRemove={removeProject} />

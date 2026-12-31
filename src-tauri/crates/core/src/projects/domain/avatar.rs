@@ -17,15 +17,17 @@ pub struct AvatarColor(u8);
 impl AvatarColor {
     pub const FIRST: Self = Self(1);
 
+    fn all() -> impl Iterator<Item = Self> {
+        (Self::FIRST.0..=AVATAR_COLORS).map(Self)
+    }
+
     /// The color used by the fewest of `used`, the first of them on a tie: a new project's, so
     /// no two projects share one while there are colors left.
     pub fn least_used(used: impl IntoIterator<Item = Self>) -> Self {
-        let mut counts = [0usize; AVATAR_COLORS as usize];
-        for color in used {
-            counts[usize::from(color.0 - 1)] += 1;
-        }
-        let fewest = (0..counts.len()).min_by_key(|&i| counts[i]).unwrap_or(0);
-        Self(fewest as u8 + 1)
+        let used: Vec<_> = used.into_iter().collect();
+        Self::all()
+            .min_by_key(|color| used.iter().filter(|&one| one == color).count())
+            .unwrap_or(Self::FIRST)
     }
 }
 
@@ -33,11 +35,9 @@ impl TryFrom<u8> for AvatarColor {
     type Error = &'static str;
 
     fn try_from(number: u8) -> Result<Self, Self::Error> {
-        if (1..=AVATAR_COLORS).contains(&number) {
-            Ok(Self(number))
-        } else {
-            Err("no avatar color of that number")
-        }
+        Self::all()
+            .find(|color| color.0 == number)
+            .ok_or("no avatar color of that number")
     }
 }
 
@@ -79,8 +79,8 @@ impl Avatar {
     }
 }
 
-/// One or two letters or digits, as the frontend's `validLetters`.
-pub(super) fn valid_letters(letters: &str) -> bool {
+/// One or two letters or digits, as the frontend's `writtenLetters`.
+fn valid_letters(letters: &str) -> bool {
     let count = letters.chars().count();
     (1..=MAX_LETTERS).contains(&count) && letters.chars().all(char::is_alphanumeric)
 }
@@ -97,9 +97,8 @@ mod tests {
     fn a_new_color_is_the_least_used_the_first_on_a_tie() {
         assert_eq!(AvatarColor::least_used([]), color(1));
         assert_eq!(AvatarColor::least_used([color(1), color(3)]), color(2));
-        let every: Vec<_> = (1..=AVATAR_COLORS).map(color).collect();
-        assert_eq!(AvatarColor::least_used(every.clone()), color(1));
-        let again = every.into_iter().chain([color(1), color(2)]);
+        assert_eq!(AvatarColor::least_used(AvatarColor::all()), color(1));
+        let again = AvatarColor::all().chain([color(1), color(2)]);
         assert_eq!(AvatarColor::least_used(again), color(3));
     }
 

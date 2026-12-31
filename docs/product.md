@@ -31,7 +31,7 @@ in `features/`.
 - Tabs at level 1; a rail of projects at level 1 (`Esc` to level 0 is quicker, its counts go
   stale).
 - Tiles and per-project layouts; a third level, one panel full screen: level 1 is one panel.
-- Notes beside the viewer: the `⌘N` box writes one over it (`features/quick-note.md`), `Esc`
+- Notes beside the viewer: the `⌘N` box writes one over it (`features/note-box.md`), `Esc`
   reads them.
 - Long structured notes; a dot on the tray for hidden changes.
 - Comparing against the default branch or merge base.

@@ -1,7 +1,43 @@
+import { errorToast } from '@/shared/ui/toasts';
 import type { Move } from '../../domain/destination';
-import type { NoteList } from '../../domain/notes.types';
-import { notesKey } from '../notes.queries';
+import { openListOf } from '../../domain/notes';
+import type { ListTarget, NoteList } from '../../domain/notes.types';
+import { notesKey, notesQuery } from '../notes.queries';
 import type { BookChanges } from './book-changes';
+
+/** Makes a list, last and open, as the backend does; undefined when it failed (a toast says why). */
+function makeList({ book, port, update, send, i18n }: BookChanges, name: string) {
+    return send(
+        i18n.t('notes.addListFailed'),
+        () => port.addList(book, name),
+        (list) =>
+            update((notes) => ({
+                ...notes,
+                lists: [...notes.lists, list],
+                openList: list.id,
+            })),
+    );
+}
+
+/**
+ * The list a new note goes into: the one given, the one its book opens on, or one made now;
+ * undefined when it failed (a toast says why). Asked before the note's own change, never within it:
+ * reading a book waits for its changes to end.
+ */
+export async function listFor(
+    changes: BookChanges,
+    target: ListTarget,
+): Promise<string | undefined> {
+    if (target.kind === 'list') return target.id;
+    if (target.kind === 'new') return (await makeList(changes, target.name))?.id;
+    const { book, port, client, showToast, i18n } = changes;
+    try {
+        return openListOf(await client.fetchQuery(notesQuery(port, book))).id;
+    } catch (error) {
+        showToast(errorToast(i18n.t('notes.addFailed'), error, i18n));
+        return undefined;
+    }
+}
 
 /** The changes to a book's lists: each with its notes, as `useNoteActions` makes them. */
 export function listActions(changes: BookChanges) {
@@ -40,17 +76,13 @@ export function listActions(changes: BookChanges) {
                 },
             });
         },
-        addList: async (name: string) =>
-            send(
-                t('notes.addListFailed'),
-                () => port.addList(book, name),
-                (list) =>
-                    update((notes) => ({
-                        ...notes,
-                        lists: [...notes.lists, list],
-                        openList: list.id,
-                    })),
-            ),
+        addList: (name: string) => makeList(changes, name),
+        listFor: (target: ListTarget) => listFor(changes, target),
+        /** Whether a list is the one its book shows. */
+        isListOpen: (id: string) => {
+            const notes = current();
+            return notes !== undefined && openListOf(notes).id === id;
+        },
         renameList: async (id: string, name: string) => {
             const rename = (list: NoteList) =>
                 update((notes) => ({

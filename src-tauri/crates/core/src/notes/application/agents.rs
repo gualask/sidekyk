@@ -6,10 +6,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 
 use super::{project_book, Notes};
-use crate::notes::domain::{
-    agents::{Failure, Operation, Outcome, Reply, MAX_ROWS},
-    INBOX_BOOK,
-};
+use crate::notes::domain::agents::{Failure, Operation, Outcome, Reply, MAX_ROWS};
 use crate::projects::domain::{Project, ProjectList};
 
 pub struct Answer {
@@ -40,7 +37,7 @@ impl Notes<'_> {
                 return Answer::read(Err(Failure::Cancelled));
             }
             if project_id.is_some() && !operation.accepts_project() {
-                return Answer::read(Err(Failure::Invalid));
+                return Answer::read(Err(Failure::invalid("this tool takes no projectId")));
             }
             let current =
                 || list.project_for_directory(directory?, self.projects.name_case(), resolve);
@@ -48,10 +45,10 @@ impl Notes<'_> {
                 return Answer::read(projects_page(list, current(), cursor.as_deref()));
             }
             let project = match project_id {
-                Some(id) => list.agent_project(id),
+                Some(id) => list.find(id).ok(),
                 None => current(),
             };
-            let Some(project) = project.filter(|p| p.id != INBOX_BOOK) else {
+            let Some(project) = project else {
                 return Answer::read(Err(Failure::Unavailable));
             };
             self.in_project(project, operation, cancelled)
@@ -64,13 +61,10 @@ impl Notes<'_> {
         operation: Operation,
         cancelled: &dyn Fn() -> bool,
     ) -> Answer {
-        match self.store.agent_call(
-            self.storage,
-            &project_book(project),
-            &project.agent_id(),
-            operation,
-            cancelled,
-        ) {
+        match self
+            .store
+            .agent_call(self.storage, &project_book(project), operation, cancelled)
+        {
             Ok((reply, changed)) => Answer {
                 result: Ok(reply),
                 changed: changed.then(|| project.id.clone()),
@@ -82,13 +76,10 @@ impl Notes<'_> {
 
 /// A cursor identifies the next project in this exact ordering and directory context.
 fn projects_page(list: &ProjectList, current: Option<&Project>, cursor: Option<&str>) -> Outcome {
-    let projects = || list.projects.iter().filter(|p| p.id != INBOX_BOOK);
-    let current_id = current
-        .filter(|p| p.id != INBOX_BOOK)
-        .map(Project::agent_id);
-    let scope = project_scope(projects(), current_id.as_deref());
-    let tag = |p: &Project| format!("{scope:016x}.{}", p.agent_id());
-    let mut iter = projects().peekable();
+    let current_id = current.map(|p| p.id.as_str());
+    let scope = project_scope(&list.projects, current_id);
+    let tag = |p: &Project| format!("{scope:016x}.{}", p.id);
+    let mut iter = list.projects.iter().peekable();
     if let Some(cursor) = cursor {
         while iter.peek().is_some_and(|p| tag(p) != cursor) {
             iter.next();
@@ -98,7 +89,7 @@ fn projects_page(list: &ProjectList, current: Option<&Project>, cursor: Option<&
     let rows = iter
         .by_ref()
         .take(MAX_ROWS)
-        .map(|p| json!({"id": p.agent_id(), "name":p.name}))
+        .map(|p| json!({"id": p.id, "name":p.name}))
         .collect::<Vec<_>>();
     let mut page = json!({"projects":rows,"currentProjectId":current_id});
     if let Some(next) = iter.next() {
@@ -107,7 +98,7 @@ fn projects_page(list: &ProjectList, current: Option<&Project>, cursor: Option<&
     Reply::page(page)
 }
 
-fn project_scope<'a>(projects: impl Iterator<Item = &'a Project>, current: Option<&str>) -> u64 {
+fn project_scope(projects: &[Project], current: Option<&str>) -> u64 {
     let mut hash = DefaultHasher::new();
     current.hash(&mut hash);
     for project in projects {

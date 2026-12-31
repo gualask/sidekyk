@@ -6,9 +6,9 @@ use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use sidekyk_core::project_folder::domain::repository_name;
+use sidekyk_core::project_folder::domain::folder_name;
 use sidekyk_core::projects::application::Projects;
-use sidekyk_core::projects::domain::{Opened, ProjectsChangedEvent, PROJECTS_CHANGED_EVENT};
+use sidekyk_core::projects::domain::{Opened, PROJECTS_CHANGED_EVENT};
 use sidekyk_core::shared::error::ErrorPayload;
 use sidekyk_core::shared::sync::lock;
 
@@ -48,12 +48,12 @@ pub(crate) fn open(app: &AppHandle, folder: PathBuf) {
                     "could not open the folder"
                 );
                 Opened::Failed {
-                    name: repository_name(&folder.to_string_lossy()),
+                    name: folder_name(&folder.to_string_lossy()),
                     error: ErrorPayload::of(&error),
                 }
             });
         app.state::<Launch>().set_opened(opened);
-        let _ = app.emit(PROJECTS_CHANGED_EVENT, ProjectsChangedEvent::default());
+        let _ = app.emit(PROJECTS_CHANGED_EVENT, ());
     });
 }
 

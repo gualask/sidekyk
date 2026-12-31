@@ -12,12 +12,12 @@ pub struct FolderInfo {
     pub name: String,
 }
 
-/// Files or refs of the repository watched changed on disk, in a way that shows: what reads the
-/// repository tells the app, which tells the frontend (`FolderChangedEvent`).
+/// Files or refs of the folder watched changed on disk, in a way that shows: what reads the
+/// folder tells the app, which tells the frontend (`FolderChangedEvent`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiskChange {
-    /// The repository's root on the machine that holds it.
+    /// The folder's root on the machine that holds it.
     pub root: String,
     /// The index, HEAD or refs changed too: the recent commits may have, and only then are they
     /// read again.
@@ -61,9 +61,6 @@ impl DiskChange {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderChangedEvent {
-    /// 6 tells a change to ignored paths only; 5 names the folder by its id; 4: with a change of
-    /// kind; 3 brought the paths that changed; 2 named the project by its id, 1 by its root.
-    pub version: u8,
     pub folder_id: String,
     /// As in `DiskChange`.
     pub git_dir: bool,
@@ -78,7 +75,6 @@ pub struct FolderChangedEvent {
 impl FolderChangedEvent {
     pub fn new(folder_id: &str, change: DiskChange) -> Self {
         Self {
-            version: 6,
             folder_id: folder_id.to_string(),
             git_dir: change.git_dir,
             paths: change.paths,
@@ -122,7 +118,7 @@ pub struct Directory {
     pub entries: Vec<TreeEntry>,
     /// Entries past the most a folder lists.
     pub more: u32,
-    /// The repository has more files than the tree shows (`MAX_TREE_PATHS`).
+    /// The project's folder has more files than the tree shows (`MAX_TREE_PATHS`).
     pub truncated: bool,
 }
 
@@ -206,7 +202,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn folder_changed_event_is_versioned() {
+    fn folder_changed_event_serializes_with_the_frontend_field_names() {
         assert_eq!(
             serde_json::to_value(FolderChangedEvent::new(
                 "/r",
@@ -214,7 +210,6 @@ mod tests {
             ))
             .unwrap(),
             serde_json::json!({
-                "version": 6,
                 "folderId": "/r",
                 "gitDir": true,
                 "paths": null,
@@ -232,7 +227,6 @@ mod tests {
         assert_eq!(
             serde_json::to_value(FolderChangedEvent::new("p", change)).unwrap(),
             serde_json::json!({
-                "version": 6,
                 "folderId": "p",
                 "gitDir": false,
                 "paths": ["node_modules/a/index.js"],

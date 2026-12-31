@@ -26,8 +26,8 @@ export function useAppNoteReferences({
     /** The folder has its Files panel: it reads without starting a WSL distro. */
     hasFiles: boolean;
     /**
-     * Shows a file in Files, its target given: in the folder on screen, or once another folder of
-     * the project is on screen (`folderId`), or one of those `among`, asked.
+     * Shows a file in Files, its target given, with a folder of the project on screen: the one
+     * given (`folderId`), or one of those `among`, asked which.
      */
     openInFiles: (
         target: PanelTarget,
@@ -97,7 +97,7 @@ export function whereToOpen(
     shown: string | null,
 ): { folderId: string | null; among: readonly string[] | null } | null {
     if (held.length === 0) return null;
-    if (shown !== null && held.includes(shown)) return { folderId: null, among: null };
+    if (shown !== null && held.includes(shown)) return { folderId: shown, among: null };
     if (held.length === 1) return { folderId: held[0] ?? null, among: null };
     return { folderId: null, among: held };
 }

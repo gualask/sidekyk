@@ -28,8 +28,8 @@ import type {
 } from '../domain/project-folder.types';
 
 /**
- * The repositories' runtime boundary: the native backend, or a fixture in browser dev mode. A
- * repository is named by its folder's id, which must be a folder of a project the user added.
+ * The project folders' runtime boundary: the native backend, or a fixture in browser dev mode. A
+ * folder is named by its id, which must be one of a project the user added.
  */
 export interface ProjectFolderPort {
     /**
@@ -109,7 +109,7 @@ export interface ProjectFolderPort {
     setWindowVisible(visible: boolean): Promise<string | null>;
 }
 
-const RepositoryPortContext = createContext<ProjectFolderPort | null>(null);
+const ProjectFolderPortContext = createContext<ProjectFolderPort | null>(null);
 
 export function ProjectFolderProvider({
     value,
@@ -118,11 +118,11 @@ export function ProjectFolderProvider({
     value: ProjectFolderPort;
     children: ReactNode;
 }) {
-    return createElement(RepositoryPortContext.Provider, { value }, children);
+    return createElement(ProjectFolderPortContext.Provider, { value }, children);
 }
 
 export function useProjectFolderPort(): ProjectFolderPort {
-    const port = useContext(RepositoryPortContext);
+    const port = useContext(ProjectFolderPortContext);
     if (!port) {
         throw new Error('useProjectFolderPort must be used within ProjectFolderProvider');
     }

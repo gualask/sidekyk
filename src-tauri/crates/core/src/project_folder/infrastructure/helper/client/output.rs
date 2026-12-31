@@ -9,9 +9,7 @@ use std::time::Instant;
 
 use super::super::protocol::{read_bytes, read_frame, Message};
 use super::connection::{Incoming, Replies};
-use super::{Kept, SharedOnChange, STABLE_RUN};
-use crate::project_folder::domain::DiskChange;
-use crate::shared::error::UserFacingErrorCode;
+use super::kept::Kept;
 use crate::shared::sync::lock;
 
 /// Hands each message of the helper to whom waits for it, until the helper stops.
@@ -28,25 +26,15 @@ pub(super) fn read_messages(
         tracing::warn!(%error, "the helper's output cannot be read: stopping it");
         let _ = child.kill();
     }
-    // before it shows as stopped, so no request starts the next one too soon
     let closed = replies.closed.load(Ordering::Relaxed);
-    let stable = closed || started.elapsed() >= STABLE_RUN;
-    if !stable {
-        let code = UserFacingErrorCode::HelperFailed;
-        *lock(&kept.not_before) = Some((Instant::now() + STABLE_RUN, code));
-    }
+    let read_again = !closed && kept.stopped_after(started);
     fail_waiting(replies);
     match child.wait() {
         Ok(status) => tracing::info!(%status, "helper stopped"),
         Err(error) => tracing::warn!(%error, "helper stopped"),
     }
-    if closed || !stable {
-        return;
-    }
-    if kept.hidden.load(Ordering::Relaxed) {
-        kept.read_again.store(true, Ordering::Relaxed);
-    } else {
-        read_again(kept);
+    if read_again {
+        kept.read_again();
     }
 }
 
@@ -67,7 +55,7 @@ fn hand_messages(mut input: impl BufRead, replies: &Replies, kept: &Kept) -> io:
                 hand_last(replies, id, Incoming::Bytes(bytes));
             }
             Message::Contents { id, files } => hand_part(replies, id, Incoming::Contents(files)),
-            Message::Changed(change) => hand_change(kept, change),
+            Message::Changed(change) => kept.hand_change(change),
         }
     }
     Ok(())
@@ -84,31 +72,6 @@ fn hand_last(replies: &Replies, id: u64, incoming: Incoming) {
 fn hand_part(replies: &Replies, id: u64, incoming: Incoming) {
     if let Some(sender) = lock(&replies.waiting).get(&id) {
         let _ = sender.send(incoming);
-    }
-}
-
-/// A change of the repository at `change.root` to whom watches it.
-fn hand_change(kept: &Kept, change: DiskChange) {
-    if let Some(on_change) = watching(kept, &change.root) {
-        on_change(change);
-    }
-}
-
-/// What gets the changes of the repository at `root`, if it is the one watched: one the helper
-/// sent before it took the next watch is not.
-fn watching(kept: &Kept, root: &str) -> Option<SharedOnChange> {
-    lock(&kept.watched)
-        .as_ref()
-        .filter(|(repository, _)| repository.root == root)
-        .map(|(_, f)| f.clone())
-}
-
-/// What the helper that stopped watched may have changed meanwhile: the app reads it again, which
-/// starts the next helper.
-pub(super) fn read_again(kept: &Kept) {
-    let watched = lock(&kept.watched).clone();
-    if let Some((repository, on_change)) = watched {
-        on_change(DiskChange::anything(repository.root.clone()));
     }
 }
 

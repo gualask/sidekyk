@@ -5,7 +5,8 @@
 mod lists;
 mod notes;
 
-use super::contracts::{Note, NoteList, NotesCount, ProjectNotes};
+use super::contracts::{Note, NoteImage, NoteList, NotesCount, ProjectNotes};
+use super::status::by_place;
 use crate::shared::error::{user_facing, UserFacingErrorCode};
 use crate::shared::id::is_id;
 
@@ -21,6 +22,16 @@ pub(super) enum Touched {
     Position(String),
     Lists,
     State,
+}
+
+impl Touched {
+    /// What tells its file from the others: a note's place is in the note's own.
+    pub(super) fn file(&self) -> Self {
+        match self {
+            Self::Position(id) => Self::Note(id.clone()),
+            other => other.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -47,23 +58,6 @@ pub(super) fn checked_text(text: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A note's first line, as a row shows it, is cut past this many characters.
-const TITLE_CHARS: usize = 160;
-
-/// A note's first line that is not blank, cut to fit a row: what names it in the palette.
-pub fn note_title(text: &str) -> String {
-    let line = text
-        .lines()
-        .map(str::trim)
-        .find(|l| !l.is_empty())
-        .unwrap_or("");
-    let mut title: String = line.chars().take(TITLE_CHARS).collect();
-    if line.chars().count() > TITLE_CHARS {
-        title.push('…');
-    }
-    title
-}
-
 /// An id names a file, so nothing but one the app made is let through.
 pub(super) fn checked_id(id: &str) -> anyhow::Result<()> {
     anyhow::ensure!(is_id(id), "not a note id: {id:?}");
@@ -77,11 +71,21 @@ pub(super) fn checked_note(note: &Note) -> anyhow::Result<()> {
     checked_text(&note.text)?;
     anyhow::ensure!(note.position.is_finite(), "a position must be a number");
     let mut seen = std::collections::HashSet::new();
-    for image in &note.images {
-        checked_id(&image.id)?;
-        anyhow::ensure!(seen.insert(&image.id), "an image twice in a note");
+    for id in note.images.iter().flat_map(NoteImage::ids) {
+        checked_id(id)?;
+        anyhow::ensure!(seen.insert(id), "an image twice in a note");
     }
     Ok(())
+}
+
+/// The position on top of a list whose first note is at `first`, if it has one.
+fn above(first: Option<f64>) -> f64 {
+    first.map_or(0.0, |position| position - 1.0)
+}
+
+/// The position at the bottom of a list whose last note is at `last`, if it has one.
+fn below(last: Option<f64>) -> f64 {
+    last.map_or(0.0, |position| position + 1.0)
 }
 
 impl NoteBook {
@@ -118,7 +122,7 @@ impl NoteBook {
 
     /// How many of its notes are open, how many done.
     pub(super) fn count(&self) -> NotesCount {
-        let open = self.notes.iter().filter(|n| n.done.is_none()).count() as u32;
+        let open = self.notes.iter().filter(|n| n.is_open()).count() as u32;
         NotesCount {
             open,
             done: self.notes.len() as u32 - open,
@@ -149,11 +153,12 @@ impl NoteBook {
             .iter()
             .position(|n| n.id == note.id)
             .map(|index| self.notes.remove(index));
-        let position_only = previous.is_some_and(|n| {
-            n.list == note.list
-                && n.text == note.text
-                && n.done == note.done
-                && n.images == note.images
+        let position_only = previous.is_some_and(|before| {
+            let elsewhere = Note {
+                position: note.position,
+                ..before
+            };
+            elsewhere == note
         });
         let touched = if position_only {
             Touched::Position(note.id.clone())
@@ -178,33 +183,28 @@ impl NoteBook {
             .ok_or_else(list_missing)
     }
 
-    /// The open notes of a list but `except`, from the top.
-    pub(super) fn open_notes(&self, list: &str, except: &str) -> Vec<&Note> {
-        open_notes_of(&self.notes, list, except)
+    /// The notes of a list but `except`, from the top, done or not: each keeps its place for
+    /// when it is open again.
+    pub(super) fn in_place(&self, list: &str, except: &str) -> Vec<&Note> {
+        let mut notes: Vec<&Note> = self
+            .notes
+            .iter()
+            .filter(|n| n.list == list && n.id != except)
+            .collect();
+        notes.sort_by(|a, b| by_place(a, b));
+        notes
     }
 
-    /// The position on top of a list's open notes, `except` left out.
+    /// The position on top of a list, `except` left out.
     pub(super) fn top_position(&self, list: &str, except: &str) -> f64 {
-        self.open_notes(list, except)
-            .first()
-            .map_or(0.0, |top| top.position - 1.0)
+        above(self.in_place(list, except).first().map(|n| n.position))
     }
-}
-
-/// The open notes of `list` among `notes`, but `except`, from the top.
-pub(super) fn open_notes_of<'a>(notes: &'a [Note], list: &str, except: &str) -> Vec<&'a Note> {
-    let mut open: Vec<&Note> = notes
-        .iter()
-        .filter(|n| n.list == list && n.done.is_none() && n.id != except)
-        .collect();
-    open.sort_by(|a, b| a.position.total_cmp(&b.position));
-    open
 }
 
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::notes::domain::test_note;
+    use crate::notes::domain::{test_note, ImageKind, MarkedImage, NoteStatus, SourceImage};
 
     pub(crate) const GENERAL: &str = "1000000000000000";
     pub(crate) const RELEASE: &str = "2000000000000000";
@@ -229,8 +229,9 @@ pub(super) mod tests {
 
     /// The texts of a list's open notes, from the top.
     pub(crate) fn order(book: &NoteBook, list: &str) -> Vec<String> {
-        book.open_notes(list, "")
+        book.in_place(list, "")
             .into_iter()
+            .filter(|n| n.is_open())
             .map(|n| n.text.clone())
             .collect()
     }
@@ -259,8 +260,40 @@ pub(super) mod tests {
         assert_eq!(book().count(), NotesCount::default());
         let mut book = with_notes(&["a", "b"]);
         book.add(id(9), RELEASE, "c".into(), 9).unwrap();
-        book.set_done(&id_of(&book, "a"), true, 10).unwrap();
+        book.set_status(&id_of(&book, "a"), NoteStatus::Done, 10)
+            .unwrap();
+        book.set_status(&id_of(&book, "b"), NoteStatus::ToConfirm, 10)
+            .unwrap();
         assert_eq!(book.count(), NotesCount { open: 2, done: 1 });
+    }
+
+    #[test]
+    fn a_note_put_in_where_only_its_place_differs_touches_that_alone() {
+        let mut book = with_notes(&["a"]);
+        let a = book.notes[0].clone();
+        let moved = Note {
+            position: 4.0,
+            ..a.clone()
+        };
+        assert_eq!(book.replace(moved.clone()), Touched::Position(a.id.clone()));
+        let changed = [
+            Note {
+                status: NoteStatus::InProgress,
+                ..moved.clone()
+            },
+            Note {
+                since: 7,
+                ..moved.clone()
+            },
+            Note {
+                list: RELEASE.into(),
+                ..moved.clone()
+            },
+        ];
+        for note in changed {
+            book.replace(moved.clone());
+            assert_eq!(book.replace(note), Touched::Note(a.id.clone()));
+        }
     }
 
     #[test]
@@ -278,19 +311,41 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn no_id_that_names_a_file_gets_in_unless_the_app_made_it() {
+        let marked = |own: &str, source: &str| {
+            let source = SourceImage {
+                id: source.into(),
+                kind: ImageKind::Png,
+                bytes: 1,
+            };
+            let image = NoteImage {
+                id: own.into(),
+                kind: ImageKind::Png,
+                width: 1,
+                height: 1,
+                bytes: 1,
+                marked: Some(MarkedImage {
+                    source,
+                    marks: Vec::new(),
+                }),
+            };
+            checked_note(&Note {
+                images: vec![image],
+                ..test_note(&id(1), GENERAL, "")
+            })
+        };
+        assert!(marked(&id(2), &id(3)).is_ok());
+        assert!(marked("../2", &id(3)).is_err());
+        assert!(marked(&id(2), "../3").is_err());
+        assert!(marked(&id(2), &id(2)).is_err());
+    }
+
+    #[test]
     fn a_list_open_that_is_gone_opens_the_first() {
         let lists = book().lists;
         let (book, touched) =
             NoteBook::mended(lists, Vec::new(), Some("gone".into()), || unreachable!());
         assert_eq!(book.open_list, GENERAL);
         assert!(touched.is_empty());
-    }
-
-    #[test]
-    fn a_note_is_named_by_its_first_line_cut_to_fit() {
-        let long = "x".repeat(TITLE_CHARS + 10);
-        assert_eq!(note_title(&long).chars().count(), TITLE_CHARS + 1);
-        assert_eq!(note_title("   \n\n"), "");
-        assert_eq!(note_title("\n  Watcher plan \n1."), "Watcher plan");
     }
 }

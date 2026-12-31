@@ -4,25 +4,46 @@ import { type Translator, useTranslation } from '@/shared/i18n';
 import { useShowToast } from '@/shared/ui/toasts';
 import type { Move } from '../../domain/destination';
 import {
-    openNotes,
-    positionAt,
+    positionAfter,
     withImageBack,
     withNotes,
     withoutNote,
     withUpdated,
 } from '../../domain/notes';
-import type { ImageTarget, Mark, MovedNote, Note, NoteImage } from '../../domain/notes.types';
+import type {
+    ImageTarget,
+    ListTarget,
+    Mark,
+    MovedNote,
+    Note,
+    NoteImage,
+    NoteStatus,
+} from '../../domain/notes.types';
 import { useNotesPort } from '../notes.port';
 import type { PendingImages } from '../pending-images';
 import { type BookChanges, bookChanges } from './book-changes';
-import { listActions } from './list-actions';
+import { listActions, listFor } from './list-actions';
+
+/** A note to add: where, on top of its list, what it says, and the images waiting for it. */
+interface NewNote {
+    list: ListTarget;
+    text: string;
+    /** The one it starts in, if not the one every note is made with, To do. */
+    status?: NoteStatus;
+    images: readonly PendingImages[];
+}
 
 /**
- * What Undo does to a note just written into the Inbox and moved where it goes: puts it back into
- * the Inbox (`back`, the quick note's: a note written from another app is never lost) or takes it
- * away (`away`, the `⌘N` box's: no note left anywhere).
+ * What came of a note to add: the note, if one was made, and the images left out by a step that
+ * failed (a toast says why), for the field to keep: never the text of a note made.
  */
-export type AddedUndo = 'back' | 'away';
+export interface AddedNote {
+    note: Note | undefined;
+    left: PendingImages[];
+}
+
+/** How a field adds what is written in it: a note of a text and its images. */
+export type AddNote = (text: string, images: readonly PendingImages[]) => Promise<AddedNote>;
 
 /**
  * Every change to a book's notes. Each shows at once in the cache, then goes to the backend
@@ -39,6 +60,7 @@ export function useNoteActions(book: string) {
         const changes = noteChanges(bookChanges({ book, port, client, showToast, i18n }));
         return {
             ...noteActions(changes),
+            ...addActions(changes),
             ...imageActions(changes),
             ...moveActions(changes),
             ...listActions(changes),
@@ -55,17 +77,28 @@ function noteChanges(changes: BookChanges) {
     const { book, port, i18n, update, send } = changes;
     /** A note new here, or back. */
     const put = (note: Note) => update((notes) => withNotes(notes, [note]));
+    /** Notes as the backend has them now, those gone meanwhile left out. */
+    const updated = (notes: readonly Note[]) => update((all) => withUpdated(all, notes));
+    /** A note as on screen, with some of its fields changed. */
+    const patch = (id: string, fields: Partial<Note>) =>
+        update((notes) => ({
+            ...notes,
+            notes: notes.notes.map((note) => (note.id === id ? { ...note, ...fields } : note)),
+        }));
     return {
         ...changes,
         put,
-        /** Notes as the backend has them now, those gone meanwhile left out. */
-        updated: (notes: readonly Note[]) => update((all) => withUpdated(all, notes)),
-        /** A note as on screen, with some of its fields changed. */
-        patch: (id: string, fields: Partial<Note>) =>
-            update((notes) => ({
-                ...notes,
-                notes: notes.notes.map((note) => (note.id === id ? { ...note, ...fields } : note)),
-            })),
+        updated,
+        patch,
+        /** A status begun now (null), or at the start it had, when Undo gives it back. */
+        giveStatus: (id: string, status: NoteStatus, since: number | null) => {
+            patch(id, { status, since: since ?? Date.now() });
+            return send(
+                i18n.t('notes.changeFailed'),
+                () => port.setNoteStatus(book, id, status, since),
+                (changed) => updated([changed]),
+            );
+        },
         /** Puts a note back as it was given, deleted or not. */
         restore: async (note: Note) => {
             put(note);
@@ -74,20 +107,12 @@ function noteChanges(changes: BookChanges) {
     };
 }
 
-/** The changes to a note in its book: its text, its place, done, taken away. */
+/** The changes to a note in its book: its text, status and place, or taken away. */
 function noteActions(changes: NoteChanges) {
     const { book, port, i18n, showToast, current, update, send } = changes;
-    const { updated, patch, restore } = changes;
+    const { updated, patch, giveStatus, restore } = changes;
     const { t } = i18n;
 
-    const markDone = (note: Note, done: boolean) => {
-        patch(note.id, { done: done ? Date.now() : null });
-        return send(
-            t('notes.changeFailed'),
-            () => port.setNoteDone(book, note.id, done),
-            (changed) => updated([changed]),
-        );
-    };
     /** Deletes a note, saying nothing; whether it went. */
     const takeAway = (note: Note) => {
         update((notes) => withoutNote(notes, note.id));
@@ -105,26 +130,32 @@ function noteActions(changes: NoteChanges) {
             );
             return saved !== undefined;
         },
-        /** Done, with Undo; or open again. */
-        setDone: async (note: Note, done: boolean) => {
-            const changed = await markDone(note, done);
-            if (changed && done) {
-                showToast({
-                    title: t('notes.done'),
-                    action: { label: t('notes.undo'), run: () => void markDone(changed, false) },
-                });
-            }
+        /**
+         * Gives a note a status, begun now; the one it has changes nothing. Done says so, with
+         * Undo, which gives back the status and the start it had: any other shows by itself.
+         */
+        setStatus: async (note: Note, status: NoteStatus) => {
+            if (note.status === status) return;
+            const changed = await giveStatus(note.id, status, null);
+            if (!changed || status !== 'done') return;
+            showToast({
+                title: t('notes.done'),
+                action: {
+                    label: t('notes.undo'),
+                    run: () => void giveStatus(note.id, note.status, note.since),
+                },
+            });
         },
-        /** Moves a note to `index` among the open notes of `list`. */
-        place: (note: Note, list: string, index: number) => {
+        /** Puts a note in `list` right after its note `after`, or on top (null). */
+        place: (note: Note, list: string, after: string | null) => {
             const notes = current();
             if (notes) {
-                const position = positionAt(openNotes(notes.notes, list), note.id, index);
+                const position = positionAfter(notes.notes, note.id, list, after);
                 patch(note.id, { list, position });
             }
             void send(
                 t('notes.moveFailed'),
-                () => port.placeNote(book, note.id, list, index),
+                () => port.placeNote(book, note.id, list, after),
                 updated,
             );
         },
@@ -136,57 +167,64 @@ function noteActions(changes: NoteChanges) {
                 action: { label: t('notes.undo'), run: () => void restore(note) },
             });
         },
-        /**
-         * Tells a note just added here where it is not shown (the `⌘N` box, into the Inbox): Undo
-         * takes it away.
-         */
-        toldAdded: (note: Note, name: string) =>
+        /** Tells where a note just added here is, as it is not on screen: Undo takes it away. */
+        toldAdded: (note: Note, place: Move) =>
             showToast({
-                title: t('notes.addedTo', { name }),
+                title: addedTitle(place, i18n),
                 action: { label: t('notes.undo'), run: () => void takeAway(note) },
             }),
     };
 }
 
-/** The notes added with their images, and the changes to a note's images. */
-function imageActions(changes: NoteChanges) {
-    const { book, port, i18n, showToast, current, send, put, updated, patch, restore } = changes;
+/** The notes added, and the images added to one. */
+function addActions(changes: NoteChanges) {
+    const { book, port, i18n, send, put, giveStatus } = changes;
     const { t } = i18n;
 
-    /** A note on top of a list; the note as stored, or undefined when it failed. */
-    const add = (list: string, text: string) =>
-        send(t('notes.addFailed'), () => port.addNote(book, list, text), put);
     /** Adds images to a note, or to a new one; the note as stored, or undefined. */
     const addImages = (pending: PendingImages, target: ImageTarget) =>
-        send(t('notes.addImageFailed'), () => pending.add(target), put);
+        send(t('notes.addImageFailed'), () => pending.add(book, target), put);
 
     return {
         /**
-         * A note on top of a list with its text and the images waiting for it, in order. The
-         * note as stored, if any was made, and the images left out by a step that failed (a
-         * toast says why): the field keeps those, never the text of a note made.
+         * A note on top of a list: made by its text, or by its first image without one, then given
+         * its status, before the images left, which take a while.
          */
-        addWithImages: async (
-            list: string,
-            text: string,
-            pending: readonly PendingImages[],
-        ): Promise<{ note: Note | undefined; left: PendingImages[] }> => {
+        addNote: async ({ list, text, status, images }: NewNote): Promise<AddedNote> => {
+            const into = await listFor(changes, list);
+            if (into === undefined) return { note: undefined, left: [...images] };
+            const begun = async (made: Note | undefined) => {
+                if (made && status && made.status !== status) {
+                    await giveStatus(made.id, status, null);
+                }
+                return made;
+            };
             let note: Note | undefined;
             if (text.trim() !== '') {
-                note = await add(list, text);
-                if (!note) return { note, left: [...pending] };
+                const add = () => port.addNote(book, into, text);
+                note = await begun(await send(t('notes.addFailed'), add, put));
+                if (!note) return { note, left: [...images] };
             }
-            for (const [index, images] of pending.entries()) {
-                const target: ImageTarget = note
-                    ? { kind: 'note', id: note.id }
-                    : { kind: 'new', list };
-                const added = await addImages(images, target);
-                if (!added) return { note, left: pending.slice(index) };
+            for (const [index, pending] of images.entries()) {
+                const added = note
+                    ? await addImages(pending, { kind: 'note', id: note.id })
+                    : await begun(await addImages(pending, { kind: 'new', list: into }));
+                if (!added) return { note, left: images.slice(index) };
                 note = added;
             }
             return { note, left: [] };
         },
         addImages,
+    };
+}
+
+/** The changes to a note's images. */
+function imageActions(changes: NoteChanges) {
+    const { book, port, i18n, showToast, current, send } = changes;
+    const { updated, patch, restore } = changes;
+    const { t } = i18n;
+
+    return {
         /**
          * Marks a note's image anew: `draw` gives the PNG of the marks over the image as given
          * (none without marks). The note as stored, or undefined when it failed.
@@ -230,18 +268,15 @@ function moveActions(changes: NoteChanges) {
     /** Back in its place: the backend knows what changed since, where the note is by then. */
     const putBack = (note: Note, { to }: MovedNote) =>
         send(t('notes.undoFailed'), () => port.unmoveNote(to, note, book), put);
-    /** Out of the book it went to, and left nowhere. */
-    const takeAway = ({ to, note }: MovedNote) =>
-        send(t('notes.undoFailed'), () => port.deleteNote(to, note.id));
 
     return {
         /**
          * Moves a note to another book or list (the Move dialog); Undo puts it back in its book,
          * list and place. The book it went to is read again when it shows. `added`: a note just
-         * written into the Inbox for there (the quick note, the `⌘N` box), as the toast says, and
-         * what its Undo does.
+         * written into the Inbox for there (the quick note), as the toast then says; its Undo leaves
+         * it in the Inbox, so that a note written from another app is never lost.
          */
-        moveNote: async (note: Note, move: Move, { added }: { added?: AddedUndo } = {}) => {
+        moveNote: async (note: Note, move: Move, { added = false }: { added?: boolean } = {}) => {
             update((notes) => withoutNote(notes, note.id));
             const moved = await send(t('notes.moveFailed'), () =>
                 port.moveNote(book, note.id, move.to, move.list),
@@ -250,20 +285,19 @@ function moveActions(changes: NoteChanges) {
             if (moved.to === book) put(moved.note);
             forget(moved.to);
             const undo = async () => {
-                await (added === 'away' ? takeAway(moved) : putBack(note, moved));
+                await putBack(note, moved);
                 forget(moved.to);
             };
             showToast({
-                title: movedTitle(move, added !== undefined, i18n),
+                title: added ? addedTitle(move, i18n) : t('notes.moved', { name: move.name }),
                 action: { label: t('notes.undo'), run: () => void undo() },
             });
         },
     };
 }
 
-/** What the toast of a move says: where a note just written was added, or where another went. */
-function movedTitle({ name, listName }: Move, added: boolean, { t }: Translator): string {
-    if (!added) return t('notes.moved', { name });
+/** What the toast of a note just written says: where it was added. */
+function addedTitle({ name, listName }: Move, { t }: Translator): string {
     return listName
         ? t('notes.addedToList', { name, list: listName })
         : t('notes.addedTo', { name });

@@ -1,6 +1,5 @@
 //! The disk `LocalFolderBackend` reads directly, within limits: a file, and under a root what
-//! is at a path, never through a folder that is a link, so a link cannot lead out of the
-//! repository.
+//! is at a path, never through a folder that is a link, so a link cannot lead out of the root.
 
 use std::collections::HashMap;
 use std::io::Read;
@@ -144,7 +143,7 @@ fn link_target(target: &Path) -> String {
 }
 
 /// `path` (relative) under `root` and what is there, not following a link, or `None` when nothing
-/// is there or a folder on the way is not a real one, so a link cannot lead out of the repository.
+/// is there or a folder on the way is not a real one, so a link cannot lead out of the root.
 fn inside(root: &Path, path: &Path) -> Option<(PathBuf, std::fs::Metadata)> {
     let mut folder = root.to_path_buf();
     for name in path.parent()?.components() {

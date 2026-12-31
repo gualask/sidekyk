@@ -1,7 +1,8 @@
-import type { Opened, ProjectList, ProjectsPort } from '@/modules/projects';
+import { isParent, type Opened, type ProjectList, type ProjectsPort } from '@/modules/projects';
 import type { ProjectFolder, ProjectInfo, ProjectLocation } from '@/shared/projects/project-info';
+import { failure } from './failure';
 import type { FixtureNotes } from './notes';
-import { newAvatar } from './projects.fixture';
+import { newFolder, newProject, nextColor, projectAt } from './projects.fixture';
 import {
     ADDED_FOLDERS,
     initialProjects,
@@ -9,12 +10,7 @@ import {
     pickedLocation,
     pickedParent,
 } from './projects.fixture-data';
-import { failure, newId, type Scenario } from './scenario';
-
-/** A folder found at `location`, with a new id, as the backend makes one for a project. */
-function newFolder(location: ProjectLocation): ProjectFolder {
-    return { ...location, id: newId() };
-}
+import type { Scenario } from './scenario';
 
 /** Whether one of two roots is the other or inside it, as `Location::overlaps` (one machine). */
 function overlaps(a: string, b: string): boolean {
@@ -89,10 +85,10 @@ export function fixtureProjectsPort(
     notes: Pick<FixtureNotes, 'drop' | 'merge'>,
 ): { port: ProjectsPort; openFolder: (name: string) => void } {
     const { list, update, project, folder } = projects;
-    // the project following the folder at `root`, if one does
-    const projectAt = (root: string) =>
-        list().projects.find((p) => p.folders.some((f) => f.root === root));
-    const followed = (root: string) => projectAt(root) !== undefined;
+    const followed = (root: string) => projectAt(list().projects, root) !== undefined;
+    // as `ProjectList::add`, before it goes in the list: a color of its own
+    const madeProject = (name: string, locations: readonly ProjectLocation[]) =>
+        newProject(name, locations, nextColor(list().projects));
     // as in `src-tauri/crates/core/src/projects/domain/list.rs`: a project removed takes its
     // notes; when on screen, the next project shows, else the previous
     const removeProject = (projectId: string) => {
@@ -127,19 +123,15 @@ export function fixtureProjectsPort(
         // above repositories of no project: nothing changes, the dialog asks
         if (name === 'Projects' && !list().projects.some((p) => p.name === name)) {
             const choice = pickedParent(list());
-            if (choice.kind === 'usable' && choice.repositories.some((r) => r.inProject === null)) {
+            if (choice.kind === 'usable' && isParent(choice)) {
                 opened = { kind: 'choice', choice };
                 tellProjectsChanged();
                 return;
             }
         }
         const found = list().projects.find((p) => p.name === name);
-        const shown: ProjectInfo = found ?? {
-            id: newId(),
-            name,
-            folders: [newFolder({ kind: 'local', root: `/Users/dev/Projects/${name}` })],
-            avatar: newAvatar(list().projects),
-        };
+        const root = `/Users/dev/Projects/${name}`;
+        const shown = found ?? madeProject(name, [{ kind: 'local', root }]);
         const all = found ? list().projects : [...list().projects, shown];
         update({ ...list(), projects: all, active: shown.id });
         opened = { kind: 'project', id: shown.id, folderId: shown.folders[0].id };
@@ -168,12 +160,7 @@ export function fixtureProjectsPort(
             if (locations.some((location) => followed(location.root))) {
                 throw failure('unknown');
             }
-            const made: ProjectInfo = {
-                id: newId(),
-                name: name.trim(),
-                folders: locations.map(newFolder),
-                avatar: newAvatar(list().projects),
-            };
+            const made = madeProject(name.trim(), locations);
             return update({ ...list(), projects: [...list().projects, made], active: made.id });
         },
         editProject: async (projectId, name, avatar) => {
@@ -193,7 +180,7 @@ export function fixtureProjectsPort(
         relocateFolder: async (folderId) => {
             const moved = folder(folderId);
             const root = `${moved.root}-moved`;
-            const other = projectAt(root);
+            const other = projectAt(list().projects, root);
             if (other) return { kind: 'inProject', id: other.id, name: other.name };
             return {
                 kind: 'changed',
@@ -214,7 +201,7 @@ export function fixtureProjectsPort(
             const picked = ADDED_FOLDERS[addedFolders % ADDED_FOLDERS.length];
             addedFolders += 1;
             const { root } = picked.location;
-            const other = projectAt(root);
+            const other = projectAt(list().projects, root);
             if (other && other !== target) {
                 return { kind: 'inProject', id: other.id, name: other.name };
             }

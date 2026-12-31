@@ -16,9 +16,8 @@ The UI in English and Italian: the frontend's text, and what the backend writes 
   (`relativeTimeWidth`).
 - Key names as printed on keys (`Ctrl`, `Alt`, `Shift`, `Space`).
 - A list in a sentence is the language's (`Intl.ListFormat`): `⌃, ⌥ or ⌘`, `⌃, ⌥ o ⌘`. Names
-  listed as a label (a project's folders, the files waiting) and facts side by side (a card's
-  time and length) are parted by a comma in every language, not joined by its `and`: they stay
-  short, and read alike.
+  listed as a label (a project's folders, the files waiting) are parted by a comma in every language,
+  not joined by its `and`: they stay short, and read alike.
 - Text that leaves the app follows the UI's language: the copy marker `(removed in a1b2c3d)`, the
   export's headings, the first list (`General` / `Generale`, kept once created).
 - Not translated: git's and the backend's errors without a code (`unknown`), shown as they come.
@@ -48,11 +47,11 @@ The UI in English and Italian: the frontend's text, and what the backend writes 
 - No number another layer owns in a text, such as a backend limit: it comes with the data (the
   walk's `{duration}`, the commits' `{count}`), or the text goes without it. A copy in two
   catalogs goes stale unseen when the constant changes.
-- Own code over a library. Compared on npm that day: i18next 26.5 (13.5 kB gzip; its
-  CLI for unused keys 86 dependencies, 16 MB), Lingui 6.10 (macros need Babel in the Vite 8 build,
-  107 dependencies), react-intl 12.1, Paraglide 2.29 (215 MB of dependencies), Fluent
-  (`@fluent/react` last released 2023-08). For two languages and ~330 strings none adds what we
-  need; the check gives unused-key safety. Pattern from Fyler, English as source.
+- Own code over a library. Compared on npm: i18next 26.5 (13.5 kB gzip; its CLI for unused keys 86
+  dependencies, 16 MB), Lingui 6.10 (macros need Babel in the Vite 8 build, 107 dependencies),
+  react-intl 12.1, Paraglide 2.29 (215 MB of dependencies), Fluent (`@fluent/react` last released
+  2023-08). For two languages and a few hundred strings none adds what we need; the check gives
+  unused-key safety. Pattern from Fyler, English as source.
 - `navigator.languages` over a Rust locale crate: WKWebView reports the system's
   languages inside an `.app` with or without `CFBundleLocalizations` (a Swift harness). WebKitGTK
   and WebView2: to try (`ROADMAP.md`).

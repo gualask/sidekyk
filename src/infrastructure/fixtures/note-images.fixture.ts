@@ -7,8 +7,9 @@ import {
     type NotesPort,
     sourceImage,
 } from '@/modules/notes';
+import { failure } from './failure';
+import { newId } from './new-id';
 import { addedNote, type Book, noteOf } from './note-books.fixture';
-import { failure, newId } from './scenario';
 
 /** An image as Vite serves it, with its size on disk and in pixels. */
 interface ServedImage {

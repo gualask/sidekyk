@@ -1,17 +1,21 @@
 //! Wire contracts shared with the frontend (`src/modules/notes/domain/notes.types.ts`), and the
 //! forms notes are stored in.
+//!
+//! A stored form is known by its structure alone, `Note` and `NoteList` with what they hold
+//! included: a field it does not know, or one missing, refuses the file, so no write loses what
+//! another build put there. Serde reads a missing `Option` as `None`: `Option::deserialize` asks
+//! for the field.
 
 use serde::{Deserialize, Serialize};
 
-/// The Inbox's book on the wire. No project id is it: ids are 16 hex digits, and before them
-/// absolute paths or `wsl:…`.
+/// The Inbox's book on the wire. No project id is it: ids are 16 hex digits.
 pub const INBOX_BOOK: &str = "inbox";
 
 /// Whose notes: the Inbox's, or a project's. On the wire a string, `INBOX_BOOK` or the project's
 /// id, made a `Book` where the projects are known. Two books are the same when their keys are.
 #[derive(Clone, Debug)]
 pub enum Book {
-    /// Where notes of no project wait to be sorted: one list, never shown, and no done.
+    /// Where notes of no project wait to be sorted: one list, never shown, and no statuses.
     Inbox,
     /// A project's, by its id; its name names the folder made for them.
     Project { id: String, name: String },
@@ -26,8 +30,8 @@ impl Book {
         }
     }
 
-    /// Whether its notes can be done: one moved to the Inbox opens.
-    pub fn has_done(&self) -> bool {
+    /// Whether its notes have a status: one moved to the Inbox loses its own.
+    pub fn has_statuses(&self) -> bool {
         !matches!(self, Self::Inbox)
     }
 }
@@ -45,6 +49,16 @@ pub enum ListTarget {
     New {
         name: String,
     },
+}
+
+/// Where a note goes in a list; an agent writes `top`, `bottom` or the id of the note to follow.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    Top,
+    Bottom,
+    #[serde(untagged)]
+    After(String),
 }
 
 /// The formats a note takes: those every webview shows.
@@ -82,7 +96,7 @@ impl ImageKind {
 
 /// An image of a note, kept beside its notes as given, with a thumbnail for the cards.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NoteImage {
     /// Names its files: `<id>.<extension>`, and the thumbnail's `<id>.thumb.png`.
     pub id: String,
@@ -92,9 +106,8 @@ pub struct NoteImage {
     pub height: u32,
     /// The size of its file.
     pub bytes: u64,
-    /// Its marks and the image under them, when it is that image marked; `None` in an image
-    /// stored before marks.
-    #[serde(default)]
+    /// Its marks and the image under them, when it is that image marked.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub marked: Option<MarkedImage>,
 }
 
@@ -132,7 +145,7 @@ impl NoteImage {
 /// An image marked: a PNG drawn by the frontend, the image as given under the marks it shows, so
 /// they stay editable.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MarkedImage {
     /// The image as given, as large as the marked one.
     pub source: SourceImage,
@@ -142,7 +155,7 @@ pub struct MarkedImage {
 
 /// The image under the marks: its file is `<id>.<extension>`, its thumbnail `<id>.thumb.png`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SourceImage {
     pub id: String,
     pub kind: ImageKind,
@@ -163,17 +176,19 @@ impl SourceImage {
 /// A label on an image, a letter or a text, with a tail pointing at a spot; a tail with no text
 /// is a plain arrow. Points in the image's pixels.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Mark {
     /// The label's middle.
     pub x: u32,
     pub y: u32,
     pub text: String,
     /// Where its tail points, if it has one.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub tail: Option<MarkPoint>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MarkPoint {
     pub x: u32,
     pub y: u32,
@@ -187,29 +202,46 @@ pub enum ImageTarget {
     New { list: String },
 }
 
+/// How far a note's work is, spelled alike for the page, the files and the agents. One waiting for
+/// the user says why.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoteStatus {
+    #[default]
+    Todo,
+    InProgress,
+    /// It waits for the user's answer.
+    Question,
+    /// It waits for the user to check it.
+    ToConfirm,
+    Done,
+}
+
 /// One note: a card of plain text in a list of a book, and its images below the text.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Note {
     pub id: String,
     /// The list it is in.
     pub list: String,
-    /// Its place among the open notes of its list, lowest on top. Only the order means anything:
-    /// a note moved between two others takes a value between theirs.
+    /// Its place among the notes of its list, kept whatever its status: lowest on top, where what
+    /// matters most is. Only the order means anything: a note moved between two others takes a
+    /// value between theirs.
     pub position: f64,
     pub text: String,
-    /// When its text last changed, in milliseconds since the Unix epoch, as every time here.
+    /// When its text or its images last changed, in milliseconds since the Unix epoch, as every
+    /// time here.
     pub edited: u64,
-    /// When it was marked done, or `None` while open.
-    pub done: Option<u64>,
-    /// In the order they came in; none in a note stored before images.
-    #[serde(default)]
+    pub status: NoteStatus,
+    /// When its status began.
+    pub since: u64,
+    /// In the order they came in.
     pub images: Vec<NoteImage>,
 }
 
 /// A list of notes, by topic.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NoteList {
     pub id: String,
     pub name: String,
@@ -220,7 +252,7 @@ pub struct NoteList {
 #[serde(rename_all = "camelCase")]
 pub struct ProjectNotes {
     pub lists: Vec<NoteList>,
-    /// In no particular order: open notes sort by `position`, done ones by `done`.
+    /// In no particular order: `list_order` sorts a list's.
     pub notes: Vec<Note>,
     pub open_list: String,
 }
@@ -266,39 +298,25 @@ pub struct MovedList {
     pub joined: bool,
 }
 
-/// Every stored file says which version of its form it is in.
-pub(super) const STORED_VERSION: u8 = 1;
-
-/// `project.json`: which project a folder of notes belongs to.
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+/// `project.json`: which project a folder of notes belongs to. Written once, with its folder, it
+/// loses nothing: a field it does not know is ignored.
+#[derive(Serialize, Deserialize)]
 pub(super) struct StoredProject {
-    pub(super) version: u8,
-    /// The project's id; before ids, its root, which is a local project's id.
-    #[serde(alias = "root")]
     pub(super) id: String,
 }
 
-/// `<id>.json`: one note.
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
-pub(super) struct StoredNote {
-    pub(super) version: u8,
-    #[serde(flatten)]
-    pub(super) note: Note,
-}
-
 /// `lists.json`: the lists, in the user's order.
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct StoredLists {
-    pub(super) version: u8,
     pub(super) lists: Vec<NoteList>,
 }
 
 /// `state.json`: what the panel showed last, kept on this machine only.
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct StoredState {
-    pub(super) version: u8,
-    pub(super) open_list: Option<String>,
+    pub(super) open_list: String,
 }
 
 #[cfg(test)]
@@ -320,7 +338,8 @@ mod tests {
             position: -1.5,
             text: "Try the rail".into(),
             edited: 2,
-            done: None,
+            status: NoteStatus::Todo,
+            since: 1,
             images: Vec::new(),
         }
     }
@@ -345,12 +364,78 @@ mod tests {
                     "position": -1.5,
                     "text": "Try the rail",
                     "edited": 2,
-                    "done": null,
+                    "status": "todo",
+                    "since": 1,
                     "images": []
                 }],
                 "openList": "fedcba9876543210"
             })
         );
+    }
+
+    #[test]
+    fn statuses_are_spelled_as_the_frontend_does() {
+        use NoteStatus::*;
+        assert_eq!(
+            serde_json::to_value([Todo, InProgress, Question, ToConfirm, Done]).unwrap(),
+            serde_json::json!(["todo", "in_progress", "question", "to_confirm", "done"])
+        );
+    }
+
+    /// `whole` reads as a `T`; with a field more, or without any one of its own, it does not.
+    fn read_whole_or_refused<T: serde::de::DeserializeOwned>(whole: &serde_json::Value) {
+        let reads = |fields: &serde_json::Map<_, _>| {
+            serde_json::from_value::<T>(fields.clone().into()).is_ok()
+        };
+        let fields = whole.as_object().unwrap();
+        assert!(reads(fields), "{whole}");
+        let mut more = fields.clone();
+        more.insert("pinned".into(), true.into());
+        assert!(!reads(&more), "{whole}");
+        for field in fields.keys() {
+            let mut less = fields.clone();
+            less.remove(field);
+            assert!(!reads(&less), "{whole} without {field}");
+        }
+    }
+
+    #[test]
+    fn what_a_stored_file_holds_is_read_whole_or_refused() {
+        let note = serde_json::json!({
+            "id": "0123456789abcdef",
+            "list": "fedcba9876543210",
+            "position": 0.5,
+            "text": "Look",
+            "edited": 2,
+            "status": "question",
+            "since": 1,
+            "images": [{
+                "id": "1111111111111111",
+                "kind": "png",
+                "width": 8,
+                "height": 6,
+                "bytes": 90,
+                "marked": {
+                    "source": { "id": "00112233445566ff", "kind": "jpeg", "bytes": 70 },
+                    "marks": [{ "x": 1, "y": 2, "text": "A", "tail": { "x": 3, "y": 4 } }]
+                }
+            }]
+        });
+        let image = &note["images"][0];
+        let marked = &image["marked"];
+        let mark = &marked["marks"][0];
+        read_whole_or_refused::<Note>(&note);
+        read_whole_or_refused::<NoteImage>(image);
+        read_whole_or_refused::<MarkedImage>(marked);
+        read_whole_or_refused::<SourceImage>(&marked["source"]);
+        read_whole_or_refused::<Mark>(mark);
+        read_whole_or_refused::<MarkPoint>(&mark["tail"]);
+
+        let list = serde_json::json!({ "id": "fedcba9876543210", "name": "Release" });
+        read_whole_or_refused::<NoteList>(&list);
+        read_whole_or_refused::<StoredLists>(&serde_json::json!({ "lists": [list] }));
+        let state = serde_json::json!({ "openList": "fedcba9876543210" });
+        read_whole_or_refused::<StoredState>(&state);
     }
 
     #[test]
@@ -362,13 +447,14 @@ mod tests {
             },
             index: 2,
             notes: vec![Note {
-                done: Some(3),
+                status: NoteStatus::Done,
+                since: 3,
                 ..note()
             }],
         };
         let json = serde_json::to_value(&deleted).unwrap();
         assert_eq!(json["index"], 2);
-        assert_eq!(json["notes"][0]["done"], 3);
+        assert_eq!(json["notes"][0]["since"], 3);
         assert_eq!(
             serde_json::from_value::<DeletedList>(json).unwrap(),
             deleted
@@ -444,7 +530,7 @@ mod tests {
     }
 
     #[test]
-    fn an_image_uses_the_frontend_field_names_and_a_note_before_images_has_none() {
+    fn an_image_uses_the_frontend_field_names() {
         let image = NoteImage {
             id: "00112233445566ff".into(),
             kind: ImageKind::Jpeg,
@@ -464,23 +550,6 @@ mod tests {
                 "marked": null
             })
         );
-        let mut before_marks = serde_json::to_value(&image).unwrap();
-        before_marks.as_object_mut().unwrap().remove("marked");
-        assert_eq!(
-            serde_json::from_value::<NoteImage>(before_marks).unwrap(),
-            image
-        );
-        let mut json = serde_json::to_value(StoredNote {
-            version: STORED_VERSION,
-            note: note(),
-        })
-        .unwrap();
-        json.as_object_mut().unwrap().remove("images");
-        assert!(serde_json::from_value::<StoredNote>(json)
-            .unwrap()
-            .note
-            .images
-            .is_empty());
     }
 
     #[test]
@@ -529,19 +598,5 @@ mod tests {
         assert_eq!(marked.kind_of("00112233445566ff"), Some(ImageKind::Jpeg));
         assert_eq!(marked.kind_of("2222222222222222"), None);
         assert_eq!(SourceImage::of(source), marked.marked.unwrap().source);
-    }
-
-    #[test]
-    fn a_stored_note_is_the_note_with_its_version() {
-        let stored = StoredNote {
-            version: STORED_VERSION,
-            note: note(),
-        };
-        let mut json = serde_json::to_value(&stored).unwrap();
-        assert_eq!(json["version"], 1);
-        assert_eq!(json["text"], "Try the rail");
-        // a field no longer kept, in the files that have it
-        json["created"] = 1.into();
-        assert_eq!(serde_json::from_value::<StoredNote>(json).unwrap(), stored);
     }
 }

@@ -21,10 +21,10 @@ idle when it sits in the background.
   (`path:lines`, then the text, by default), ready to paste to Codex, Claude Code or any other
   agent.
 - One palette: `⌘K` by name (projects, files, lists, notes), `⌘F` in the files' contents.
-- Notes per project, as cards in lists, and an Inbox for whatever comes to mind; a new note over
-  any view (`⌘N`); export to Markdown.
+- Notes per project, as cards in lists, each list a board (To do, In progress, Review, Done), and
+  an Inbox for whatever comes to mind; a new todo from any view (`⌘N`); export to Markdown.
 - Enable [local MCP](docs/features/agents-mcp.md) in Settings to let agents read notes and
-  marked screenshots, add cards, complete them and reopen them across all projects.
+  marked screenshots, add cards and move them across the board as they work, in all projects.
   Install Sidekyk for all your projects in Codex or Claude Code from the same settings,
   or copy the configuration for another client. MCP starts off. The Inbox stays private.
 - A tray icon and a global shortcut to show or hide the window. Idle while waiting for work.
@@ -65,8 +65,8 @@ pnpm install
 pnpm tauri:dev
 ```
 
-The app adds and opens the repository of the folder given as its first argument; else it starts
-at all projects, the one it showed last selected.
+The app opens the project of the folder given as its first argument, added when no project has it;
+else it starts at all projects, the one it showed last selected.
 
 `pnpm tauri:dev` runs "Sidekyk Dev" (`src-tauri/tauri.dev.conf.json`): identifier
 `io.github.gualask.sidekyk.dev`, so its own projects, notes, settings and logs, and its own single
@@ -90,9 +90,9 @@ Sidekyk writes a log to the app's log directory, and keeps the previous session'
 
 `pnpm tauri:dev` writes under `io.github.gualask.sidekyk.dev` instead.
 
-
-- `sidekyk.log` (release builds): startup, the repository opened, failures and panics. Nothing
-  else is written, and nothing at all while the app is idle. Attach it when reporting a problem.
+- `sidekyk.log` (release builds): what is rare, as startup and failures, and nothing while the app is
+  idle ([the whole list](docs/architecture.md#logs)). It holds the paths of the folders opened. Attach
+  it when reporting a problem.
 - `sidekyk-dev.log` (development builds, also on stderr): every git command with its duration,
   every watcher batch and whether it refreshed the app, every command's duration.
 
@@ -100,11 +100,6 @@ Sidekyk writes a log to the app's log directory, and keeps the previous session'
 
 ## Check
 
-```sh
-pnpm lint && pnpm typecheck && pnpm test && pnpm knip && pnpm boundaries:check
-cargo test --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-```
-
-See `AGENTS.md` for conventions and `docs/architecture.md` and `docs/backend.md` for the layering; `docs/testing.md` says
-what the checks cover.
+The checks to run, and the conventions they do not cover: [AGENTS.md](AGENTS.md). What each check covers:
+[docs/testing.md](docs/testing.md). The layering: [docs/architecture.md](docs/architecture.md) and
+[docs/backend.md](docs/backend.md).

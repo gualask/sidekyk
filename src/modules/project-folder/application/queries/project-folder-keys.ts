@@ -8,11 +8,11 @@ import type {
 } from '../../domain/project-folder.types';
 
 /**
- * Every query of a repository starts with its folder's id, so a change on disk refetches only
- * its own.
+ * Every query of a project's folder starts with its id, so a change on disk refetches only its
+ * own.
  */
 export const projectFolderKeys = {
-    all: ['repository'] as const,
+    all: ['project-folder'] as const,
     of: (folderId: string) => [...projectFolderKeys.all, folderId] as const,
     kind: (folderId: string) => [...projectFolderKeys.of(folderId), 'kind'] as const,
     snapshot: (folderId: string) => [...projectFolderKeys.of(folderId), 'snapshot'] as const,
@@ -71,7 +71,7 @@ function touchesPath(changed: readonly string[] | null, path: unknown): boolean 
 
 /**
  * Whether files written in the working tree (`changed`, or any when `null`) may change what a
- * repository query read, from its key as `projectFolderKeys` lays it out. They make no commit and
+ * folder's query read, from its key as `projectFolderKeys` lays it out. They make no commit and
  * change neither the index nor HEAD, so neither the recent commits nor a staged diff; an open
  * file, its colors or its diff only when it is theirs.
  */
@@ -106,7 +106,7 @@ export function worktreeChangeTouches(
 
 /**
  * Whether a change to ignored paths only (`changed`, or any ignored path shown when `null`) may
- * change what a repository query read: what lists them (a folder of the tree holding them) and
+ * change what a folder's query read: what lists them (a folder of the tree holding them) and
  * what shows one. Git's status, the recent files and searches leave ignored paths out.
  */
 export function ignoredChangeTouches(
@@ -128,7 +128,7 @@ export function ignoredChangeTouches(
 }
 
 /**
- * What a commit changed never changes: kept apart from the repository's keys, so neither a change
+ * What a commit changed never changes: kept apart from the folder's keys, so neither a change
  * on disk nor the window showing again reads it twice.
  */
 export const commitKeys = {
@@ -168,11 +168,9 @@ export function isOld({ state }: { state: QueryState<unknown> }): boolean {
 }
 
 /**
- * When a read kept until something says it changed is read again as a component shows it: with
- * `freshOnShow`, only once it is old (`isOld`); otherwise every time.
+ * A `refetchOnMount` for a read kept until something says it changed: read again as a component
+ * shows it, once it is old (`isOld`).
  */
-export function refetchOnShow(
-    freshOnShow: boolean,
-): true | ((query: { state: QueryState<unknown> }) => 'always' | false) {
-    return freshOnShow ? (query) => (isOld(query) ? 'always' : false) : true;
+export function whenOld(query: { state: QueryState<unknown> }): 'always' | false {
+    return isOld(query) ? 'always' : false;
 }

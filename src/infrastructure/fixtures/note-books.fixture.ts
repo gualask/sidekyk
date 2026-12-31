@@ -3,11 +3,11 @@ import {
     type ListTarget,
     type Note,
     type NoteList,
-    openNotes,
     type ProjectNotes,
-    positionAt,
+    positionAfter,
 } from '@/modules/notes';
-import { failure, newId } from './scenario';
+import { failure } from './failure';
+import { newId } from './new-id';
 
 /** A book's notes in memory, as the backend's store keeps them: its lists, its notes, the list open. */
 export interface Book {
@@ -52,10 +52,11 @@ export function addedNote(book: Book, list: string, text: string): Note {
     const added: Note = {
         id: newId(),
         list,
-        position: positionAt(openNotes(book.notes, list), '', 0),
+        position: positionAfter(book.notes, '', list, null),
         text,
         edited: now,
-        done: null,
+        status: 'todo',
+        since: now,
         images: [],
     };
     book.notes.push(added);
@@ -67,12 +68,18 @@ export function replace(book: Book, put: Note) {
     book.notes = [...book.notes.filter((n) => n.id !== put.id), { ...put }];
 }
 
+/** `note` as the Inbox takes it, to do: as the backend's `entering`. */
+export function offBoard(note: Note): Note {
+    const since = note.status === 'todo' ? note.since : Date.now();
+    return { ...note, status: 'todo', since };
+}
+
 /** `was`, moved to `book`, as it goes back where it was: as the backend's `sent_back`. */
-export function sentBack(book: Book, was: Note, reopened: boolean): Note {
+export function sentBack(book: Book, was: Note, hasStatuses: boolean): Note {
     const now = book.notes.find((n) => n.id === was.id);
     if (!now) return was;
-    const { list, position } = was;
-    return { ...now, list, position, done: reopened ? was.done : now.done };
+    const { status, since } = hasStatuses ? now : was;
+    return { ...now, list: was.list, position: was.position, status, since };
 }
 
 export function takeOut(book: Book, id: string) {
@@ -89,9 +96,14 @@ export function removeList(book: Book, id: string) {
 export function targetList(book: Book, target: ListTarget): string {
     if (target.kind === 'open') return book.openList;
     if (target.kind === 'list') return listOf(book, target.id).id;
-    const added = { id: newId(), name: target.name.trim() };
+    return pushList(book, target.name).id;
+}
+
+/** A new list, last; the open one stays. */
+export function pushList(book: Book, name: string): NoteList {
+    const added = { id: newId(), name: name.trim() };
     book.lists.push(added);
-    return added.id;
+    return added;
 }
 
 /** Takes a book's list out with its notes; the last list stays. */
@@ -112,25 +124,45 @@ export function putList(book: Book, deleted: DeletedList) {
     book.openList = deleted.list.id;
 }
 
+/** The first list of the book of that name, case aside: as the backend's `list_called`. */
+function listCalled(book: Book, name: string): NoteList | undefined {
+    const wanted = name.toLowerCase();
+    return book.lists.find((l) => l.name.toLowerCase() === wanted);
+}
+
+/** Puts notes in a list of the book, below its own in their order: as the backend's `put_below`. */
+export function putBelow(book: Book, list: string, notes: readonly Note[]) {
+    const there = book.notes.filter((n) => n.list === list).map((n) => n.position);
+    let last = Math.max(-1, ...there);
+    for (const moved of [...notes].sort((a, b) => a.position - b.position)) {
+        last += 1;
+        replace(book, { ...moved, list, position: last });
+    }
+}
+
 /**
- * Puts `notes` in `book`'s list named `name` (case ignored), made after its lists when it has none,
- * the open ones at the bottom: as the backend's `absorb`. Returns the list's id, and whether it
- * was there already.
+ * Puts notes in the book's list of that name, made after its lists when it has none: as the
+ * backend's `absorb`. Returns the list's id, and whether it was there already.
  */
 export function absorb(
     book: Book,
     name: string,
     notes: readonly Note[],
 ): { into: string; joined: boolean } {
-    const lower = name.toLowerCase();
-    const same = book.lists.find((l) => l.name.toLowerCase() === lower);
-    const taker = same ?? { id: newId(), name };
-    if (!same) book.lists.push(taker);
-    let bottom = openNotes(book.notes, taker.id).at(-1)?.position ?? -1;
-    for (const moved of [...notes].sort((a, b) => a.position - b.position)) {
-        if (moved.done === null) bottom += 1;
-        const position = moved.done === null ? bottom : moved.position;
-        replace(book, { ...moved, list: taker.id, position });
+    const same = listCalled(book, name);
+    const into = (same ?? pushList(book, name)).id;
+    putBelow(book, into, notes);
+    return { into, joined: same !== undefined };
+}
+
+/**
+ * Puts notes in a list of their own, last, named after `label` too when the name is taken, then
+ * numbered: as the backend's `adopt`.
+ */
+export function adopt(book: Book, name: string, notes: readonly Note[], label: string) {
+    let free = name;
+    for (let number = 1; listCalled(book, free); number += 1) {
+        free = number === 1 ? `${name} (${label})` : `${name} (${label}) ${number}`;
     }
-    return { into: taker.id, joined: same !== undefined };
+    putBelow(book, pushList(book, free).id, notes);
 }

@@ -34,7 +34,7 @@ pub use contracts::{
 pub(crate) use fake::FakeBackend;
 pub use name_order::compare_names;
 pub use open::{
-    existing_folder, existing_root, repositories_inside, repository_name, resolve_folder,
+    existing_folder, existing_root, folder_name, repositories_inside, resolve_folder,
     resolve_repository,
 };
 pub use ports::{
@@ -61,7 +61,7 @@ pub use watch::{
 pub enum FolderKind {
     /// A `.git` at its root (a folder, or a file for linked worktrees and submodules).
     Repository,
-    /// Without git: Files and Notes, no Changes.
+    /// Without git: nothing tells what changed.
     Plain,
 }
 

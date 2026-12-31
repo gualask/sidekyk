@@ -1,17 +1,9 @@
-import {
-    type KeyboardEvent,
-    useEffect,
-    useEffectEvent,
-    useLayoutEffect,
-    useRef,
-    useState,
-} from 'react';
+import { type KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { hasModifier } from '@/shared/platform/shortcut';
 import { useCopyToClipboard } from '@/shared/ui/hooks/use-copy-to-clipboard';
 import { useCaptureDraft, useDropCrops, useWriteCapture } from '../../application/captures';
 import { useNotesPort } from '../../application/notes.port';
-import { useNotesSettings } from '../../application/notes-settings';
 import {
     type CaptureDraft,
     type CaptureFocus,
@@ -30,7 +22,7 @@ import { sourceImage } from '../../domain/notes';
 import { DiscardDialog } from '../DiscardDialog';
 import { useChoice } from '../destination-field/use-choice';
 import { drawnPng } from '../mark-editor/drawing/draw-marks';
-import { linesClass, wrapLines } from '../notes-layout';
+import { NoteField } from '../NoteField';
 import { CaptureFoot } from './CaptureFoot';
 import { enterKeys } from './enter-keys';
 import { ImageEditor } from './ImageEditor';
@@ -38,7 +30,7 @@ import { ImageStrip } from './ImageStrip';
 import { useCaptureDestination, whereTo } from './use-capture-destination';
 
 /**
- * The capture window (`docs/features/capture.md`): the draft's image selected with its marks, the
+ * The capture window (`docs/features/capture-window.md`): the draft's image selected with its marks, the
  * strip of its images and the + that captures another area into it, the text, and where the note
  * goes (Move's field, or the note it is for), the keys at the bottom right. `↵` writes the note
  * and closes, `⌘↵` copies it too, for an agent; `Esc` (or `closeAsked`, the window's `⌘W`)
@@ -101,7 +93,6 @@ function CaptureForm({
 }) {
     const { t } = useTranslation();
     const port = useNotesPort();
-    const settings = useNotesSettings();
     const { update, end } = useCaptureDraft();
     const dropCrops = useDropCrops();
     const write = useWriteCapture(drawnPng);
@@ -109,7 +100,7 @@ function CaptureForm({
     const imageRoot = useRef<HTMLDivElement>(null);
     const text = useRef<HTMLTextAreaElement>(null);
     const where = useRef<HTMLInputElement>(null);
-    const destination = useCaptureDestination(draft, live);
+    const destination = useCaptureDestination(draft);
     const choice = useChoice(live, destination);
     const [busy, setBusy] = useState(false);
     const [asking, setAsking] = useState(false);
@@ -118,7 +109,6 @@ function CaptureForm({
     const index = Math.min(draft.selected, draft.images.length - 1);
     const image = draft.images[index];
 
-    useLayoutEffect(() => wrapLines(text.current, settings.lines), [settings.lines]);
     useEffect(() => {
         imageRoot.current?.focus();
     }, []);
@@ -247,18 +237,14 @@ function CaptureForm({
                     }}
                     onCapture={() => void port.startCapture({ kind: 'last' })}
                 />
-                <textarea
-                    ref={text}
+                <NoteField
+                    field={text}
                     rows={2}
-                    spellCheck={false}
-                    value={draft.text}
+                    text={draft.text}
+                    onText={(typed) => update((held) => ({ ...held, text: typed }))}
                     placeholder={t('quickNote.placeholder')}
                     aria-label={t('notes.note')}
-                    className={`shrink-0 resize-none bg-transparent text-[15px]/[1.5] text-ui-text outline-none placeholder:text-ui-text-muted ${linesClass(settings.lines)}`}
-                    onChange={(event) => {
-                        const value = event.target.value;
-                        update((held) => ({ ...held, text: value }));
-                    }}
+                    className="shrink-0 bg-transparent text-[15px]/[1.5] text-ui-text"
                     onKeyDown={textKey}
                 />
             </div>

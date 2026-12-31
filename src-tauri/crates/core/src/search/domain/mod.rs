@@ -1,9 +1,8 @@
 //! The command palette's search: what was typed, ranked against the projects and the note lists and
 //! notes of every book at all projects, or the files, note lists and notes of the project on screen
-//! (`⌘K`); or looked for in those files' contents (`⌘F`). Names are ranked from
-//! what the caller hands over; contents are read through the repository's port. The pickers (Move,
-//! the quick note's destination, the folder dialog, branches) rank their names the same way
-//! (`rank_names`).
+//! (`⌘K`). Names are ranked from what the caller hands over. The pickers (a note's destination, the
+//! folder dialog, branches) rank theirs the same way (`rank_names`). What the files hold is the
+//! folder's to search (`⌘F`, `project_folder::domain::search`).
 
 mod contracts;
 mod notes;

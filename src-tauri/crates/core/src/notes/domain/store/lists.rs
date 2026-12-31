@@ -40,7 +40,7 @@ impl NotesStore {
 
     /// Moves every list of `from` with its notes into `into`, after its own lists, then deletes
     /// `from`: a project merged into another. A list whose name `into` has takes `from`'s label
-    /// after it ("Notes (web)"), so no list mixes unseen; a list without notes stays behind.
+    /// after it (`NoteBook::adopt`); a list without notes stays behind.
     pub fn merge_book(
         &self,
         storage: &dyn NotesStorage,
@@ -57,12 +57,7 @@ impl NotesStore {
                 if notes.is_empty() {
                     continue;
                 }
-                let named = NoteList {
-                    id: list.id.clone(),
-                    name: merged_name(&list.name, taking, label),
-                };
-                let (_, _, touched) = taking.absorb(&named, notes, new_list_id(taking))?;
-                took.extend(touched);
+                took.extend(taking.adopt(list, notes, label, new_list_id(taking))?);
             }
             // `from` goes whole below: nothing of it is written again
             Ok(((), Vec::new(), took))
@@ -87,7 +82,7 @@ impl NotesStore {
         } = moved;
         let ids: Vec<String> = left.notes.iter().map(|n| n.id.clone()).collect();
         self.exchange(storage, to, from, |giving, taking| {
-            let back = |was| giving.sent_back(was, to.has_done());
+            let back = |was| giving.sent_back(was, to.has_statuses());
             let notes = left.notes.into_iter().map(back).collect();
             let (_, took) = taking.restore_list(DeletedList { notes, ..left })?;
             Ok(((), giving.unabsorb(&into, joined, &ids), took))
@@ -148,7 +143,7 @@ impl NotesStore {
     }
 }
 
-/// Copies of the notes of the list `list` in `book`, in its order.
+/// Copies of the notes of the list `list` in `book`, in no particular order.
 fn notes_of(book: &NoteBook, list: &str) -> Vec<Note> {
     book.notes
         .iter()
@@ -157,21 +152,11 @@ fn notes_of(book: &NoteBook, list: &str) -> Vec<Note> {
         .collect()
 }
 
-/// The name of a list merged into `taking`: `name`, with `label` after it when `taking` has a
-/// list of that name, case ignored.
-fn merged_name(name: &str, taking: &NoteBook, label: &str) -> String {
-    let lower = name.to_lowercase();
-    if taking.lists.iter().any(|l| l.name.to_lowercase() == lower) {
-        format!("{name} ({label})")
-    } else {
-        name.to_string()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::tests::*;
     use super::*;
+    use crate::notes::domain::NoteStatus;
 
     #[test]
     fn a_list_moves_to_another_project_and_back() {
@@ -182,7 +167,7 @@ mod tests {
             .add_note(&storage, &shop(), &release.id, "done".into())
             .unwrap();
         store
-            .set_note_done(&storage, &shop(), &done.id, true)
+            .set_note_status(&storage, &shop(), &done.id, NoteStatus::Done, None)
             .unwrap();
         store
             .add_note(&storage, &shop(), &release.id, "open".into())

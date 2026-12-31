@@ -3,13 +3,12 @@ import type { PanelTarget } from '@/shared/panels/panel';
 import type { ProjectInfo } from '@/shared/projects/project-info';
 import { ZOOM_NAMES } from '@/shared/ui/zoom-transition';
 import { InboxNotes } from './InboxNotes';
-import { PaneHead, type ProjectActions } from './PaneHead';
+import type { ProjectActions } from './PaneHead';
 import { ProjectNotes } from './ProjectNotes';
 
 /**
- * The notes of the row selected at all projects, right of the projects: a project's, its lists as
- * chips, or the Inbox's (`project` null). What the app asks of them (a list, a note, the field)
- * comes as a target.
+ * The notes of the row selected at all projects, right of the projects: a project's, or the Inbox's
+ * (`project` null). What the app asks of them (a list, a note, the Inbox's field) comes as a target.
  */
 export function NotesPane({
     project,
@@ -32,12 +31,12 @@ export function NotesPane({
             style={{ viewTransitionName: ZOOM_NAMES.content }}
         >
             <div className="flex w-full min-w-0 flex-col">
-                <PaneHead project={project} actions={actions} />
                 {project ? (
-                    // another project's notes start as left: no reorder, no list being named
+                    // another project's notes start as left: no list being named
                     <ProjectNotes
                         key={project.id}
-                        book={project.id}
+                        project={project}
+                        projectActions={actions}
                         target={target}
                         targetTaken={targetTaken}
                     />

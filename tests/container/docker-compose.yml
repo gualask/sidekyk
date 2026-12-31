@@ -1,5 +1,5 @@
 # The container fixture: a stand-in for a WSL distro. Driven by scripts/container-fixture.sh; see
-# docs/testing.md.
+# docs/container-fixture.md.
 
 name: sidekyk-fixture
 

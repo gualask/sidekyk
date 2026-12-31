@@ -15,7 +15,8 @@ pub enum NameCase {
     Ignored,
 }
 
-/// A folder found on a machine, a repository's root, and the name it suggests for a project.
+/// A folder found on a machine, a repository's root when it is inside one, and the name it
+/// suggests for a project.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FoundFolder {
     pub name: String,
@@ -23,7 +24,7 @@ pub struct FoundFolder {
 }
 
 impl FoundFolder {
-    /// A repository of this machine, as found there.
+    /// A folder of this machine, as found there.
     pub fn local(found: FolderInfo) -> Self {
         Self {
             name: found.name,

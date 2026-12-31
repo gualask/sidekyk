@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
+use serde::Deserialize;
+use serde_json::{json, Value};
 use tauri::Manager;
 
-use sidekyk_core::settings::domain::{take_sidebars_gone, Settings};
+use sidekyk_core::settings::domain::Settings;
 
 use crate::shared::infrastructure::settings_file::SettingsFile;
-use crate::shared::infrastructure::stored_json::read_lenient;
 
 const SETTINGS_KEY: &str = "settings";
 
@@ -20,27 +21,37 @@ pub(crate) fn save_settings(app: &tauri::AppHandle, settings: &Settings) -> anyh
     save_in(&app.state::<Arc<SettingsFile>>(), settings)
 }
 
-/// The settings stored, the widths of the sidebars gone left out, and taken as read so that the
-/// next change stores them no more (`take_sidebars_gone`).
+/// The settings stored, each read on its own first: one that does not read (a typo in the file)
+/// costs itself alone, its default in use until the next change of any setting writes over it.
 fn settings_in(file: &SettingsFile) -> Settings {
-    let settings = file
-        .read(SETTINGS_KEY, read_lenient::<Settings>)
-        .unwrap_or_default();
-    file.amend_read(SETTINGS_KEY, take_sidebars_gone);
-    settings
+    let mut stored = file.get(SETTINGS_KEY).unwrap_or_else(|| json!({}));
+    if let Value::Object(settings) = &mut stored {
+        settings.retain(|name, value| read(name, json!({ (name): value })).is_some());
+    }
+    read(SETTINGS_KEY, stored).unwrap_or_default()
+}
+
+/// The settings in `stored`; `None` when it does not read, which the log tells as `name`.
+fn read(name: &str, stored: Value) -> Option<Settings> {
+    let settings = Settings::deserialize(stored);
+    if let Err(error) = &settings {
+        tracing::warn!(setting = name, %error, "a setting does not read: its default in use");
+    }
+    settings.ok()
 }
 
 fn save_in(file: &SettingsFile, settings: &Settings) -> anyhow::Result<()> {
-    file.write(SETTINGS_KEY, settings, &[])
+    file.write(SETTINGS_KEY, settings)
 }
 
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::sync::Mutex;
 
     use super::*;
     use crate::shared::infrastructure::settings_file::{stored, STORE_FILE};
-    use sidekyk_core::settings::domain::{Language, Theme};
+    use sidekyk_core::settings::domain::Language;
 
     #[test]
     fn only_a_saved_global_switch_enables_agents() {
@@ -60,7 +71,7 @@ mod tests {
         settings.mcp_enabled = true;
         assert!(save_in(&file, &settings).is_err());
         fs::remove_dir(&temp).unwrap();
-        file.write("other", &1, &[]).unwrap();
+        file.write("other", &1).unwrap();
         let reloaded = || settings_in(&SettingsFile::open(dir.path())).mcp_enabled;
         assert!(!reloaded());
 
@@ -71,56 +82,57 @@ mod tests {
         assert!(!reloaded());
     }
 
-    /// A value another version wrote, or a typo: its default in use, stored as it is until the
-    /// user changes it; the settings beside it read.
+    /// A shortcut goes back whole to its own default; what nobody knows is ignored. The next change
+    /// writes the settings in use, and nothing else.
     #[test]
-    fn a_setting_that_does_not_read_stays_stored_until_changed() {
+    fn a_setting_that_does_not_read_costs_itself_alone() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
             dir.path().join(STORE_FILE),
-            r#"{ "settings": { "theme": "purple", "language": "it", "fontSize": 14 } }"#,
+            r#"{ "settings": {
+                "captureShortcut": { "enabled": false },
+                "fontSize": 14,
+                "language": "it",
+                "sidebarWidths": { "files": 300 },
+                "theme": "purple"
+            } }"#,
         )
         .unwrap();
-        let file = SettingsFile::open(dir.path());
-        let mut settings = settings_in(&file);
-        assert_eq!(settings.theme, Theme::Dark);
-        assert_eq!(settings.language, Some(Language::It));
+        let mut settings = settings_in(&SettingsFile::open(dir.path()));
+        let mut expected = Settings {
+            language: Some(Language::It),
+            sidebar_widths: [("files".to_string(), 300)].into_iter().collect(),
+            ..Settings::default()
+        };
+        assert_eq!(settings, expected);
 
-        settings.language = Some(Language::En);
-        save_in(&file, &settings).unwrap();
-        let written = stored(dir.path());
-        assert_eq!(written["settings"]["theme"], "purple");
-        assert_eq!(written["settings"]["fontSize"], 14);
-        assert_eq!(written["settings"]["language"], "en");
-
-        settings.theme = Theme::Light;
-        save_in(&file, &settings).unwrap();
-        assert_eq!(stored(dir.path())["settings"]["theme"], "light");
-        assert_eq!(settings_in(&SettingsFile::open(dir.path())), settings);
+        settings.only_changed = true;
+        expected.only_changed = true;
+        save_in(&SettingsFile::open(dir.path()), &settings).unwrap();
+        assert_eq!(
+            stored(dir.path())["settings"],
+            serde_json::to_value(&expected).unwrap()
+        );
+        assert_eq!(settings_in(&SettingsFile::open(dir.path())), expected);
     }
 
-    /// The widths of the sidebars gone are read as none, and stored no more once any setting
-    /// changes; the others stay.
+    /// Written by hand as anything but an object, they do not read as if none were stored: the log
+    /// says so, as of one setting.
     #[test]
-    fn the_widths_of_the_sidebars_gone_leave_with_the_next_change() {
+    fn settings_that_are_not_an_object_are_the_defaults_and_told() {
         let dir = tempfile::tempdir().unwrap();
-        fs::write(
-            dir.path().join(STORE_FILE),
-            r#"{ "settings": { "sidebarWidths": { "inbox": 380, "notes": 240, "files": 300 } } }"#,
-        )
-        .unwrap();
-        let file = SettingsFile::open(dir.path());
-        let mut settings = settings_in(&file);
-        assert_eq!(
-            settings.sidebar_widths,
-            [("files".to_string(), 300)].into_iter().collect()
-        );
-
-        settings.theme = Theme::Light;
-        save_in(&file, &settings).unwrap();
-        assert_eq!(
-            stored(dir.path())["settings"]["sidebarWidths"],
-            serde_json::json!({ "files": 300 })
-        );
+        let log = dir.path().join("log");
+        let logged = |text: &str| {
+            fs::write(dir.path().join(STORE_FILE), text).unwrap();
+            let lines = Mutex::new(fs::File::create(&log).unwrap());
+            let subscriber = tracing_subscriber::fmt().with_writer(lines).finish();
+            tracing::subscriber::with_default(subscriber, || {
+                let settings = settings_in(&SettingsFile::open(dir.path()));
+                assert_eq!(settings, Settings::default());
+            });
+            fs::read_to_string(&log).unwrap()
+        };
+        assert_eq!(logged(r#"{ "projects": {} }"#), "");
+        assert!(logged(r#"{ "settings": "dark" }"#).contains("does not read"));
     }
 }

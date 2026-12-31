@@ -1,29 +1,26 @@
-import { INBOX_BOOK, newNoteTarget } from '@/modules/notes';
+import { INBOX_BOOK, inboxFieldTarget } from '@/modules/notes';
 import { useCurrentProjects } from '@/modules/projects';
 import type { useProjectEntry } from '../project-entry';
 import type { Navigation } from './navigation';
 
 /**
- * Where a project, a row at all projects or `⌘N` leads. A project with a folder: its panel (one
- * of several asks which); one without: its row selected at all projects. A row entered: a
- * project's panel, else its notes' field (the Inbox's, a project's without folder). `⌘N`: at all
- * projects the notes' field of the row selected, at a project's panel the box over it
- * (`openNoteBox`). A project is looked up in the list as it is now: opened right after the list
- * changed (a folder located), the render's may not have it.
+ * Where a project or a row at all projects leads. A project with a folder: its panel (one of several
+ * asks which); one without: its row selected at all projects. A row entered: a project's panel, else
+ * where a note is written in it: the Inbox's field, a project's new card (`openNewNote`). A project
+ * is looked up in the list as it is now: opened right after the list changed (a folder located), the
+ * render's may not have it.
  */
 export function useOpening({
     entry,
     nav,
-    openNoteBox,
+    openNewNote,
 }: {
-    entry: Pick<ReturnType<typeof useProjectEntry>, 'selected' | 'select' | 'enter'>;
-    nav: Pick<Navigation, 'level' | 'zoom' | 'toNotes'>;
-    openNoteBox: () => void;
+    entry: Pick<ReturnType<typeof useProjectEntry>, 'select' | 'enter'>;
+    nav: Pick<Navigation, 'zoom' | 'toNotes'>;
+    openNewNote: () => void;
 }) {
     const currentList = useCurrentProjects();
     const projectNow = (id: string) => currentList()?.projects.find((each) => each.id === id);
-    // the notes' field of a row at all projects: a project's, or the Inbox's (null)
-    const toField = (row: string | null) => nav.toNotes(row ?? INBOX_BOOK, newNoteTarget());
     const openProject = (projectId: string) => {
         if (projectNow(projectId)?.folders.length === 0) {
             entry.select(projectId);
@@ -38,11 +35,8 @@ export function useOpening({
             return;
         }
         entry.select(row);
-        toField(row);
+        if (row === null) nav.toNotes(INBOX_BOOK, inboxFieldTarget());
+        else openNewNote();
     };
-    const newNote = () => {
-        if (nav.level === 1) openNoteBox();
-        else toField(entry.selected);
-    };
-    return { openProject, openRow, newNote };
+    return { openProject, openRow };
 }

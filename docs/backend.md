@@ -34,13 +34,12 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     `Folders` port, one method per read, and `LocalFolders` (coalesced reads, the cached tree,
     the last content search, `ColorCache`, the watched folder); `ports.rs`: `FolderLookup` (a
     folder by its id, which `projects` implements) and `Start`, whether a read may start the
-    machine holding the folder; `reads.rs`: each read by a folder's id, deciding its `Start` once
-    (a distro starts when its repository is opened: the rows, the searches and the images never
-    start one, `features/wsl.md`).
+    machine holding the folder; `reads.rs`: each read by a folder's id, which decides its `Start` once
+    (`features/wsl.md`).
   - `project_folder/infrastructure/`: `git_cli.rs` (the disk read in `worktree_files.rs`),
-    `folder_walk.rs` (`ignore`), `watcher.rs` (notify; its throttled reports in
-    `watch_reports.rs`), `helper/` (the helper's client and protocol); `interfaces/helper_server/`:
-    what the helper serves.
+    `folder_walk.rs` (`ignore`), `watcher.rs` (notify; its throttled reports in `watch_reports.rs`),
+    `wslpath.rs` (a Windows path as a distro names it), `helper/` (the helper's client and protocol,
+    `features/wsl-helper.md`); `interfaces/helper_server/`: what the helper serves.
   - `projects/`: `domain/` (the list, places, avatars, contracts); `application/`: `machines.rs`
     (the `Machine` port, one adapter per kind of `Location`, and the policy over them: which reads
     a folder, what each watches and keeps, the window's visibility, `NameCase`) and `Projects`
@@ -48,24 +47,20 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     change that cannot be stored fails and changes nothing; the folder on screen and its watch, a
     folder opened); `projects/infrastructure/machines/` (`local.rs`, `wsl.rs`, `linux_helper.rs`;
     `wsl_exe.rs`: the distros through `wsl.exe`).
-  - `notes/`: `domain/` (`NotesStore` over `NotesStorage`, Markdown export, images, `capture/`);
-    `application/` (`Notes`: the list's books, a note's copy, the export through `ExportFiles`;
-    `project_removal.rs`: a project removed or merged with its notes, the notes first;
-    `note_references.rs`: the folders holding a file a note names).
+  - `notes/`: `domain/` (`NotesStore` over `NotesStorage`; a note's status and what it decides,
+    `status.rs`, its title and description, `text.rs`; what agents ask and are told, `agents.rs`,
+    done in `store/agents/`; Markdown export, images, `capture/`); `application/` (`Notes`: the
+    list's books, a note's copy, the export through `ExportFiles`; `project_removal.rs`: a project
+    removed or merged with its notes, the notes first; `note_references.rs`: the folders holding a
+    file a note names).
   - `search/`: `domain/` (the palette's ranking across projects, files, lists and notes),
     `application/` (the palette's search).
-  - `settings/domain/` owns preferences, shortcuts and MCP registration rules. Its
-    `frontend_settings_contract` test checks view defaults and copy fields in
-    `src/shared/settings/contract.json`. The client actions in
-    `src/modules/settings/domain/mcp-contract.json` load with the settings dialog.
-    To regenerate both files, set
-    `SIDEKYK_UPDATE_SETTINGS_CONTRACT=1` for
-    `cargo test --manifest-path src-tauri/Cargo.toml -p sidekyk-core --lib frontend_settings_contract`.
-  - `shared/`: `AppError` and `ErrorPayload` (`{ code, message }`; a new code needs its key in
-    `app-error.ts` and both catalogs), `coalesce.rs` (one run in flight, later callers share the
-    next), `threads.rs` (8 at most), `mcp.rs` (the server name and stdio flag),
-    `infrastructure/process.rs` (a child within an output size and
-    a time, no console window).
+  - `settings/domain/`: preferences, shortcuts, MCP registration rules; what the page takes from them
+    is written to its files by a test (`testing.md`).
+  - `shared/`: `AppError` and `ErrorPayload` (`{ code, message }`), `coalesce.rs` (one run in
+    flight, later callers share the next), `threads.rs` (8 at most), `mcp.rs` (the server name and
+    stdio flag), `infrastructure/process.rs` (a child within an output size and a time, no console
+    window).
 - `src-tauri/` (`sidekyk`), the desktop app, the same modules over Tauri:
   - `bootstrap/`: the composition root, the only place that names both adapters and entry points:
     plugins, managed state, the command registry (`commands.rs`), the machines' adapters, `Projects` over `ProjectsStore`,
@@ -74,18 +69,19 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     writes); what the tray's items, the shortcuts' presses and the app's events call.
   - `<module>/interfaces/`: entry points only, each translating and delegating to the core, to
     `desktop/application` or a Tauri plugin (dialog, opener); a URI scheme beside its commands. No
-    entry point imports another; a module's helpers are none (`project_folder/interfaces/reading.rs`:
-    a folder by its id; `notes/interfaces/access.rs`: a book's notes, the `Ports`).
-    `notes/interfaces/projects.rs` handles project removal and merging. `stdio.rs` and
-    `local.rs` handle [MCP calls](features/agents-mcp.md) in separate processes, joined by
-    `notes/infrastructure/ipc/`. `bootstrap` selects stdio before starting Tauri.
-    `notes/application.rs` owns the client session and the request shared by both transports.
+    entry point imports another; a module's helpers are none
+    (`project_folder/interfaces/reading.rs`: a folder by its id; `notes/interfaces/access.rs`: a
+    book's notes, the `Ports`). `notes/interfaces/projects.rs` handles project removal and merging.
+    `stdio.rs` and `local.rs` handle [MCP calls](features/agents-mcp.md) in separate processes,
+    joined by `notes/infrastructure/ipc/`; `stdio/catalog.rs` holds
+    [the tools' texts](features/agents-tools.md). `bootstrap` selects stdio before starting Tauri.
+    `notes/application.rs` holds the request both transports carry and gives a client's calls their
+    turn.
   - `<module>/infrastructure/`: `projects_store.rs` and `settings_store.rs` over one settings file;
     `notes_files.rs`, `host_files.rs` (files given to a note, an export).
   - `desktop/`: the window's session. `application/`: the first show, showing and hiding it,
-    closing into the tray (`window.rs`), the compact window (`compact_window/`: its views opened and
-    closed, `stage.rs` where it stands, `frame.rs` its sizes and places, `page.rs` what the page is
-    told and paints), one capture at a time (`capture.rs`), the settings in effect
+    closing into the tray (`window.rs`), the compact window (`compact_window/`,
+    `features/compact-window.md`), one capture at a time (`capture.rs`), the settings in effect
     (`settings.rs`), per-client registration locks (`mcp_clients.rs`), what a launch opened
     or why it failed (`launch.rs`) and the update. Internal dependencies are
     `window -> compact_window`, `capture -> compact_window, window`, `mcp_clients -> settings`
@@ -94,25 +90,27 @@ A Cargo workspace (`src-tauri/Cargo.toml`), crates versioned together; commands 
     `mcp_clients/` ([user registrations](features/agents-mcp.md#connect-a-client) through client CLIs),
     `window/` (hiding and bringing back the window, a Dock reopen, the platform the page is told);
     it never imports `application` nor `interfaces`: what a tray item, a click or a press does
-    comes as a callback from `bootstrap/`. `interfaces/`: the window's, the compact window's,
-    capture's and the settings' commands, the tray, the shortcuts, the command line (`cli.rs`),
-    page load and close (`lifecycle.rs`), the update, diagnostics, what a launch opened.
+    comes as a callback from `bootstrap/`. `interfaces/`: the page's commands and what the system
+    tells, a file a subject; the command line is `cli.rs`, a page's load and close `lifecycle.rs`.
   - `shared/`: `texts.rs` (the backend's texts, its own types), `interfaces/blocking.rs` (work off
     the async runtime, logged) and `raw.rs` (what crosses without being JSON: the URI schemes'
     images, a body of a line of JSON then raw bytes), `infrastructure/` (`files.rs`,
-    `settings_file.rs`, `stored_json.rs`, `logging.rs`).
+    `settings_file.rs`, `logging.rs`).
 - Files the app writes (notes, settings and projects, an export) go through `files.rs`'s
   `write_whole`: beside the file, `sync_all`, renamed over, so a crash or a full disk leaves the
   previous file, never half of one. Reads are bounded (`read_within`, the notes' too).
 - Settings and projects: one `settings.json` in app data (`settings`, `projects`;
-  `settings_file.rs`), read at startup for what reads (`stored_json.rs`): a value that does not (a
-  typo, another version's) takes its default, the values beside it still read; a project that does
-  not is left out. Each change writes the file whole under one lock, storing only what changed
-  since it was read: a value or a project not read, or one this version does not know, stays as
-  stored, so an older version run on the same data (a development build, a downgrade) loses
-  nothing of a newer one's. A file whose text does not read is set aside as
-  `settings.unreadable.json` (one, replaced) and the app starts from the defaults; one the disk
-  does not give (a lock, a permission) or that cannot be set aside is never written over that
-  session. No store plugin: tauri-plugin-store 2.5.0 saves with a plain `fs::write` and starts
-  empty on a file it cannot read, written over at the next save.
+  `settings_file.rs`), read at startup, written whole under one lock at each change. No version
+  number: the structure alone says whether a value reads.
+  - A setting never stored takes its default, and so does one that does not read (a typo), alone and
+    told in the log (every one when `settings` is not an object): the next change of any setting
+    writes over it (`settings_store.rs`). A field nobody knows is ignored, and gone with the next
+    change.
+  - Projects are read whole. One that does not read, as text that is not JSON, sets the file aside
+    as `settings.unreadable.json` (one, replaced) and the app starts from the defaults, settings
+    included: it shows at once, and nothing in the file is lost.
+  - A file the disk does not give (a lock, a permission) or that cannot be set aside is never
+    written over that session.
+  - No store plugin: tauri-plugin-store 2.5.0 saves with a plain `fs::write` and starts empty on a
+    file it cannot read, written over at the next save.
 - `src-tauri/crates/agent/` (`sidekyk-agent`): the helper's binary, `version` and `serve`.

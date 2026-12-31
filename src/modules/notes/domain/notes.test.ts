@@ -1,75 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@/shared/i18n';
 import {
-    doneNotes,
-    lineCount,
-    noteMeta,
+    joinedText,
+    NO_PARTS,
+    noteParts,
+    noteTime,
     noteTitle,
-    openCounts,
-    openNotes,
-    positionAt,
+    positionAfter,
     sourceImage,
+    textParts,
     thumbBox,
     withImageBack,
     withNotes,
     withoutNote,
+    withTitle,
     withUpdated,
 } from './notes';
 import type { Note, ProjectNotes } from './notes.types';
+import { testNote } from './testing';
 
 const en = createTranslator('en', 'en');
 
 function note(id: string, position: number, extra: Partial<Note> = {}): Note {
-    return {
-        id,
-        list: 'g',
-        position,
-        text: id,
-        edited: 0,
-        done: null,
-        images: [],
-        ...extra,
-    };
+    return testNote(id, { position, ...extra });
 }
 
-const NOTES = [
-    note('c', 2),
-    note('a', 0),
-    note('x', 1, { list: 'r' }),
-    note('b', 1),
-    note('d1', 5, { done: 10 }),
-    note('d2', 6, { done: 20 }),
-];
-
 describe('notes', () => {
-    it('orders open notes by position and done ones by when', () => {
-        expect(openNotes(NOTES, 'g').map((n) => n.id)).toEqual(['a', 'b', 'c']);
-        expect(doneNotes(NOTES, 'g').map((n) => n.id)).toEqual(['d2', 'd1']);
-        expect(openCounts(NOTES)).toEqual(
-            new Map([
-                ['g', 3],
-                ['r', 1],
-            ]),
-        );
-    });
-
-    it('counts lines without the blank ones at the end', () => {
-        expect(lineCount('one')).toBe(1);
-        expect(lineCount('one\ntwo\n\n')).toBe(2);
-    });
-
-    it('says when a note was written or done, and its length past four lines', () => {
-        const now = 10 * 3600_000;
-        expect(noteMeta(note('a', 0, { edited: now - 1000 }), now, en)).toBe('just now');
-        expect(noteMeta(note('a', 0, { edited: now - 3 * 3600_000 }), now, en)).toBe('3h ago');
-        expect(
-            noteMeta(note('a', 0, { done: now - 120_000, text: '1\n2\n3\n4\n5' }), now, en),
-        ).toBe('done 2m ago, 5 lines');
+    it('says when a note was last changed, was started, or was done', () => {
+        const now = new Date(2026, 11, 29, 12, 30).getTime();
+        const written = (ago: number) => note('a', 0, { edited: now - ago });
+        const since = (status: Note['status'], at: Date | number) =>
+            note('a', 0, { status, since: Number(at), edited: now });
+        const done = since('done', now - 120_000);
+        const today = since('in_progress', new Date(2026, 11, 29, 9, 5));
+        const before = since('in_progress', new Date(2026, 11, 28, 23, 59));
+        const british = createTranslator('en', 'en-GB');
+        expect(noteTime(written(1000), now, en)).toBe('just now');
+        expect(noteTime(written(3 * 3600_000), now, en)).toBe('3h ago');
+        expect(noteTime(since('question', 0), now, en)).toBe('just now');
+        expect(noteTime(done, now, en)).toBe('done 2m ago');
+        expect(noteTime(today, now, british)).toBe('since 9:05');
+        expect(noteTime(before, now, british)).toBe('since Mon 28 Dec');
         const it_ = createTranslator('it', 'it');
-        expect(noteMeta(note('a', 0, { edited: now - 1000 }), now, it_)).toBe('adesso');
-        expect(
-            noteMeta(note('a', 0, { done: now - 120_000, text: '1\n2\n3\n4\n5' }), now, it_),
-        ).toBe('completata 2 min fa, 5 righe');
+        expect(noteTime(written(1000), now, it_)).toBe('adesso');
+        expect(noteTime(done, now, it_)).toBe('fatta 2 min fa');
+        expect(noteTime(today, now, it_)).toBe('dalle 9:05');
+        expect(noteTime(before, now, it_)).toBe('da lun 28 dic');
     });
 
     it('updates notes in place, never bringing back one deleted', () => {
@@ -109,17 +85,65 @@ describe('notes', () => {
         expect(withImageBack({ ...notes, notes: [] }, was, b)).toBe(was);
     });
 
-    it('names a note by its first line that is not blank', () => {
+    it('splits a text into its first line that is not blank and what follows', () => {
+        const split = (text: string) => {
+            const { title, description } = textParts(text);
+            return [title, description].map((part) => part && text.slice(part.start, part.end));
+        };
+        expect(split('\n  Watcher plan \n1. coalesce')).toEqual(['Watcher plan', '1. coalesce']);
+        // blank lines between them are left out, the first line's indentation is not
+        expect(split('Plan\n \n  - a\n\n  - b\n\n')).toEqual(['Plan', '  - a\n\n  - b']);
+        expect(split('Plan\r\n\r\nAs pasted\r\n')).toEqual(['Plan', 'As pasted']);
+        expect(split('Plan  \n \n')).toEqual(['Plan', null]);
+        expect(split('  \n')).toEqual([null, null]);
+        // a long run of blanks takes no longer than any text
+        const blanks = ' '.repeat(200_000);
+        expect(split(`Plan${blanks}\n${blanks}x`)).toEqual(['Plan', `${blanks}x`]);
         expect(noteTitle('\n  Watcher plan \n1. coalesce')).toBe('Watcher plan');
         expect(noteTitle('  \n')).toBe('');
     });
 
-    it('places a note between its new neighbors', () => {
-        const open = openNotes(NOTES, 'g');
-        expect(positionAt(open, 'c', 0)).toBe(-1);
-        expect(positionAt(open, 'c', 1)).toBe(0.5);
-        expect(positionAt(open, 'a', 9)).toBe(3);
-        expect(positionAt([], 'z', 0)).toBe(0);
+    it('places a note on top or right after another, among all the notes of the list', () => {
+        const done = note('b', 1, { status: 'done' });
+        const notes = [note('c', 2), done, note('x', 1.5, { list: 'r' }), note('a', 0)];
+        expect(positionAfter(notes, 'c', 'g', null)).toBe(-1);
+        expect(positionAfter(notes, 'c', 'g', 'a')).toBe(0.5);
+        expect(positionAfter(notes, 'a', 'g', 'c')).toBe(3);
+        expect(positionAfter(notes, 'x', 'g', 'b')).toBe(1.5);
+        expect(positionAfter(notes, 'a', 'r', null)).toBe(0.5);
+        expect(positionAfter([], 'z', 'g', null)).toBe(0);
+    });
+});
+
+describe('the two fields of a note', () => {
+    it('join again into the text they were taken from', () => {
+        for (const text of [
+            'Plan',
+            'Plan\nas pasted',
+            'Plan\n\n\n  - a\n\n  - b',
+            '- one\n- two',
+        ]) {
+            expect(joinedText(noteParts(text))).toBe(text);
+        }
+        expect(noteParts('  \n')).toEqual(NO_PARTS);
+    });
+
+    it('are written apart by a blank line, the blanks around them left out', () => {
+        const parts = { ...NO_PARTS, title: ' Plan ', description: '\n  - a\n  - b\n\n' };
+        expect(joinedText(parts)).toBe('Plan\n\n  - a\n  - b');
+        expect(joinedText({ ...parts, title: ' ' })).toBe('  - a\n  - b');
+        expect(joinedText({ ...parts, description: ' \n ' })).toBe('Plan');
+        expect(joinedText(NO_PARTS)).toBe('');
+    });
+
+    it('share the lines pasted in the title: the first there, the rest on top of the other', () => {
+        const parts = { ...NO_PARTS, title: 'Pl', description: 'already there' };
+        expect(withTitle(parts, 'Plan')).toEqual({ ...parts, title: 'Plan' });
+        expect(withTitle(parts, 'Plan\n\none\ntwo')).toEqual({
+            ...parts,
+            title: 'Plan',
+            description: 'one\ntwo\nalready there',
+        });
     });
 });
 

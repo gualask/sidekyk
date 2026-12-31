@@ -47,8 +47,6 @@ it.
   in a repository), notices for binary, link and submodule; the same rows and copy as diffs.
   Markdown, SVG and images show as they read too (`previews.md`). Long lines, the scrollbar, find
   and the lines selected: `viewer.md`.
-- A folder without git: its tree walked, dimmed by its ignore files, no change colors
-  (`without-git.md`). VCS folders and OS files never show, with or without git (Decisions).
 - Changes under ignored paths show only where the tree shows them: in an opened ignored folder,
   an ignored file edited, an ignored entry coming or going. A build writing a closed `target/`
   costs nothing.

@@ -1,7 +1,7 @@
-//! One typed operation per private connection.
+//! One typed operation per private connection, one at a time.
 use serde::{Deserialize, Serialize};
 use sidekyk_core::notes::domain::{
-    agents::{Failure, Operation, Outcome},
+    agents::{Operation, Outcome},
     MAX_NOTE_BYTES,
 };
 use std::future::Future;
@@ -19,12 +19,12 @@ pub(crate) struct Request {
 /// Room for a note with every byte JSON-escaped and the request envelope.
 pub(crate) const REQUEST_LIMIT: usize = MAX_NOTE_BYTES * 6 + 64 * 1024;
 
-/// A client targets its launch directory unless a call selects a project.
-/// The held permit is released on completion and cancellation alike.
+/// A client targets its launch directory unless a call selects a project. Clients send several
+/// calls at once, above all those that only read: each waits its turn, and leaves it if cancelled.
 pub(crate) struct Bridge<F> {
     directory: Option<PathBuf>,
     call: F,
-    active: Mutex<()>,
+    turns: Mutex<()>,
 }
 
 impl<F, Fut> Bridge<F>
@@ -36,12 +36,12 @@ where
         Self {
             directory,
             call,
-            active: Mutex::new(()),
+            turns: Mutex::new(()),
         }
     }
 
     pub(crate) async fn invoke(&self, project_id: Option<String>, operation: Operation) -> Outcome {
-        let _active = self.active.try_lock().map_err(|_| Failure::Busy)?;
+        let _turn = self.turns.lock().await;
         (self.call)(Request {
             directory: self.directory.clone(),
             project_id,
@@ -53,35 +53,54 @@ where
 
 #[cfg(test)]
 mod tests {
+    use std::cell::{Cell, RefCell};
+
     use super::*;
     use sidekyk_core::notes::domain::agents::Reply;
 
+    fn lists() -> Operation {
+        Operation::ListLists { cursor: None }
+    }
+
     #[tokio::test]
-    async fn cancellation_releases_a_busy_bridge() {
-        let entered = tokio::sync::Notify::new();
-        let signal = &entered;
+    async fn overlapping_calls_are_served_one_at_a_time_in_their_order() {
+        let (busy, served) = (Cell::new(false), RefCell::new(Vec::new()));
+        let bridge = Bridge::new(None, |request: Request| {
+            let (busy, served) = (&busy, &served);
+            async move {
+                assert!(!busy.replace(true), "two calls at once");
+                tokio::task::yield_now().await;
+                busy.set(false);
+                served.borrow_mut().push(request.project_id.unwrap());
+                Ok(Reply::Text(String::new()))
+            }
+        });
+        let call = |project: &str| bridge.invoke(Some(project.into()), lists());
+        let (a, b, c) = tokio::join!(call("a"), call("b"), call("c"));
+        assert!([a, b, c].iter().all(Result::is_ok));
+        assert_eq!(*served.borrow(), ["a", "b", "c"]);
+    }
+
+    #[tokio::test]
+    async fn a_call_cancelled_while_served_or_waiting_leaves_its_turn() {
         let bridge = Bridge::new(None, |request: Request| async move {
             if request.project_id.is_none() {
-                signal.notify_one();
                 std::future::pending::<()>().await;
             }
             Ok(Reply::Text("ready".into()))
         });
-        let lists = || Operation::ListLists { cursor: None };
-        let next = || bridge.invoke(Some("shop".into()), lists());
-        let overlap = async {
-            entered.notified().await;
-            next().await
-        };
-        let check = async {
+        let ready = || bridge.invoke(Some("shop".into()), lists());
+        {
+            let mut served = std::pin::pin!(bridge.invoke(None, lists()));
+            let mut waiting = std::pin::pin!(ready());
             tokio::select! {
-                _ = bridge.invoke(None, lists()) => panic!("the first request must still be waiting"),
-                result = overlap => assert!(matches!(result, Err(Failure::Busy))),
+                biased;
+                _ = &mut served => panic!("it never ends"),
+                _ = &mut waiting => panic!("it waits for its turn"),
+                () = tokio::task::yield_now() => {}
             }
-            assert!(matches!(next().await, Ok(Reply::Text(value)) if value == "ready"));
-        };
-        tokio::time::timeout(std::time::Duration::from_secs(3), check)
-            .await
-            .unwrap();
+        }
+        let next = tokio::time::timeout(std::time::Duration::from_secs(3), ready());
+        assert!(matches!(next.await.unwrap(), Ok(Reply::Text(text)) if text == "ready"));
     }
 }

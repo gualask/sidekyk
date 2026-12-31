@@ -4,22 +4,22 @@
 use std::cmp::Reverse;
 use std::path::Path;
 
-use super::FileTree;
+use super::{FileTree, MAX_DIRECTORY_ENTRIES};
 use crate::project_folder::domain::contracts::{FolderInfo, RecentFile, RecentFiles};
 use crate::project_folder::domain::open::existing_root;
 use crate::project_folder::domain::ports::FolderBackend;
 
-/// The list holds at most this many files, as a folder of the tree does; older ones are counted.
-const MAX_RECENT_FILES: usize = 10_000;
+/// The list holds at most as many files as a folder of the tree does; older ones are counted.
+const MAX_RECENT_FILES: usize = MAX_DIRECTORY_ENTRIES;
 
 /// The tree's files by last change, newest first, those changed at the same time by path. A file
 /// gone since the tree was read is left out.
 pub fn load_recent_files(
     backend: &dyn FolderBackend,
-    repository: &FolderInfo,
+    folder: &FolderInfo,
     tree: &FileTree,
 ) -> anyhow::Result<RecentFiles> {
-    let root = existing_root(backend, repository)?;
+    let root = existing_root(backend, folder)?;
     let paths: Vec<&str> = tree.files().iter().map(String::as_str).collect();
     let times = backend.modified_times(Path::new(root), &paths);
     let mut dated: Vec<(i64, &str)> = times

@@ -5,11 +5,11 @@
 
 /**
  * Whose notes, on the wire: the Inbox's (this name), or a project's (its id). No project id is
- * it: ids are 16 hex digits, and before them absolute paths or `wsl:…`.
+ * it: ids are 16 hex digits.
  */
 export const INBOX_BOOK = 'inbox';
 
-/** The list of its book a moved note goes to: the open one (the Inbox's only one), or a new one. */
+/** The list of its book a note goes to: the one open (the Inbox's only one), one there, or one to make. */
 export type ListTarget =
     { kind: 'open' } | { kind: 'list'; id: string } | { kind: 'new'; name: string };
 
@@ -89,6 +89,12 @@ export interface CaptureWrite {
 }
 
 /**
+ * How far a note's work is. One waiting for the user says why: for an answer (`question`), or to
+ * be checked (`to_confirm`).
+ */
+export type NoteStatus = 'todo' | 'in_progress' | 'question' | 'to_confirm' | 'done';
+
+/**
  * One note: a card of plain text in a list of a book, its images below the text. Times are
  * milliseconds since the epoch.
  */
@@ -96,13 +102,17 @@ export interface Note {
     id: string;
     /** The list it is in. */
     list: string;
-    /** Its place among the open notes of its list, lowest on top; only the order means anything. */
+    /**
+     * Its place among the notes of its list, kept whatever its status: lowest on top, where what
+     * matters most is. Only the order means anything.
+     */
     position: number;
     text: string;
-    /** When its text last changed. */
+    /** When its text or its images last changed. */
     edited: number;
-    /** When it was marked done, or null while open. */
-    done: number | null;
+    status: NoteStatus;
+    /** When its status began. */
+    since: number;
     /** In the order they came in. */
     images: NoteImage[];
 }

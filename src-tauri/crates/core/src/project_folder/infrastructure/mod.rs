@@ -8,3 +8,4 @@ pub mod helper;
 mod watch_reports;
 pub mod watcher;
 mod worktree_files;
+pub(crate) mod wslpath;

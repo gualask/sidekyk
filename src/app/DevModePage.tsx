@@ -8,12 +8,8 @@ import { AppProviders } from './providers';
 /**
  * Browser dev mode: `?dev=app&scenario=review|clean|no-repo|large|problems` renders the real app
  * on fixture data, so a UI change can be checked without Tauri or a real repository. `&open=<name>`
- * and `sidekykDev.openFolder(<name>)` stand in for the command line; `sidekykDev.gitInit(<name>)`
- * and `gitRemove(<name>)` for `git init` and `.git` removed in a project's folder;
- * `sidekykDev.stopDistro(<name>)` for `wsl --shutdown` of a WSL project's distro;
- * `sidekykDev.writeFile(<name>, <path>, <text>?)` for an agent writing a file, its later version
- * in `fixture-files/edits/` without a text (`docs/testing.md`); `sidekykDev.quickNote()` for the
- * quick note's global shortcut.
+ * and, in the console, `sidekykDev` (`BrowserActions`) stand in for what comes from outside the page:
+ * the command line, git, an agent, a global shortcut (`docs/testing.md`, Browser fixtures).
  */
 export function DevModePage() {
     const params = new URLSearchParams(window.location.search);

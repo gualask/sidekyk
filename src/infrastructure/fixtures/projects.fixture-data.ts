@@ -1,6 +1,6 @@
 import type { FolderChoice, ProjectList } from '@/modules/projects';
 import type { ProjectInfo, ProjectLocation } from '@/shared/projects/project-info';
-import { localProject, wslProject } from './projects.fixture';
+import { localProject, newFolder, newProject, projectAt, wslProject } from './projects.fixture';
 import { FIXTURE_REPOSITORY } from './review.fixture-data';
 import type { Scenario } from './scenario';
 
@@ -14,12 +14,7 @@ export const CLEAN_PROJECTS: ProjectInfo[] = [
 const WSL_PROJECT = wslProject('Ubuntu', '/home/dev/shop', 'shop', 3);
 
 /** In `review` and `clean`: a project without folder, notes on a topic. */
-export const TOPIC_PROJECT: ProjectInfo = {
-    id: 'b0000000000000a1',
-    name: 'Thesis',
-    folders: [],
-    avatar: { color: 5, letters: null },
-};
+export const TOPIC_PROJECT = newProject('Thesis', [], 5);
 
 /** In `review` and `clean`: a folder without git, notes in Markdown (`sidekykDev.gitInit`). */
 const VAULT_ROOT = '/Users/dev/Notes/vault';
@@ -56,12 +51,11 @@ export function pickedParent(list: ProjectList): FolderChoice {
         location: { kind: 'local', root: PARENT_ROOT },
         repositories: INSIDE_PARENT.map((name) => {
             const root = `${PARENT_ROOT}/${name}`;
-            const project = list.projects.find((p) => p.folders.some((f) => f.root === root));
             return {
                 path: root,
                 name,
                 location: { kind: 'local', root },
-                inProject: project?.name ?? null,
+                inProject: projectAt(list.projects, root)?.name ?? null,
             };
         }),
     };
@@ -127,7 +121,7 @@ const TWO_FOLDER_PROJECT: ProjectInfo = {
     ...FIXTURE_REPOSITORY,
     folders: [
         ...FIXTURE_REPOSITORY.folders,
-        { id: 'c0000000000000f2', kind: 'local', root: '/Users/dev/Projects/shop-web' },
+        newFolder({ kind: 'local', root: '/Users/dev/Projects/shop-web' }),
     ],
 };
 

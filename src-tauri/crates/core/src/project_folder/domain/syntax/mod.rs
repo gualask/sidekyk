@@ -61,7 +61,7 @@ const ATTEMPTS: usize = 3;
 /// colors, which the viewer takes only for the lines whose text they were of.
 pub fn load_syntax_colors(
     backend: &dyn FolderBackend,
-    repository: &FolderInfo,
+    folder: &FolderInfo,
     cache: &ColorCache,
     request: &SyntaxRequest,
 ) -> anyhow::Result<SyntaxColors> {
@@ -71,11 +71,11 @@ pub fn load_syntax_colors(
         request.first,
         request.count
     );
-    let key = cache_key(repository, request);
+    let key = cache_key(folder, request);
     for _ in 0..ATTEMPTS {
         let bytes = match load_version_text(
             backend,
-            repository,
+            folder,
             &request.path,
             &request.version,
             MAX_COLORED_BYTES,
@@ -99,15 +99,15 @@ pub fn load_syntax_colors(
         .unwrap_or_default())
 }
 
-/// What the colors of a version of a file are kept under: its repository, path and version.
-fn cache_key(repository: &FolderInfo, request: &SyntaxRequest) -> String {
+/// What the colors of a version of a file are kept under: its folder, path and version.
+fn cache_key(folder: &FolderInfo, request: &SyntaxRequest) -> String {
     let version = match &request.version {
         FileVersion::Worktree => "worktree",
         FileVersion::Index => "index",
         FileVersion::Head => "head",
         FileVersion::Commit { sha } => sha,
     };
-    format!("{}\0{}\0{version}", repository.root, request.path)
+    format!("{}\0{}\0{version}", folder.root, request.path)
 }
 
 fn hash_of(bytes: &[u8]) -> u64 {

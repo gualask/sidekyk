@@ -1,8 +1,9 @@
-//! What the app reads its repositories through, and switches their branch with: this machine's
-//! (`LocalFolders`) or a helper's, on another machine (`project_folder::infrastructure::helper`). Every method
-//! maps onto one request.
+//! What the app reads its projects' folders through, and switches a repository's branch with:
+//! this machine's (`LocalFolders`) or a helper's, on another machine
+//! (`project_folder::infrastructure::helper`). Every method maps onto one request.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::project_folder::domain::preview::MarkdownDocument;
 use crate::project_folder::domain::repository::{
@@ -16,8 +17,11 @@ use crate::project_folder::domain::{
     Directory, DiskChange, FileContent, FileStamp, FolderInfo, FolderKind, FolderSize, RecentFiles,
 };
 
-/// What gets each change of the repository watched that shows.
+/// What gets each change of the folder watched that shows.
 pub type OnChange = Box<dyn Fn(DiskChange) + Send + Sync>;
+
+/// An `OnChange` kept, for each watcher or helper that takes the place of another.
+pub(crate) type SharedOnChange = Arc<dyn Fn(DiskChange) + Send + Sync>;
 
 /// A search in contents' turn: a newer one stops it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -150,7 +154,7 @@ pub trait Folders: Send + Sync {
     /// Stops the search in contents going on, if any: the palette closed. Does not wait.
     fn stop_content_search(&self);
 
-    /// Forgets every repository but `roots`, the ones the caller still reads.
+    /// Forgets every folder but `roots`, the ones the caller still reads.
     fn retain(&self, roots: &[String]);
 
     /// Watches the project's folder on screen, unless it is the one watched already, and stops
@@ -159,9 +163,9 @@ pub trait Folders: Send + Sync {
     /// stays. Two watches in a row end on the last asked, whichever runs first. A folder that
     /// cannot be watched (missing, no git there) is tried again as the window shows
     /// (`set_visible`) and as a kind reads (`folder_kind`).
-    fn watch(&self, repository: Option<&FolderInfo>, on_change: OnChange);
+    fn watch(&self, folder: Option<&FolderInfo>, on_change: OnChange);
 
-    /// Records whether the window shows. A change of the repository on screen seen meanwhile is
+    /// Records whether the window shows. A change of the folder on screen seen meanwhile is
     /// told when it shows again: returned, or sent to `watch`'s `on_change` by an implementation
     /// that does not wait (the helper's).
     fn set_visible(&self, visible: bool) -> Option<String>;

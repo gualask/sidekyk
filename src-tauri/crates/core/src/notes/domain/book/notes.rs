@@ -1,8 +1,8 @@
-//! A book's changes to its notes: written, edited, done, moved, restored, deleted, and taken in
-//! from another book or given to it.
+//! A book's changes to its notes: written, edited, given a status, moved, restored, deleted, and
+//! taken in from another book or given to it.
 
-use super::super::contracts::{ListTarget, Note, NoteImage};
-use super::{checked_note, checked_text, missing, NoteBook, Touched};
+use super::super::contracts::{ListTarget, Note, NoteImage, NoteStatus, Place};
+use super::{above, below, checked_note, checked_text, missing, NoteBook, Touched};
 
 /// Below this gap between two positions, a note moved between them renumbers its list instead.
 const MIN_GAP: f64 = 1e-9;
@@ -25,7 +25,8 @@ impl NoteBook {
             position,
             text,
             edited: now,
-            done: None,
+            status: NoteStatus::Todo,
+            since: now,
             images: Vec::new(),
         };
         self.notes.push(note.clone());
@@ -106,40 +107,46 @@ impl NoteBook {
         Ok((note.clone(), vec![Touched::Note(id.into())]))
     }
 
-    /// Done, or open again in the place it had.
-    pub(in crate::notes::domain) fn set_done(
+    /// Gives a note a status begun at `since`, in the place it has (`Note::set_status`).
+    pub(in crate::notes::domain) fn set_status(
         &mut self,
         id: &str,
-        done: bool,
-        now: u64,
+        status: NoteStatus,
+        since: u64,
     ) -> anyhow::Result<(Note, Vec<Touched>)> {
         let note = self.note_mut(id)?;
-        if note.done.is_some() == done {
+        if !note.set_status(status, since) {
             return Ok((note.clone(), Vec::new()));
         }
-        note.done = done.then_some(now);
         Ok((note.clone(), vec![Touched::Note(id.into())]))
     }
 
-    /// Moves a note to `index` among the open notes of `list` (another list, or its own). Usually
-    /// only the note changes; when there is no room left between its neighbors, the list is
-    /// renumbered and every note of it comes back.
+    /// Puts a note in `list` (another list, or its own) at `place`. Usually only the note
+    /// changes; when there is no room left between its neighbors, the list is renumbered and every
+    /// note of it comes back.
     pub(in crate::notes::domain) fn place(
         &mut self,
         id: &str,
         list: &str,
-        index: usize,
+        place: &Place,
     ) -> anyhow::Result<(Vec<Note>, Vec<Touched>)> {
         self.list_index(list)?;
-        self.note_mut(id)?;
-        let open = self.open_notes(list, id);
-        let index = index.min(open.len());
-        let before = index.checked_sub(1).map(|i| open[i].position);
-        let after = open.get(index).map(|n| n.position);
-        if let Some(position) = position_between(before, after) {
+        self.find(id)?;
+        let others = self.in_place(list, id);
+        let index = match place {
+            Place::Top => 0,
+            Place::Bottom => others.len(),
+            Place::After(after) => {
+                let above = others.iter().position(|n| &n.id == after);
+                above.ok_or_else(missing)? + 1
+            }
+        };
+        let previous = index.checked_sub(1).map(|i| others[i].position);
+        let next = others.get(index).map(|n| n.position);
+        if let Some(position) = position_between(previous, next) {
             return self.moved(id, list, position);
         }
-        let mut order: Vec<String> = open.iter().map(|n| n.id.clone()).collect();
+        let mut order: Vec<String> = others.iter().map(|n| n.id.clone()).collect();
         order.insert(index, id.into());
         self.renumbered(list, order)
     }
@@ -173,17 +180,18 @@ impl NoteBook {
     }
 
     /// `was`, a note moved to this book or within it, as it goes back where it was (undo): as it is
-    /// now, its text and images changed since kept, in the list and place it had; as it was, once
-    /// gone from here. A book that `has_done` says itself whether it is done; the move to one
-    /// without opened it, so it is done again if it was.
-    pub(in crate::notes::domain) fn sent_back(&self, was: Note, has_done: bool) -> Note {
+    /// now, what changed since kept, in the list and place it had; as it was, once gone from here.
+    /// A book without statuses took its own away: it comes back.
+    pub(in crate::notes::domain) fn sent_back(&self, was: Note, has_statuses: bool) -> Note {
         let Some(now) = self.note(&was.id) else {
             return was;
         };
+        let kept = if has_statuses { now } else { &was };
         Note {
-            list: was.list,
             position: was.position,
-            done: if has_done { now.done } else { was.done },
+            status: kept.status,
+            since: kept.since,
+            list: was.list,
             ..now.clone()
         }
     }
@@ -227,14 +235,12 @@ impl NoteBook {
     }
 
     /// Takes in a note moved from another book, or from another list of this one, with its id: on
-    /// top of the open notes of the list `target` names (`new_list` the id of one made for it).
-    /// Done, it stays done in a book that `has_done`, else it opens.
+    /// top of the list `target` names (`new_list` the id of one made for it).
     pub(in crate::notes::domain) fn receive(
         &mut self,
         note: Note,
         target: ListTarget,
         new_list: String,
-        has_done: bool,
     ) -> anyhow::Result<(Note, Vec<Touched>)> {
         checked_note(&note)?;
         let (list, mut touched) = self.target_list(target, new_list)?;
@@ -242,7 +248,6 @@ impl NoteBook {
         let note = Note {
             list,
             position,
-            done: note.done.filter(|_| has_done),
             ..note
         };
         touched.push(self.replace(note.clone()));
@@ -270,16 +275,16 @@ fn reposition(note: &mut Note, list: &str, position: f64) -> Touched {
     }
 }
 
-/// The position between a note's new neighbors (`before` above, `after` below, either absent at
-/// an end of the list), or none when no room is left between them.
-fn position_between(before: Option<f64>, after: Option<f64>) -> Option<f64> {
-    match (before, after) {
-        (None, None) => Some(0.0),
-        (None, Some(after)) => Some(after - 1.0),
-        (Some(before), None) => Some(before + 1.0),
-        (Some(before), Some(after)) => {
-            let middle = before + (after - before) / 2.0;
-            (after - before > MIN_GAP && middle > before && middle < after).then_some(middle)
+/// The position between a note's new neighbors, either absent at an end of the list; none when no
+/// room is left between them. The page places a note the same way before the answer
+/// (`positionAfter` in `src/modules/notes/domain/notes.ts`).
+fn position_between(previous: Option<f64>, next: Option<f64>) -> Option<f64> {
+    match (previous, next) {
+        (None, first) => Some(above(first)),
+        (last, None) => Some(below(last)),
+        (Some(previous), Some(next)) => {
+            let middle = previous + (next - previous) / 2.0;
+            (next - previous > MIN_GAP && middle > previous && middle < next).then_some(middle)
         }
     }
 }
@@ -291,47 +296,94 @@ mod tests {
     use super::*;
     use crate::shared::error::{user_facing_code, UserFacingErrorCode};
 
-    #[test]
-    fn a_new_note_goes_on_top() {
-        let book = with_notes(&["b", "c"]);
-        let mut book = book;
-        book.add(id(9), GENERAL, "a".into(), 5).unwrap();
-        assert_eq!(order(&book, GENERAL), ["a", "b", "c"]);
+    fn after(id: &str) -> Place {
+        Place::After(id.into())
+    }
+
+    /// Gives a note a status, at a time of no interest.
+    fn give(book: &mut NoteBook, id: &str, status: NoteStatus) {
+        book.set_status(id, status, 5).unwrap();
     }
 
     #[test]
-    fn a_note_moves_between_two_others_alone() {
+    fn a_new_note_goes_on_top_to_do() {
+        let mut book = with_notes(&["b", "c"]);
+        let (a, _) = book.add(id(9), GENERAL, "a".into(), 5).unwrap();
+        assert_eq!(order(&book, GENERAL), ["a", "b", "c"]);
+        assert_eq!((a.status, a.since), (NoteStatus::Todo, 5));
+    }
+
+    #[test]
+    fn a_new_note_goes_over_the_done_ones_too() {
+        let mut book = with_notes(&["a", "b"]);
+        let a = id_of(&book, "a");
+        give(&mut book, &a, NoteStatus::Done);
+        book.add(id(9), GENERAL, "new".into(), 5).unwrap();
+        give(&mut book, &a, NoteStatus::Todo);
+        assert_eq!(order(&book, GENERAL), ["new", "a", "b"]);
+    }
+
+    #[test]
+    fn a_note_goes_right_after_another_on_top_or_at_the_bottom_alone() {
         let mut book = with_notes(&["a", "b", "c", "d"]);
-        let d = id_of(&book, "d");
-        let (changed, touched) = book.place(&d, GENERAL, 1).unwrap();
+        let [a, c, d] = ["a", "c", "d"].map(|text| id_of(&book, text));
+        let (changed, touched) = book.place(&d, GENERAL, &after(&a)).unwrap();
         assert_eq!(order(&book, GENERAL), ["a", "d", "b", "c"]);
         assert_eq!(changed.len(), 1);
         assert_eq!(touched, vec![Touched::Position(d)]);
 
-        let a = id_of(&book, "a");
-        book.place(&a, GENERAL, 99).unwrap();
+        book.place(&a, GENERAL, &after(&c)).unwrap();
         assert_eq!(order(&book, GENERAL), ["d", "b", "c", "a"]);
-        book.place(&a, GENERAL, 0).unwrap();
+        book.place(&a, GENERAL, &Place::Top).unwrap();
+        assert_eq!(order(&book, GENERAL), ["a", "d", "b", "c"]);
+        book.place(&a, GENERAL, &Place::Bottom).unwrap();
+        assert_eq!(order(&book, GENERAL), ["d", "b", "c", "a"]);
+    }
+
+    #[test]
+    fn a_note_goes_right_after_one_of_another_column_done_ones_included() {
+        let mut book = with_notes(&["a", "b", "c", "d"]);
+        let [a, b, d] = ["a", "b", "d"].map(|text| id_of(&book, text));
+        give(&mut book, &a, NoteStatus::InProgress);
+        give(&mut book, &b, NoteStatus::Done);
+        // right after `a`, so before the done one too, open again
+        book.place(&d, GENERAL, &after(&a)).unwrap();
+        give(&mut book, &b, NoteStatus::Todo);
         assert_eq!(order(&book, GENERAL), ["a", "d", "b", "c"]);
     }
 
     #[test]
-    fn without_room_between_two_notes_the_list_is_renumbered() {
-        let mut book = with_notes(&["a", "b", "c"]);
-        let (a, b) = (id_of(&book, "a"), id_of(&book, "b"));
-        book.note_mut(&a).unwrap().position = 1.0;
-        book.note_mut(&b).unwrap().position = 1.0 + 1e-12;
-        book.note_mut(&id_of(&book, "c")).unwrap().position = 2.0;
-        let (changed, touched) = book.place(&id_of(&book, "c"), GENERAL, 1).unwrap();
-        assert_eq!(order(&book, GENERAL), ["a", "c", "b"]);
-        assert_eq!(changed.len(), 3);
-        assert_eq!(touched.len(), 3);
-        let positions: Vec<f64> = book
-            .open_notes(GENERAL, "")
+    fn a_note_follows_only_another_of_that_list() {
+        let mut book = with_notes(&["a", "b"]);
+        book.add(id(9), RELEASE, "r".into(), 1).unwrap();
+        let a = id_of(&book, "a");
+        let before = book.clone();
+        for other in [a.as_str(), id(9).as_str(), "gone"] {
+            let error = book.place(&a, GENERAL, &after(other)).unwrap_err();
+            assert_eq!(
+                user_facing_code(&error),
+                Some(UserFacingErrorCode::NoteMissing)
+            );
+        }
+        assert_eq!(book, before);
+    }
+
+    #[test]
+    fn without_room_between_two_notes_the_list_is_renumbered_whole() {
+        let mut book = with_notes(&["a", "b", "done", "c"]);
+        let [a, b, done, c] = ["a", "b", "done", "c"].map(|text| id_of(&book, text));
+        for (id, position) in [(&a, -7.0), (&b, -7.0 + 1e-12), (&done, -6.0), (&c, -5.0)] {
+            book.note_mut(id).unwrap().position = position;
+        }
+        give(&mut book, &done, NoteStatus::Done);
+        let (changed, touched) = book.place(&c, GENERAL, &after(&a)).unwrap();
+        assert_eq!((changed.len(), touched.len()), (4, 4));
+        let places: Vec<(&str, f64)> = book
+            .in_place(GENERAL, "")
             .iter()
-            .map(|n| n.position)
+            .map(|n| (n.text.as_str(), n.position))
             .collect();
-        assert_eq!(positions, [0.0, 1.0, 2.0]);
+        assert_eq!(places, [("a", 0.0), ("c", 1.0), ("b", 2.0), ("done", 3.0)]);
     }
 
     #[test]
@@ -339,21 +391,33 @@ mod tests {
         let mut book = with_notes(&["a", "b"]);
         book.add(id(9), RELEASE, "r".into(), 1).unwrap();
         let b = id_of(&book, "b");
-        book.place(&b, RELEASE, 0).unwrap();
+        book.place(&b, RELEASE, &after(&id(9))).unwrap();
         assert_eq!(order(&book, GENERAL), ["a"]);
+        assert_eq!(order(&book, RELEASE), ["r", "b"]);
+        book.place(&b, RELEASE, &Place::Top).unwrap();
         assert_eq!(order(&book, RELEASE), ["b", "r"]);
     }
 
     #[test]
-    fn done_notes_leave_the_order_and_come_back_to_their_place() {
+    fn a_note_keeps_its_place_whatever_its_status() {
         let mut book = with_notes(&["a", "b", "c"]);
-        let b = id_of(&book, "b");
-        let (note, _) = book.set_done(&b, true, 7).unwrap();
-        assert_eq!(note.done, Some(7));
-        assert_eq!(order(&book, GENERAL), ["a", "c"]);
-        // done twice keeps the first time
-        assert_eq!(book.set_done(&b, true, 9).unwrap().0.done, Some(7));
-        book.set_done(&b, false, 9).unwrap();
+        let b = book.note(&id_of(&book, "b")).unwrap().clone();
+        for status in [
+            NoteStatus::InProgress,
+            NoteStatus::Question,
+            NoteStatus::ToConfirm,
+            NoteStatus::Done,
+            NoteStatus::Todo,
+        ] {
+            let (note, touched) = book.set_status(&b.id, status, 7).unwrap();
+            let expected = Note {
+                status,
+                since: 7,
+                ..b.clone()
+            };
+            assert_eq!(note, expected);
+            assert_eq!(touched, vec![Touched::Note(b.id.clone())]);
+        }
         assert_eq!(order(&book, GENERAL), ["a", "b", "c"]);
     }
 
@@ -401,7 +465,8 @@ mod tests {
         let mut book = with_notes(&["a"]);
         let a = id_of(&book, "a");
         assert!(book.set_text(&a, "a".into(), 5).unwrap().1.is_empty());
-        assert!(book.set_done(&a, false, 5).unwrap().1.is_empty());
+        let (note, touched) = book.set_status(&a, NoteStatus::Todo, 5).unwrap();
+        assert_eq!((note.since, touched), (1, Vec::new()));
     }
 
     #[test]

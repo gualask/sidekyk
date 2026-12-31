@@ -1,6 +1,7 @@
 import type { CaptureEvent, Note, NotesPort } from '@/modules/notes';
+import { failure } from './failure';
 import { REPOSITORY_IMAGES } from './fixture-files';
-import { failure, newId } from './scenario';
+import { newId } from './new-id';
 
 /** The capture's part of the notes port. */
 export type FixtureCapturePort = Pick<

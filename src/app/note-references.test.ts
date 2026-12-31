@@ -3,8 +3,9 @@ import { whereToOpen } from './note-references';
 
 describe('where a file a note names opens', () => {
     it('opens in the folder on screen when it holds the file, whatever others do', () => {
-        expect(whereToOpen(['f1'], 'f1')).toEqual({ folderId: null, among: null });
-        expect(whereToOpen(['f2', 'f1', 'f3'], 'f1')).toEqual({ folderId: null, among: null });
+        // named, so that entering a project of several folders does not ask which
+        expect(whereToOpen(['f1'], 'f1')).toEqual({ folderId: 'f1', among: null });
+        expect(whereToOpen(['f2', 'f1', 'f3'], 'f1')).toEqual({ folderId: 'f1', among: null });
     });
 
     it('opens in the only other folder that holds it', () => {

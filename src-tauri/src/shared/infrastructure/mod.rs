@@ -4,4 +4,3 @@
 pub(crate) mod files;
 pub(crate) mod logging;
 pub(crate) mod settings_file;
-pub(crate) mod stored_json;

@@ -43,7 +43,8 @@ pub(super) fn now() -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// What only a project's book has: the Inbox has one list, never changed, its notes in no order.
+/// What only a project's book has, its statuses aside (`Book::has_statuses`): the Inbox has one
+/// list, never changed, its notes in no order.
 pub(super) fn project_only(book: &Book, what: &str) -> anyhow::Result<()> {
     anyhow::ensure!(!matches!(book, Book::Inbox), "the Inbox has no {what}");
     Ok(())
@@ -219,7 +220,7 @@ impl NotesStore {
         let folder = self.folder(storage, book, kept)?;
         touched.append(&mut kept.pending);
         let mut seen = HashSet::new();
-        touched.retain(|t| seen.insert(t.clone()));
+        touched.retain(|t| seen.insert(t.file()));
         for touched in touched {
             write_touched(storage, &folder, &kept.notes, touched)?;
         }
@@ -297,21 +298,21 @@ pub mod tests {
     use super::super::contracts::{DeletedList, ListTarget};
     use super::super::files::{note_file, project_of, LISTS_FILE, PROJECT_FILE, STATE_FILE};
     use super::*;
-    use crate::notes::domain::contracts::STORED_VERSION;
-    use crate::notes::domain::INBOX_BOOK;
+    use crate::notes::domain::{list_order, NoteStatus, INBOX_BOOK};
     use crate::shared::error::{user_facing_code, UserFacingErrorCode};
     use crate::shared::id::{is_id, new_id};
     use std::collections::BTreeMap;
     use std::sync::atomic::Ordering;
 
     /// Folders of files in memory; `fail_writes` makes every write fail, `reads` counts the
-    /// folders listed and the files read.
+    /// folders listed and the files read, `writes` the files written.
     #[derive(Default)]
     pub struct MemoryStorage {
         pub files: Mutex<BTreeMap<(String, String), Vec<u8>>>,
         pub fail_reads: std::sync::atomic::AtomicBool,
         pub fail_writes: std::sync::atomic::AtomicBool,
         pub reads: std::sync::atomic::AtomicUsize,
+        pub writes: std::sync::atomic::AtomicUsize,
     }
 
     impl NotesStorage for MemoryStorage {
@@ -350,6 +351,7 @@ pub mod tests {
 
         fn write(&self, folder: &str, file: &str, bytes: &[u8]) -> anyhow::Result<()> {
             anyhow::ensure!(!self.fail_writes.load(Ordering::Relaxed), "disk full");
+            self.writes.fetch_add(1, Ordering::Relaxed);
             lock(&self.files).insert((folder.into(), file.into()), bytes.to_vec());
             Ok(())
         }
@@ -435,18 +437,17 @@ pub mod tests {
             files,
             [note_file(&note.id).as_str(), LISTS_FILE, PROJECT_FILE]
         );
-        let project = project_of(&storage, folder).unwrap();
-        assert_eq!(project.id, SHOP);
+        assert_eq!(project_of(&storage, folder).as_deref(), Some(SHOP));
     }
 
     #[test]
-    fn a_folder_named_by_its_root_before_ids_still_holds_its_project() {
+    fn a_project_s_file_with_a_field_more_still_holds_its_folder() {
         let storage = MemoryStorage::default();
         storage
             .write(
                 "shop-3f9a2c",
                 PROJECT_FILE,
-                br#"{ "version": 1, "root": "/dev/shop" }"#,
+                br#"{ "version": 1, "id": "/dev/shop" }"#,
             )
             .unwrap();
         let store = NotesStore::default();
@@ -458,6 +459,11 @@ pub mod tests {
             .names()
             .iter()
             .all(|(folder, _)| folder == "shop-3f9a2c"));
+        // so its notes not of today's form are found, and refuse the book
+        storage
+            .write("shop-3f9a2c", "0123456789abcdef.json", b"{}")
+            .unwrap();
+        assert!(refused(NotesStore::default().notes(&storage, &shop())));
     }
 
     #[test]
@@ -469,7 +475,7 @@ pub mod tests {
             .add_note(&storage, &shop(), &general, "a".into())
             .unwrap();
         store
-            .set_note_done(&storage, &shop(), &first.id, true)
+            .set_note_status(&storage, &shop(), &first.id, NoteStatus::Question, None)
             .unwrap();
         let release = store.add_list(&storage, &shop(), "Release").unwrap();
         store
@@ -556,10 +562,12 @@ pub mod tests {
     fn a_book_with_a_file_that_does_not_read_is_refused_and_never_written() {
         for (file, text) in [
             ("0123456789abcdef.json", &b"{ not json"[..]),
-            (LISTS_FILE, b"{ \"version\": 1, \"lists\": [ {"),
+            ("0123456789abcdef.json", b"null"),
+            (LISTS_FILE, b"{ \"lists\": [ {"),
+            (LISTS_FILE, br#"{ "version": 1, "lists": [] }"#),
             (
                 LISTS_FILE,
-                br#"{ "version": 1, "lists": [{ "id": "x", "name": "Bugs" }] }"#,
+                br#"{ "lists": [{ "id": "x", "name": "Bugs" }] }"#,
             ),
         ] {
             let (storage, folder) = book_with_a_note();
@@ -578,25 +586,53 @@ pub mod tests {
     }
 
     #[test]
-    fn a_book_a_newer_version_wrote_is_refused() {
+    fn a_note_of_another_form_refuses_its_book_and_stays_as_it_was() {
         let (storage, folder) = book_with_a_note();
-        let note = storage
-            .names()
-            .into_iter()
-            .find(|(_, file)| is_id(file.trim_end_matches(".json")))
-            .unwrap()
-            .1;
-        let mut json: serde_json::Value =
-            serde_json::from_slice(&storage.read(&folder, &note, 1 << 20).unwrap().unwrap())
-                .unwrap();
-        json["version"] = (STORED_VERSION + 1).into();
-        json["pinned"] = true.into();
+        let is_note = |(_, file): &(String, String)| is_id(file.trim_end_matches(".json"));
+        let file = storage.names().into_iter().find(is_note).unwrap().1;
+        let bytes = storage.read(&folder, &file, 1 << 20).unwrap().unwrap();
+        let note: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_slice(&bytes).unwrap();
+        let less = note.keys().map(|field| {
+            let mut less = note.clone();
+            less.remove(field);
+            less
+        });
+        let mut more = note.clone();
+        more.insert("pinned".into(), true.into());
+        // as before the board, when each file had a version
+        let mut before = note.clone();
+        for field in ["status", "since"] {
+            before.remove(field);
+        }
+        before.insert("version".into(), 1.into());
+        before.insert("done".into(), serde_json::Value::Null);
+
+        for other in less.chain([more, before]) {
+            let bytes = serde_json::to_vec(&other).unwrap();
+            storage.write(&folder, &file, &bytes).unwrap();
+            let files = lock(&storage.files).clone();
+            let store = NotesStore::default();
+            assert!(refused(store.notes(&storage, &shop())), "{other:?}");
+            assert!(refused(store.add_note(
+                &storage,
+                &shop(),
+                FIRST_LIST_ID,
+                "b".into()
+            )));
+            assert_eq!(*lock(&storage.files), files);
+        }
+    }
+
+    #[test]
+    fn a_book_refused_is_not_read_again() {
+        let (storage, folder) = book_with_a_note();
         storage
-            .write(&folder, &note, &serde_json::to_vec(&json).unwrap())
+            .write(&folder, "0123456789abcdef.json", b"{}")
             .unwrap();
         let store = NotesStore::default();
         assert!(refused(store.notes(&storage, &shop())));
-        // refused once: not read again at the next look, nor by the palette
+        // neither at the next look, nor by the palette
         storage.reads();
         assert!(refused(store.count(&storage, &shop())));
         store.with_every_book(&storage, &[shop()], |found| assert!(found.is_empty()));
@@ -605,11 +641,14 @@ pub mod tests {
 
     #[test]
     fn a_list_open_that_does_not_read_opens_the_first() {
-        let (storage, folder) = book_with_a_note();
-        storage.write(&folder, STATE_FILE, b"{ broken").unwrap();
-        let notes = NotesStore::default().notes(&storage, &shop()).unwrap();
-        assert_eq!(notes.open_list, FIRST_LIST_ID);
-        assert_eq!(notes.notes.len(), 1);
+        let not_of_its_form = br#"{ "version": 1, "openList": "0123456789abcdef" }"#;
+        for state in [&b"{ broken"[..], b"{}", not_of_its_form] {
+            let (storage, folder) = book_with_a_note();
+            storage.write(&folder, STATE_FILE, state).unwrap();
+            let notes = NotesStore::default().notes(&storage, &shop()).unwrap();
+            assert_eq!(notes.open_list, FIRST_LIST_ID);
+            assert_eq!(notes.notes.len(), 1);
+        }
     }
 
     /// Two books with a note each, written by another store: on disk, none in memory.
@@ -791,9 +830,9 @@ pub mod tests {
             .unwrap()
             .notes
             .into_iter()
-            .filter(|n| n.list == list && n.done.is_none())
+            .filter(|n| n.list == list && n.is_open())
             .collect();
-        notes.sort_by(|a, b| a.position.total_cmp(&b.position));
+        notes.sort_by(list_order);
         notes.into_iter().map(|n| n.text).collect()
     }
 
@@ -847,10 +886,10 @@ pub mod tests {
         assert!(store.restore_list(&storage, inbox, deleted).is_err());
         assert!(store.open_list(&storage, inbox, &list).is_err());
         assert!(store
-            .set_note_done(&storage, inbox, &note.id, true)
+            .set_note_status(&storage, inbox, &note.id, NoteStatus::Done, None)
             .is_err());
         assert!(store
-            .place_note(&storage, inbox, &note.id, &list, 0)
+            .place_note(&storage, inbox, &note.id, &list, None)
             .is_err());
         assert!(store.delete_book(&storage, inbox).is_err());
         assert!(store.move_list(&storage, inbox, &list, &shop()).is_err());

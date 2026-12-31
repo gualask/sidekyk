@@ -14,10 +14,11 @@ Both sides of a diff, and any file shown, colored from their whole versions.
 
 ## How it is built
 
-- `get_syntax_colors` (`project_folder/domain/syntax/`): `{ path, version, first, count ≤ 2,048 }`, version
-  `worktree` (`read_entry`, links never followed), `index`, `head` or `commit` (`git cat-file blob
-  <rev>:<path>`, ids must be hashes). A diff's old side is the index (unstaged), HEAD (staged, the
-  path before a rename) or the parent commit; its new side the worktree, index or commit.
+- `get_syntax_colors` (`project_folder/domain/syntax/`): `{ path, version, first, count }`, at most
+  `MAX_LINES_ASKED` lines, version `worktree` (`read_entry`, links never followed), `index`, `head`
+  or `commit` (`git cat-file blob <rev>:<path>`, ids must be hashes). A diff's old side is the index
+  (unstaged), HEAD (staged, the path before a rename) or the parent commit; its new side the
+  worktree, index or commit.
 - syntect + two-face: grammar by file name, extension, then first line (`#!`). Theme items are 17
   tones, so syntect's scope matching folds scopes. Spans per line in UTF-16 offsets, touching ones
   of one tone merged; each line carries `check` (FNV-1a of its UTF-16 units, but a final `\r`:

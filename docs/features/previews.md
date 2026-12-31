@@ -9,7 +9,7 @@ Markdown file or their own: `diagrams.md`.
 - Markdown (`.md`, `.markdown`, `.mdown`, `.mkd`, `.mkdn`) and SVG: "Code | Preview" in the
   viewer's header, as "Changes | Full file" for a diff. Images (`.png`, `.jpg`, `.jpeg`, `.gif`,
   `.webp`, `.bmp`, `.ico`): the image in place of the binary notice, pixel size and file size
-  below it, at most 16 MB. AVIF left out until WebKitGTK's support is checked.
+  below it, at most 16 MiB. AVIF left out until WebKitGTK's support is checked.
 - Opens as Settings say ("Open Markdown, SVG and diagrams as", Preview by default); the header's choice
   holds for the panel's files while the app runs and the setting stays. A changed file with a
   preview: "Changes | Full file | Preview", Preview showing the working tree's version, nothing
@@ -54,13 +54,12 @@ Markdown file or their own: `diagrams.md`.
   http://project-file.localhost`. Through the helper the bytes follow their message as a raw frame
   (`wsl.md`).
 - An image's git sides: `?blob=<id>` instead of the stamp, the object read whole by id
-  (`git cat-file blob`, a 40 or 64 hex id only, same limit), so its URL names its bytes exactly
-  and the cache never serves another version. Its size before it loads: `get_blob_size`
-  (`cat-file -s`). The ids come with the changed files, `oldBlob`/`newBlob`: status's `hH`/`hI`
-  for the working tree, `diff-tree --raw` for a commit, no git call of their own; the snapshot's
-  time unchanged (`.local/snapshot-cost`, 2026-11-01). `ImageDiff` shows the sides
-  (`imageSides` in `domain/diff/sides.ts`: the diff's sides, as for syntax colors, with their objects),
-  each an `ImageView`.
+  (`git cat-file blob`, a 40 or 64 hex id only, same limit), so its URL names its bytes exactly and
+  the cache never serves another version. Its size before it loads: `get_blob_size` (`cat-file -s`).
+  The ids come with the changed files, `oldBlob`/`newBlob`: status's `hH`/`hI` for the working tree,
+  `diff-tree --raw` for a commit, no git call of their own; the snapshot's time unchanged
+  (`.local/snapshot-cost`). `ImageDiff` shows the sides (`imageSides` in `domain/diff/sides.ts`: the
+  diff's sides, as for syntax colors, with their objects), each an `ImageView`.
 - Links outside: `open_url` (`project_folder/interfaces/links.rs`) allows `http`, `https`, `mailto` only,
   through `tauri-plugin-opener`. The window never navigates away from the app's page
   (`on_navigation`) nor opens another (`on_new_window` denies).
@@ -99,7 +98,7 @@ Markdown file or their own: `diagrams.md`.
 
 - [pulldown-cmark](https://github.com/pulldown-cmark/pulldown-cmark), raw HTML printed as is
   (`html.rs:122`); [comrak](https://github.com/kivikakk/comrak) (`html/anchorizer.rs`,
-  `scanners.re`); crates.io (`crates/crates_io_markdown`, comrak with ammonia).
+  `scanners.re`).
 - [react-markdown](https://github.com/remarkjs/react-markdown) (`defaultUrlTransform`),
   `mdast-util-to-hast` (`clobberPrefix`, footnotes), `hast-util-to-jsx-runtime`.
 - VS Code: [Markdown preview security](https://code.visualstudio.com/docs/languages/markdown).

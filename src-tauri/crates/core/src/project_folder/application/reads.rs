@@ -1,6 +1,7 @@
 //! A project folder's reads by its id, as every client asks them: each decides once whether it may
-//! start the machine holding the folder (`Start`). A distro starts when its repository is opened:
-//! the projects' rows (`summary`, `commit_activity`), the searches and the images never start one.
+//! start the machine holding the folder (`Start`). A distro starts when its folder is opened:
+//! the projects' rows (`summary`, `commit_activity`), the searches, the images and the files a
+//! note names never start one.
 
 use crate::project_folder::domain::preview::MarkdownDocument;
 use crate::project_folder::domain::repository::{
@@ -129,7 +130,20 @@ impl Reads<'_> {
         on.reader.file_stamp(&on.info, path)
     }
 
-    /// An image of the repository on screen: never starts a distro.
+    /// Whether the folder on screen holds a file a note names, by its cached tree, which its
+    /// watcher keeps fresh: never starts a distro.
+    pub fn tree_holds(&self, folder_id: &str, path: &str) -> anyhow::Result<bool> {
+        let on = self.on(folder_id, Start::Never)?;
+        Ok(on.reader.file_stamp(&on.info, path).is_ok())
+    }
+
+    /// Whether a folder holds a file a note names, its tree read again: never starts a distro.
+    pub fn tree_holds_now(&self, folder_id: &str, path: &str) -> anyhow::Result<bool> {
+        let on = self.on(folder_id, Start::Never)?;
+        on.reader.tree_holds_now(&on.info, path)
+    }
+
+    /// An image of the folder on screen: never starts a distro.
     pub fn image(
         &self,
         folder_id: &str,

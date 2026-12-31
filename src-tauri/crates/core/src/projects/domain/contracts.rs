@@ -3,11 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 use super::avatar::{Avatar, AvatarColor};
-use super::stored::readable_projects;
 use crate::project_folder::domain::FolderInfo;
 use crate::shared::error::ErrorPayload;
 use crate::shared::id::new_id;
 
+/// Emitted with nothing when the list changed without the frontend asking, such as a folder given
+/// on the command line while the app runs. The frontend reads the list again.
 pub const PROJECTS_CHANGED_EVENT: &str = "projects-changed";
 
 /// Every project, and the one on screen. Also the form the list is stored in.
@@ -15,7 +16,6 @@ pub const PROJECTS_CHANGED_EVENT: &str = "projects-changed";
 #[serde(rename_all = "camelCase")]
 pub struct ProjectList {
     /// In the order they were added.
-    #[serde(deserialize_with = "readable_projects")]
     pub projects: Vec<Project>,
     /// The id of the project on screen, its row selected at all projects; `None`: the Inbox's
     /// row, no project on screen.
@@ -23,8 +23,8 @@ pub struct ProjectList {
 }
 
 /// A project: a name, its avatar, its notes, and the folders it follows
-/// (`docs/features/projects.md`). Read from storage by `readable_projects`, every older form too.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// (`docs/features/projects.md`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
     /// What the frontend and the app data (notes) know the project by. Made once and
@@ -49,20 +49,6 @@ impl Project {
             id: new_id(),
             name,
             folders: folders.into_iter().map(ProjectFolder::new).collect(),
-            avatar: Avatar::of_color(color),
-        }
-    }
-
-    /// A project as stored before ids were made: its id is its location's, and its folder's too.
-    pub fn stored_before_ids(name: String, location: Location, color: AvatarColor) -> Self {
-        let id = location.id_before_made_ids();
-        Self {
-            folders: vec![ProjectFolder {
-                id: id.clone(),
-                location,
-            }],
-            id,
-            name,
             avatar: Avatar::of_color(color),
         }
     }
@@ -96,8 +82,8 @@ impl ProjectFolder {
         }
     }
 
-    /// The repository as the machine holding it knows it, named after `project`.
-    pub fn repository(&self, project: &Project) -> FolderInfo {
+    /// The folder as the machine holding it knows it, named after `project`.
+    pub fn info(&self, project: &Project) -> FolderInfo {
         FolderInfo {
             root: self.location.root().to_string(),
             name: project.name.clone(),
@@ -116,16 +102,6 @@ pub enum Location {
 }
 
 impl Location {
-    /// The id a project at this location had before ids were made, kept by those stored then: a
-    /// local project's root; a WSL project's names its distro too, as VS Code's
-    /// `vscode-remote://wsl+<distro>/<path>`.
-    pub fn id_before_made_ids(&self) -> String {
-        match self {
-            Self::Local { root } => root.clone(),
-            Self::Wsl { distro, root } => format!("wsl:{distro}:{root}"),
-        }
-    }
-
     /// The folder's root on the machine that holds it.
     pub fn root(&self) -> &str {
         match self {
@@ -176,7 +152,8 @@ pub enum FolderChoice {
 
 impl FolderChoice {
     /// Whether it is a folder without git with repositories right inside it that no project has
-    /// yet: the user says what it becomes (one project with them, a project each, itself).
+    /// yet: the user says what it becomes (one project with them, a project each, itself). The
+    /// dialog asks by the same rule (`isParent` in `src/modules/projects/domain/new-project.ts`).
     pub fn holds_free_repositories(&self) -> bool {
         match self {
             Self::Usable { repositories, .. } => {
@@ -219,37 +196,23 @@ pub struct FolderInside {
     pub in_project: Option<String>,
 }
 
-/// Emitted when the list changed without the frontend asking, such as a folder given on the
-/// command line while the app runs. The frontend reads the list again.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectsChangedEvent {
-    pub version: u8,
-}
-
-impl Default for ProjectsChangedEvent {
-    fn default() -> Self {
-        Self { version: 1 }
-    }
-}
-
 #[cfg(test)]
-pub(super) mod tests {
+mod tests {
     use super::*;
     use crate::shared::error::{user_facing, UserFacingErrorCode};
 
-    pub(crate) fn local(root: &str) -> Location {
+    fn local(root: &str) -> Location {
         Location::Local { root: root.into() }
     }
 
-    pub(crate) fn wsl(distro: &str, root: &str) -> Location {
+    fn wsl(distro: &str, root: &str) -> Location {
         Location::Wsl {
             distro: distro.into(),
             root: root.into(),
         }
     }
 
-    pub(crate) fn folder(id: &str, location: Location) -> ProjectFolder {
+    fn folder(id: &str, location: Location) -> ProjectFolder {
         ProjectFolder {
             id: id.into(),
             location,
@@ -263,7 +226,7 @@ pub(super) mod tests {
                 Project {
                     id: "0123456789abcdef".into(),
                     name: "r".into(),
-                    folders: vec![folder("0123456789abcdef", local("/r"))],
+                    folders: vec![folder("cccccccccccccccc", local("/r"))],
                     avatar: Avatar::of_color(AvatarColor::FIRST),
                 },
                 Project {
@@ -292,7 +255,7 @@ pub(super) mod tests {
                 {
                     "id": "0123456789abcdef",
                     "name": "r",
-                    "folders": [{ "id": "0123456789abcdef", "kind": "local", "root": "/r" }],
+                    "folders": [{ "id": "cccccccccccccccc", "kind": "local", "root": "/r" }],
                     "avatar": { "color": 1, "letters": null }
                 },
                 {
@@ -334,7 +297,7 @@ pub(super) mod tests {
         assert_ne!(a.id, b.id);
         assert_ne!(a.folders[0].id, b.folders[0].id);
         assert_ne!(a.folders[0].id, a.id);
-        assert_eq!(a.folders[0].repository(&a).root, "/shop");
+        assert_eq!(a.folders[0].info(&a).root, "/shop");
         let home = Project::new("Home".into(), [], AvatarColor::FIRST);
         assert!(home.folders.is_empty());
     }
@@ -442,38 +405,6 @@ pub(super) mod tests {
                 "name": "shop",
                 "error": { "code": "folder_missing", "message": "folder_missing" }
             })
-        );
-    }
-
-    #[test]
-    fn a_list_stored_with_the_tiles_layouts_reads_without_them() {
-        let json = serde_json::json!({
-            "projects": [],
-            "active": null,
-            "layouts": { "0123456789abcdef": { "minimized": ["files"], "split": 0.4 } }
-        });
-        assert_eq!(
-            serde_json::from_value::<ProjectList>(json).unwrap(),
-            ProjectList::default()
-        );
-    }
-
-    #[test]
-    fn a_list_stored_with_the_folders_shown_reads_without_them() {
-        // the folder on screen was stored from 2026-11-02 to 2026-11-03; it is the window's now
-        let json = serde_json::json!({
-            "projects": [],
-            "active": null,
-            "shown": { "fedcba9876543210": "bbbbbbbbbbbbbbbb" }
-        });
-        assert!(serde_json::from_value::<ProjectList>(json).is_ok());
-    }
-
-    #[test]
-    fn projects_changed_event_is_versioned() {
-        assert_eq!(
-            serde_json::to_value(ProjectsChangedEvent::default()).unwrap(),
-            serde_json::json!({ "version": 1 })
         );
     }
 }

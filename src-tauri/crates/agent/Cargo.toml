@@ -1,6 +1,6 @@
 [package]
 name = "sidekyk-agent"
-description = "Sidekyk's helper: reads repositories where they are (a WSL distro) and answers the app over stdin and stdout."
+description = "Sidekyk's helper: reads the projects' folders where they are (a WSL distro) and answers the app over stdin and stdout."
 version.workspace = true
 authors.workspace = true
 license.workspace = true

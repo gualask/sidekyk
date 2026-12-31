@@ -1,9 +1,10 @@
 import { Menu } from '@base-ui/react/menu';
-import { IconCheck, IconChevronDown, IconFolderCog } from '@tabler/icons-react';
+import { IconChevronDown, IconFolderCog } from '@tabler/icons-react';
 import { FOLDER_COLUMNS, FolderFacts } from '@/modules/project-folder';
 import { useTranslation } from '@/shared/i18n';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { folderName, placeName } from '@/shared/projects/project-place';
+import { MenuCheck, MenuSlot } from '@/shared/ui/MenuSlot';
 
 /**
  * The breadcrumb's step for a project of several folders: the folder on screen, whose menu lists
@@ -48,11 +49,7 @@ export function FolderMenu({
                                     className="menu-item gap-2 py-1.5"
                                     title={placeName(each, i18n)}
                                 >
-                                    <span className="flex w-3.5 shrink-0 justify-center">
-                                        <Menu.RadioItemIndicator>
-                                            <IconCheck size={14} />
-                                        </Menu.RadioItemIndicator>
-                                    </span>
+                                    <MenuCheck />
                                     <span className={`${FOLDER_COLUMNS} min-w-0 flex-1`}>
                                         <span className="truncate">{folderName(each)}</span>
                                         <FolderFacts folder={each} />
@@ -62,9 +59,9 @@ export function FolderMenu({
                         </Menu.RadioGroup>
                         <Menu.Separator className="mx-1 my-1 h-px bg-ui-border" />
                         <Menu.Item className="menu-item gap-2" onClick={onEdit}>
-                            <span className="flex w-3.5 shrink-0 justify-center">
+                            <MenuSlot>
                                 <IconFolderCog size={14} />
-                            </span>
+                            </MenuSlot>
                             {t('topBar.editFolders')}
                         </Menu.Item>
                     </Menu.Popup>

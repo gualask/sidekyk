@@ -72,7 +72,7 @@ export function ReferenceLayer({
     return (
         <div ref={box} aria-hidden className="pointer-events-none absolute overflow-hidden">
             <div ref={content} className="text-transparent">
-                {entityParts(text, entities, anchor?.start ?? null).map((part) => {
+                {entityParts(text, entities, { anchor: anchor?.start ?? null }).map((part) => {
                     if (part.kind === 'anchor') return <span key="anchor" ref={setMark} />;
                     if (part.kind === 'text') return <span key={part.start}>{part.text}</span>;
                     return (
@@ -128,7 +128,7 @@ function useFollowField(
 
 /**
  * The files that match what follows `@`, under it (above, where there is no room below), in a
- * layer of the page: a card's list would cut it. The field keeps the focus: a click picks.
+ * layer of the page: the box the field is in would cut it. The field keeps the focus: a click picks.
  */
 export function FileMenu({
     id,

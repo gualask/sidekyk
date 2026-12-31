@@ -45,7 +45,8 @@ pub struct Projects {
 }
 
 impl Projects {
-    /// The list as `storage` kept it; nothing is watched until a folder is shown.
+    /// The list as `storage` kept it, made consistent (`ProjectList::normalized`); nothing is
+    /// watched until a folder is shown.
     pub fn new(
         machines: Machines,
         storage: Arc<dyn ProjectsStorage>,
@@ -53,7 +54,7 @@ impl Projects {
     ) -> Self {
         Self {
             catalog: RwLock::default(),
-            list: Mutex::new(storage.load()),
+            list: Mutex::new(storage.load().normalized()),
             on_screen: Mutex::default(),
             watching: Mutex::default(),
             machines,
@@ -93,16 +94,6 @@ impl Projects {
     /// How this machine's file system compares names, for the places of the list.
     pub fn name_case(&self) -> NameCase {
         self.machines.name_case()
-    }
-
-    /// What reads a folder of a project the user added, as `start` allows: `Start::Never` fails
-    /// `distro_stopped` for a stopped WSL distro.
-    pub fn reader(&self, folder_id: &str, start: Start) -> anyhow::Result<FolderReader> {
-        let (project, folder) = self.folder(folder_id)?;
-        Ok(FolderReader {
-            reader: self.machines.of(&folder.location, start)?,
-            info: folder.repository(&project),
-        })
     }
 
     /// Keeps the folder the client shows, `None` for none, and watches it.
@@ -210,7 +201,7 @@ impl Projects {
         self.machines.watch(
             active
                 .as_ref()
-                .map(|(project, folder)| (&folder.location, folder.repository(project))),
+                .map(|(project, folder)| (&folder.location, folder.info(project))),
             Box::new(move |change| {
                 if let Some(folder_id) = &folder_id {
                     on_change(folder_id, change);
@@ -252,7 +243,11 @@ fn client_path(path: &Path) -> anyhow::Result<String> {
 
 impl FolderLookup for Projects {
     fn folder(&self, folder_id: &str, start: Start) -> anyhow::Result<FolderReader> {
-        self.reader(folder_id, start)
+        let (project, folder) = self.folder(folder_id)?;
+        Ok(FolderReader {
+            reader: self.machines.of(&folder.location, start)?,
+            info: folder.info(&project),
+        })
     }
 }
 
@@ -285,6 +280,18 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_list_kept_inconsistent_is_made_consistent_as_it_is_loaded() {
+        let shop = shop();
+        let kept = ProjectList {
+            projects: vec![shop.clone(), shop.clone()],
+            active: Some("gone".into()),
+        };
+        let (projects, _) = projects(kept, &Arc::new(Told::default()));
+        let list = projects.list();
+        assert_eq!((list.projects, list.active), (vec![shop], None));
+    }
+
+    #[test]
     fn an_id_outside_the_list_is_refused() {
         let told = Arc::new(Told::default());
         let (projects, _) = projects(ProjectList::default(), &told);
@@ -293,7 +300,8 @@ pub(crate) mod tests {
         };
         assert!(refused(projects.project("other").map(|_| ())));
         assert!(refused(projects.folder("other").map(|_| ())));
-        assert!(refused(projects.reader("other", Start::May).map(|_| ())));
+        let read = FolderLookup::folder(&projects, "other", Start::May);
+        assert!(refused(read.map(|_| ())));
     }
 
     #[test]

@@ -10,7 +10,7 @@ use std::cmp::Reverse;
 use super::contracts::Highlight;
 use crate::shared::threads::threads;
 
-/// From this many texts, scoring is split over threads: a large repository's every file is scored
+/// From this many texts, scoring is split over threads: a large folder's every file is scored
 /// at each key typed (200,000 paths: ~80 ms on one thread).
 const PARALLEL_FROM: usize = 20_000;
 

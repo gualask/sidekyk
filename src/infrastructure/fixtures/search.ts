@@ -1,6 +1,5 @@
 import { INBOX_BOOK } from '@/modules/notes';
 import type { SearchPort } from '@/modules/search';
-import { fixtureFileContent } from './files.fixture-data';
 import {
     fixtureContentSearch,
     fixtureFileMatches,
@@ -48,7 +47,7 @@ export function fixtureSearchPort(
                 folders.tree(folderId).files,
                 query,
                 (path) => {
-                    const content = fixtureFileContent(path);
+                    const content = folders.contentOf(folderId, path);
                     return content.kind === 'text' ? content.text : null;
                 },
             );

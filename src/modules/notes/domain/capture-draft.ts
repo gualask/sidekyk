@@ -1,14 +1,11 @@
-import { type ListChoice, listTarget, type MoveBook, type MoveState } from './destination';
 import { type MarkHistory, markHistory, sameMarks } from './marks';
 import {
     type CaptureImage,
     type CaptureInto,
     INBOX_BOOK,
-    type ListTarget,
     type Mark,
     type Note,
     type NoteImage,
-    type NoteList,
 } from './notes.types';
 
 /**
@@ -189,26 +186,4 @@ export function enterAction(
     if (mod) return 'writeAndCopy';
     if (focus === 'image') return selected ? 'markText' : 'write';
     return shift ? 'newLine' : 'write';
-}
-
-/**
- * The destination field's chips for `place`: its book, and a project's list once the lists are
- * read (the Inbox's one list is never a chip).
- */
-export function placeState(
-    place: CapturePlace,
-    books: readonly MoveBook[],
-    lists: readonly NoteList[] | undefined,
-): MoveState {
-    const chip = books.find((book) => book.book === place.book) ?? null;
-    const list =
-        place.book === INBOX_BOOK ? undefined : lists?.find((list) => list.id === place.list);
-    const choice: ListChoice | null = chip && list ? { kind: 'list', list } : null;
-    return { chip, list: choice, query: '' };
-}
-
-/** Where the field's chips send a new note: a book and a list of it; none without a book. */
-export function chipsPlace(state: MoveState): { book: string; list: ListTarget } | null {
-    if (!state.chip) return null;
-    return { book: state.chip.book, list: listTarget(state.list) };
 }

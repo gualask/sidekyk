@@ -22,24 +22,24 @@ what it has. Built: `docs/features/project-folders.md` (several folders, one on 
 
 `.cflow/plans/capture.md`.
 
-Built: `docs/features/note-images.md` (images in notes, marks), `docs/features/capture.md`
-(capture on macOS), `docs/features/capture-window.md` (the note a capture makes, macOS),
-`docs/features/quick-note.md` (a note for the Inbox from any app, macOS).
+Built: `docs/features/note-images.md` and `docs/features/note-marks.md` (images in notes, marks),
+`docs/features/capture.md` (capture on macOS), `docs/features/capture-window.md` (the note a capture
+makes, macOS), `docs/features/quick-note.md` (a note for the Inbox from any app, macOS).
 
 - [ ] Capture on Windows: Windows.Graphics.Capture (GDI as fallback) and a Win32 overlay, tried
       on a machine
 - [ ] Capture on Linux: X11 and wlroots with the overlay, `sidekyk --capture` from the
       desktop's shortcut; GNOME and KDE after trying ScreenCast's one frame
-- [ ] Quick note on Windows and Linux (`docs/features/quick-note.md`): the window's opacity
+- [ ] Quick note on Windows and Linux (`docs/features/compact-window.md`): the window's opacity
       (layered window, GTK), the app in front given the focus back, frames in the unit the
       displays share there (points only on macOS); Linux through `sidekyk --note` from the
       desktop's shortcut
 
 ## Remote projects
 
-Built: `docs/features/wsl.md`; what is left: `.cflow/plans/remote-projects.md`. The helper is
-tried as a child process on the Mac and, built for Linux by `build.yml`, in the container fixture
-(`docs/testing.md`).
+Built: `docs/features/wsl.md`, `docs/features/wsl-helper.md`; what is left:
+`.cflow/plans/remote-projects.md`. The helper is tried as a child process on the Mac and, built for
+Linux by `build.yml`, in the container fixture (`docs/container-fixture.md`).
 
 - [ ] WSL projects tried on Windows 11 x64, from `build.yml`'s build
       (`.cflow/plans/remote-projects.md`, Open); later WSL1, ARM64
@@ -59,7 +59,7 @@ tried as a child process on the Mac and, built for Linux by `build.yml`, in the 
     the pointer), the monthly "bypass the system private window picker" prompt
   - macOS, capture window (`docs/features/capture-window.md`): two displays, the pointer moved
     to another before `↵`; `⌘↵` pasted into Claude Code
-  - macOS, quick note (`docs/features/quick-note.md`): on a second display, on another Space, no
+  - macOS, quick note (`docs/features/compact-window.md`): on a second display, on another Space, no
     frame of the other layout on the packaged app
   - macOS: pinch in WKWebView, tray glyph light/dark, hidden while full screen (closed or by the
     shortcut) no black Space left, no blank frame at startup; without the Command Line
@@ -89,9 +89,13 @@ tried as a child process on the Mac and, built for Linux by `build.yml`, in the 
     copied in the file manager pasted (a `File` with its bytes?); a file drop's position on the
     right card (pixels on Windows, the page's own on Linux); a note's copy written after the backend
     answers; "Copy image" (`ClipboardItem`, WebKitGTK?); a WSL note's copy gives `/mnt/c/…` paths
-  - Linux and Windows, marks on images: how long Done takes on a 5K screenshot (WebView2 encodes
-    `toBlob` in idle time; `.local/note-thumbnails/`, `mode=flatten`), the labels in the app's
-    font, a label's field over its label
+  - Linux and Windows, marks on images (`docs/features/note-marks.md`): how long Done takes on a 5K
+    screenshot (WebView2 encodes `toBlob` in idle time; `.local/note-thumbnails/`, `mode=flatten`),
+    the labels in the app's font, a label's field over its label
+  - Linux and Windows, the notes' board (`docs/features/notes-board.md`): a cut card open whole, by
+    the pointer and by the keyboard, over its neighbours and never cut by its column; the wheel over
+    it closes it and scrolls the column (with a touchpad Chromium takes a second gesture to scroll);
+    a card dragged to another column, past the window's edge too, and `Esc` meanwhile
   - Linux and Windows: tray icon and menu; a never-shown window's page loads and calls back;
     the window's visibility (`docs/testing.md`, Trying it on Windows and Linux; WebView2 may
     need its controller told); `prefers-color-scheme` follows the window theme

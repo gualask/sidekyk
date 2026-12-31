@@ -4,15 +4,8 @@ export { type NoteReferences, NoteReferencesProvider } from './application/note-
 export { type ImageDrop, type NotesPort, NotesProvider } from './application/notes.port';
 export { useForgetBooks, useNotesSubscription } from './application/notes.queries';
 export { NotesSettingsProvider } from './application/notes-settings';
-// for the browser fixtures, which keep notes as the backend does
-export {
-    doneNotes,
-    imageFile,
-    noteTitle,
-    openNotes,
-    positionAt,
-    sourceImage,
-} from './domain/notes';
+// for the adapters: the fixtures keep notes as the backend does
+export { imageFile, noteTitle, positionAfter, sourceImage } from './domain/notes';
 export {
     type CaptureEvent,
     type DeletedList,
@@ -25,7 +18,9 @@ export {
     type NoteList,
     type ProjectNotes,
 } from './domain/notes.types';
-export { newNoteTarget, notesTarget } from './domain/targets';
+// for the fixtures too
+export { doneNotes, hasStatuses, isOpen, openNotes } from './domain/status';
+export { inboxFieldTarget, notesTarget } from './domain/targets';
 export { CaptureWindow } from './interfaces/capture-window/CaptureWindow';
 export { InboxCount } from './interfaces/InboxCount';
 export { NewNoteBox } from './interfaces/note-box/NewNoteBox';

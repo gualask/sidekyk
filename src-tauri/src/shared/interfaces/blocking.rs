@@ -47,7 +47,7 @@ fn log_failure(command: &'static str, ms: u64, error: &anyhow::Error) {
     if !lock(&LOGGED).is_new(command, &error_text) {
         tracing::debug!(command, ms, error = error_text, "command failed again");
     } else if let Some(code) = user_facing_code(error) {
-        // Expected states such as a folder outside any repository: the UI shows them,
+        // Expected states such as a folder moved or deleted: the UI shows them,
         // with their cause, such as why a WSL helper did not start.
         tracing::info!(
             command,

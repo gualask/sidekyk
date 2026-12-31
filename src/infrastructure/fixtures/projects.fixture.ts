@@ -1,39 +1,46 @@
 import { AVATAR_COLORS } from '@/shared/projects/avatar';
-import type { ProjectAvatar, ProjectInfo } from '@/shared/projects/project-info';
+import type { ProjectFolder, ProjectInfo, ProjectLocation } from '@/shared/projects/project-info';
+import { newId } from './new-id';
 
-/**
- * A project on this machine, stored before ids were made: its id is its root, and its folder's
- * too; its avatar of `color`, its letters the name's.
- */
+/** A folder found at `location`, with a new id, as the backend makes one for a project. */
+export function newFolder(location: ProjectLocation): ProjectFolder {
+    return { ...location, id: newId() };
+}
+
+/** A new project with the folders at `locations`; its avatar of `color`, its letters the name's. */
+export function newProject(
+    name: string,
+    locations: readonly ProjectLocation[],
+    color: number,
+): ProjectInfo {
+    return {
+        id: newId(),
+        name,
+        folders: locations.map(newFolder),
+        avatar: { color, letters: null },
+    };
+}
+
+/** The project following the folder at `root`, if one does. */
+export function projectAt(projects: readonly ProjectInfo[], root: string): ProjectInfo | undefined {
+    return projects.find((p) => p.folders.some((f) => f.root === root));
+}
+
+/** A project on this machine (`newProject`). */
 export function localProject(root: string, name: string, color: number): ProjectInfo {
-    return {
-        id: root,
-        name,
-        folders: [{ id: root, kind: 'local', root }],
-        avatar: { color, letters: null },
-    };
+    return newProject(name, [{ kind: 'local', root }], color);
 }
 
-/**
- * A project in a WSL distro, stored before ids were made: its id is its location's, and its
- * folder's too; its avatar of `color`, its letters the name's.
- */
+/** A project in a WSL distro (`newProject`). */
 export function wslProject(distro: string, root: string, name: string, color: number): ProjectInfo {
-    const id = `wsl:${distro}:${root}`;
-    return {
-        id,
-        name,
-        folders: [{ id, kind: 'wsl', distro, root }],
-        avatar: { color, letters: null },
-    };
+    return newProject(name, [{ kind: 'wsl', distro, root }], color);
 }
 
 /**
- * A new project's avatar beside `projects`, as `ProjectList::next_color`: the color fewest of them
+ * A new project's color beside `projects`, as `ProjectList::next_color`: the one fewest of them
  * have, the first on a tie.
  */
-export function newAvatar(projects: readonly ProjectInfo[]): ProjectAvatar {
-    const counts = Array.from({ length: AVATAR_COLORS }, () => 0);
-    for (const project of projects) counts[project.avatar.color - 1] += 1;
-    return { color: counts.indexOf(Math.min(...counts)) + 1, letters: null };
+export function nextColor(projects: readonly ProjectInfo[]): number {
+    const having = (color: number) => projects.filter((p) => p.avatar.color === color).length;
+    return AVATAR_COLORS.reduce((least, color) => (having(color) < having(least) ? color : least));
 }

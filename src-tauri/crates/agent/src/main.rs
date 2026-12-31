@@ -1,10 +1,10 @@
-//! `sidekyk-agent`: runs where the repositories are (a WSL distro) and answers the app over its
-//! stdin and stdout (`docs/features/wsl.md`). `version` prints its version: the app runs
-//! it to know the helper runs before it starts one; `serve` removes the older ones installed
+//! `sidekyk-agent`: runs where the projects' folders are (a WSL distro) and answers the app over
+//! its stdin and stdout (`docs/features/wsl-helper.md`). `version` prints its version: the app runs
+//! it to know the helper runs before it starts one; `serve` removes the other builds installed
 //! beside it and answers until the app closes stdin. It logs on stderr, which the app writes to
 //! its own log.
 
-mod older;
+mod other_helpers;
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -29,18 +29,18 @@ fn main() -> ExitCode {
     }
 }
 
-/// `serve`: logs on stderr, removes the older helpers, then answers the app until it closes stdin.
+/// `serve`: logs on stderr, removes the other helpers, then answers the app until it closes stdin.
 fn serve_app() -> ExitCode {
     log_to_stderr();
-    if let Err(error) = std::env::current_exe().and_then(|this| older::remove_other_helpers(&this))
-    {
-        tracing::warn!(%error, "could not remove older helpers");
+    let this = std::env::current_exe();
+    if let Err(error) = this.and_then(|this| other_helpers::remove_other_helpers(&this)) {
+        tracing::warn!(%error, "could not remove the other helpers");
     }
-    let repositories = LocalFolders::new(
+    let folders = LocalFolders::new(
         Arc::new(LocalFolderBackend::default()),
         Arc::new(LocalFolderWatcher::default()),
     );
-    match serve(repositories, std::io::stdin(), std::io::stdout()) {
+    match serve(folders, std::io::stdin(), std::io::stdout()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!(error = %format!("{error:#}"), "stopped serving");

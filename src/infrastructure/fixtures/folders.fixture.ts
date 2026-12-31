@@ -1,6 +1,7 @@
-import type { ChangedFile, FolderKind } from '@/modules/project-folder';
-import { projectFolder } from '@/shared/projects/project-info';
-import { fixtureFolderTree, fixtureTree } from './files.fixture-data';
+import type { ChangedFile, FileContent, FolderKind } from '@/modules/project-folder';
+import { type ProjectFolder, projectFolder } from '@/shared/projects/project-info';
+import { failure } from './failure';
+import { fixtureFileContent, fixtureFolderTree, fixtureTree } from './files.fixture-data';
 import { REPOSITORY_IMAGES, VAULT_IMAGES } from './fixture-files';
 import { largeSnapshot } from './large.fixture-data';
 import type { FixtureProjects } from './projects';
@@ -10,8 +11,8 @@ import {
     MISSING_PROJECT,
     NO_GIT_PROJECT,
 } from './projects.fixture-data';
-import { reviewSnapshot } from './review.fixture-data';
-import { failure, hasScenarioData, isLarge, type Scenario } from './scenario';
+import { FIXTURE_REPOSITORY, reviewSnapshot } from './review.fixture-data';
+import { type Scenario, scenarioData } from './scenario';
 
 /** How long Sidekyk's helper takes to start in a distro, as the first read of a WSL project waits. */
 const HELPER_START_MS = 1500;
@@ -23,6 +24,8 @@ export interface FixtureFolders {
     /** `distro_stopped` unless the folder's distro runs, as `readable_without_starting`. */
     readableWithoutStarting: (folderId: string) => void;
     tree: (folderId: string) => FixtureTree;
+    /** A file of the tree as it is now; `file_missing` for any other. */
+    contentOf: (folderId: string, path: string) => FileContent;
     /**
      * The files of the tree the palette searches, as the last snapshot found them changed: none
      * when they cannot be read.
@@ -39,9 +42,10 @@ export interface FixtureFolders {
  */
 export function fixtureFolders(scenario: Scenario, projects: FixtureProjects) {
     const { folder } = projects;
-    const scenarioData = (folderId: string) => hasScenarioData(scenario, folderId);
-    const large = (folderId: string) => isLarge(scenario, folderId);
     const rootOf = (folderId: string) => folder(folderId).root;
+    const dataOf = (folderId: string) =>
+        folderId === projectFolder(FIXTURE_REPOSITORY)?.id ? scenarioData(scenario) : null;
+    const large = (folderId: string) => dataOf(folderId) === 'large';
     // what is a folder without git, by its root: `gitInit` and `gitRemove` change it
     const plainRoots = new Set(DOCUMENT_ROOTS);
     const kindOf = (folderId: string): FolderKind =>
@@ -52,44 +56,22 @@ export function fixtureFolders(scenario: Scenario, projects: FixtureProjects) {
         if (rootOf(folderId) === projectFolder(MISSING_PROJECT)?.root) {
             throw failure('folder_missing');
         }
-        if (folderId === GONE_PROJECT.id) throw failure('distro_missing');
+        if (folderId === projectFolder(GONE_PROJECT)?.id) throw failure('distro_missing');
     };
     // a repository git can read: the frontend never asks a folder without git
     const readable = (folderId: string) => {
         present(folderId);
-        if (folderId === NO_GIT_PROJECT.id) throw failure('git_not_found');
+        if (folderId === projectFolder(NO_GIT_PROJECT)?.id) throw failure('git_not_found');
         if (kindOf(folderId) === 'plain') throw failure('unknown');
     };
-    // as the backend: the kind and the summary never start a distro, the Start panel does; a
-    // distro running gets its helper started by the first read
-    const running = new Set(['Ubuntu', 'Alpine']);
-    const helpers = new Set<string>();
-    const distroOf = (folderId: string) => {
-        const found = folder(folderId);
-        return found.kind === 'wsl' ? found.distro : null;
-    };
-    const readableWithoutStarting = (folderId: string) => {
-        const distro = distroOf(folderId);
-        if (distro && !helpers.has(distro) && !running.has(distro)) {
-            throw failure('distro_stopped');
-        }
-    };
-    // the helper takes a while the first time, the distro started with it
-    const startHelper = async (folderId: string) => {
-        const distro = distroOf(folderId);
-        if (distro && !helpers.has(distro)) {
-            await new Promise((started) => setTimeout(started, HELPER_START_MS));
-            helpers.add(distro);
-            running.add(distro);
-        }
-    };
+    const distros = fixtureDistros();
+    const readableWithoutStarting = (folderId: string) => distros.checkRunning(folder(folderId));
     const snapshot = (folderId: string) => {
         readable(folderId);
-        if (large(folderId)) return largeSnapshot();
-        return reviewSnapshot(!scenarioData(folderId));
+        return large(folderId) ? largeSnapshot() : reviewSnapshot(dataOf(folderId) === null);
     };
 
-    // as the backend, the tree is built once and kept: the fixtures never change on disk
+    // as the backend, the tree is built once and kept: no file of the fixtures comes or goes
     const trees = new Map<string, FixtureTree>();
     const tree = (folderId: string) => {
         present(folderId);
@@ -102,19 +84,28 @@ export function fixtureFolders(scenario: Scenario, projects: FixtureProjects) {
         }
         return found;
     };
+    // the texts written while the page runs (`writeFile`), by folder and path
+    const written = new Map<string, string>();
 
     return {
-        /** The folder holds the scenario's data (`hasScenarioData`). */
-        scenarioData,
+        /** The scenario's data, in its project's first folder; `null` in any other, clean. */
+        dataOf,
         /** The folder holds the `large` scenario's data. */
         large,
         kindOf,
         present,
         readable,
         readableWithoutStarting,
-        startHelper,
+        startHelper: (folderId: string) => distros.startHelper(folder(folderId)),
         snapshot,
         tree,
+        contentOf: (folderId: string, path: string): FileContent => {
+            if (!tree(folderId).has(path)) throw failure('file_missing');
+            const text = written.get(`${folderId}\0${path}`);
+            return text === undefined
+                ? fixtureFileContent(path)
+                : { kind: 'text', text, truncated: false };
+        },
         searched: (folderId: string | null) => {
             if (!folderId) return null;
             try {
@@ -133,12 +124,41 @@ export function fixtureFolders(scenario: Scenario, projects: FixtureProjects) {
             if (kind === 'plain') plainRoots.add(rootOf(folderId));
             else plainRoots.delete(rootOf(folderId));
         },
-        /** As `wsl --shutdown` of the folder's distro: its helper starts again with it. */
-        stopDistro: (folderId: string) => {
-            const distro = distroOf(folderId);
-            if (!distro) return;
-            running.delete(distro);
-            helpers.delete(distro);
+        /** As an agent writing a file. */
+        write: (folderId: string, path: string, text: string) => {
+            written.set(`${folderId}\0${path}`, text);
+        },
+        /** As `wsl --shutdown` of the folder's distro. */
+        stopDistro: (folderId: string) => distros.stop(folder(folderId)),
+    };
+}
+
+/**
+ * The WSL distros, as the backend finds them: the kind and the summary never start one, the Start
+ * panel does, and one running gets its helper started by the first read. A folder of this machine
+ * has none to wait for.
+ */
+function fixtureDistros() {
+    const running = new Set(['Ubuntu', 'Alpine']);
+    const helpers = new Set<string>();
+    return {
+        checkRunning: (folder: ProjectFolder) => {
+            if (folder.kind === 'wsl' && !running.has(folder.distro)) {
+                throw failure('distro_stopped');
+            }
+        },
+        /** Takes a while the first time, the distro started with the helper. */
+        startHelper: async (folder: ProjectFolder) => {
+            if (folder.kind !== 'wsl' || helpers.has(folder.distro)) return;
+            await new Promise((started) => setTimeout(started, HELPER_START_MS));
+            running.add(folder.distro);
+            helpers.add(folder.distro);
+        },
+        /** The helper goes with the distro. */
+        stop: (folder: ProjectFolder) => {
+            if (folder.kind !== 'wsl') return;
+            running.delete(folder.distro);
+            helpers.delete(folder.distro);
         },
     };
 }

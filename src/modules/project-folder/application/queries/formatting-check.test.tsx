@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@/shared/testing/render-hook';
 import type { RepositorySnapshot } from '../../domain/project-folder.types';
 import { changedFile } from '../../domain/testing';
-import { repositoryWrapper } from '../testing';
+import { projectFolderWrapper } from '../testing';
 import { type SnapshotRead, useFormattingCheck } from './formatting-check';
 
 const INDENTED = changedFile('src/cart.ts', { additions: 4, deletions: 4 });
@@ -22,7 +22,7 @@ function formattingPort() {
     // all of it formatting: git -w leaves the file out
     const getChangesIgnoringWhitespace = vi.fn(async () => ({ files: [], truncated: false }));
     // the one method this hook calls
-    const wrapper = repositoryWrapper({ getChangesIgnoringWhitespace });
+    const wrapper = projectFolderWrapper({ getChangesIgnoringWhitespace });
     return { getChangesIgnoringWhitespace, wrapper };
 }
 

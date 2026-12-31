@@ -2,15 +2,23 @@
 //! another book with their notes.
 
 use super::super::contracts::{DeletedList, Note, NoteList, ProjectNotes};
-use super::{checked_id, checked_note, NoteBook, Touched};
+use super::super::status::by_place;
+use super::{below, checked_id, checked_note, NoteBook, Touched};
 
-/// The longest list name, in characters.
+/// The longest list name, in characters; the page's field stops there too (`NameField.tsx` in
+/// `src/modules/notes/interfaces/lists/`).
 const MAX_LIST_NAME: usize = 200;
 
 fn checked_name(name: &str) -> anyhow::Result<String> {
     let name: String = name.trim().chars().take(MAX_LIST_NAME).collect();
     anyhow::ensure!(!name.is_empty(), "a list needs a name");
     Ok(name)
+}
+
+/// `name` with `suffix` after it, cut to leave it room.
+fn suffixed(name: &str, suffix: &str) -> String {
+    let room = MAX_LIST_NAME.saturating_sub(suffix.chars().count());
+    name.chars().take(room).chain(suffix.chars()).collect()
 }
 
 impl NoteBook {
@@ -50,57 +58,87 @@ impl NoteBook {
         (list, touched)
     }
 
-    /// Takes in a list of another book with its notes: into the list of the same name (case
-    /// aside), its open notes below that list's in their order, its done ones kept; else as a
-    /// new list, last, of id `new_id`. The list that took them, and whether it was there.
+    /// Takes in a list of another book with its notes: into the list of the same name, else as a
+    /// new one, last, of id `new_id`. The list that took them, and whether it was there.
     pub(in crate::notes::domain) fn absorb(
         &mut self,
         list: &NoteList,
         notes: Vec<Note>,
         new_id: String,
     ) -> anyhow::Result<(String, bool, Vec<Touched>)> {
-        for note in &notes {
-            checked_note(note)?;
-        }
-        let (into, joined, mut touched) = self.absorbing_list(list, new_id)?;
-        let mut bottom = self
-            .open_notes(&into, "")
-            .last()
-            .map_or(-1.0, |n| n.position);
-        let mut notes = notes;
-        notes.sort_by(|a, b| a.position.total_cmp(&b.position));
+        let (into, joined, mut touched) = self.list_named(&list.name, new_id)?;
+        touched.extend(self.put_below(&into, notes)?);
+        Ok((into, joined, touched))
+    }
+
+    /// Takes in a list of another book with its notes as a list of its own, last, of id `new_id`,
+    /// named after `label` too when its name is taken: no list mixes.
+    pub(in crate::notes::domain) fn adopt(
+        &mut self,
+        list: &NoteList,
+        notes: Vec<Note>,
+        label: &str,
+        new_id: String,
+    ) -> anyhow::Result<Vec<Touched>> {
+        let name = self.free_name(&list.name, label);
+        let into = self.push_list(new_id, &name)?.id;
+        let mut touched = vec![Touched::Lists];
+        touched.extend(self.put_below(&into, notes)?);
+        Ok(touched)
+    }
+
+    /// Puts notes of another book in a list, below its own in their order.
+    fn put_below(&mut self, list: &str, mut notes: Vec<Note>) -> anyhow::Result<Vec<Touched>> {
+        let mut last = self.in_place(list, "").last().map(|n| n.position);
+        let mut touched = Vec::with_capacity(notes.len());
+        notes.sort_by(by_place);
         for note in notes {
-            let position = if note.done.is_none() {
-                bottom += 1.0;
-                bottom
-            } else {
-                note.position
-            };
+            checked_note(&note)?;
+            let position = below(last);
+            last = Some(position);
             touched.push(self.replace(Note {
-                list: into.clone(),
+                list: list.into(),
                 position,
                 ..note
             }));
         }
-        Ok((into, joined, touched))
+        Ok(touched)
     }
 
-    /// The list that takes in `list`'s notes: this book's of the same name (case aside), else a
-    /// new one, last, of id `new_id`; and whether it was there.
-    fn absorbing_list(
+    /// This book's first list of that name, else a new one, last, of id `new_id`; and whether it
+    /// was there.
+    pub(in crate::notes::domain) fn list_named(
         &mut self,
-        list: &NoteList,
+        name: &str,
         new_id: String,
     ) -> anyhow::Result<(String, bool, Vec<Touched>)> {
-        let name = list.name.to_lowercase();
-        match self.lists.iter().find(|l| l.name.to_lowercase() == name) {
-            Some(own) => Ok((own.id.clone(), true, Vec::new())),
-            None => Ok((
-                self.push_list(new_id, &list.name)?.id,
-                false,
-                vec![Touched::Lists],
-            )),
+        let name = checked_name(name)?;
+        if let Some(own) = self.list_called(&name) {
+            return Ok((own.id.clone(), true, Vec::new()));
         }
+        let list = self.push_list(new_id, &name)?;
+        Ok((list.id, false, vec![Touched::Lists]))
+    }
+
+    /// The first list of a name, case aside.
+    fn list_called(&self, name: &str) -> Option<&NoteList> {
+        let wanted = name.to_lowercase();
+        self.lists.iter().find(|l| l.name.to_lowercase() == wanted)
+    }
+
+    /// The name a list of another book takes here: its own, with `label` after it when a list has
+    /// that name ("Notes (web)"), then a number too ("Notes (web) 2").
+    fn free_name(&self, name: &str, label: &str) -> String {
+        let mut free = name.to_string();
+        let mut number = 1;
+        while self.list_called(&free).is_some() {
+            free = match number {
+                1 => suffixed(name, &format!(" ({label})")),
+                _ => suffixed(name, &format!(" ({label}) {number}")),
+            };
+            number += 1;
+        }
+        free
     }
 
     /// Gives back what `absorb` took in (undo): the notes of `ids`, and the list `into` when it
@@ -197,6 +235,7 @@ impl NoteBook {
 mod tests {
     use super::super::tests::*;
     use super::*;
+    use crate::notes::domain::NoteStatus;
 
     #[test]
     fn a_deleted_list_takes_its_notes_and_comes_back_with_them() {
@@ -217,6 +256,61 @@ mod tests {
     }
 
     #[test]
+    fn a_list_taken_in_goes_below_the_one_of_its_name_its_done_notes_in_their_place() {
+        let mut giving = with_notes(&["one", "two", "three"]);
+        let two = id_of(&giving, "two");
+        giving.set_status(&two, NoteStatus::Done, 5).unwrap();
+        let mut taking = book();
+        taking.add(id(9), GENERAL, "theirs".into(), 1).unwrap();
+        let list = giving.lists[0].clone();
+        let (into, joined, _) = taking.absorb(&list, giving.notes, id(8)).unwrap();
+        assert!(joined);
+        assert_eq!(order(&taking, &into), ["theirs", "one", "three"]);
+        taking.set_status(&two, NoteStatus::Todo, 6).unwrap();
+        assert_eq!(order(&taking, &into), ["theirs", "one", "two", "three"]);
+    }
+
+    #[test]
+    fn a_list_adopted_is_never_mixed_with_one_of_its_name() {
+        let mut taking = book();
+        taking.add(id(9), GENERAL, "theirs".into(), 1).unwrap();
+        for n in 1..4 {
+            let mut giving = with_notes(&[]);
+            giving.add(id(n), GENERAL, format!("{n}"), 1).unwrap();
+            let list = giving.lists[0].clone();
+            taking
+                .adopt(&list, giving.notes, "web", id(10 + n))
+                .unwrap();
+            assert_eq!(order(&taking, &id(10 + n)), [n.to_string()]);
+        }
+        let names: Vec<&str> = taking.lists.iter().map(|l| l.name.as_str()).collect();
+        let web = ["General (web)", "General (web) 2", "General (web) 3"];
+        assert_eq!(names, [&["General", "Release"][..], &web].concat());
+        assert_eq!(order(&taking, GENERAL), ["theirs"]);
+    }
+
+    #[test]
+    fn a_long_name_makes_room_for_what_tells_it_apart() {
+        let long = NoteList {
+            id: id(1),
+            name: "x".repeat(MAX_LIST_NAME),
+        };
+        let mut taking = book();
+        for n in 1..4 {
+            taking.adopt(&long, Vec::new(), "web", id(10 + n)).unwrap();
+        }
+        let names: Vec<&str> = taking.lists[3..].iter().map(|l| l.name.as_str()).collect();
+        assert!(names.iter().all(|n| n.chars().count() == MAX_LIST_NAME));
+        assert!(names[0].ends_with("x (web)") && names[1].ends_with("x (web) 2"));
+        // a label longer than a name leaves two alike, each with its own notes
+        let label = "y".repeat(MAX_LIST_NAME + 5);
+        for n in 1..3 {
+            taking.adopt(&long, Vec::new(), &label, id(20 + n)).unwrap();
+        }
+        assert_eq!(taking.lists.len(), 7);
+    }
+
+    #[test]
     fn the_last_list_stays() {
         let mut book = book();
         book.delete_list(RELEASE).unwrap();
@@ -232,6 +326,24 @@ mod tests {
         assert_eq!(book.open_list, id(5));
         assert!(book.add_list(id(6), "   ").is_err());
         assert_eq!(book.rename_list(&id(5), "Arch").unwrap().0.name, "Arch");
+    }
+
+    #[test]
+    fn a_list_is_found_by_its_name_or_made_last_without_opening_it() {
+        let mut book = book();
+        let named = |book: &mut NoteBook, name: &str| book.list_named(name, id(5)).unwrap();
+        assert_eq!(
+            named(&mut book, " release "),
+            (RELEASE.into(), true, Vec::new())
+        );
+        let made = named(&mut book, " Architecture ");
+        assert_eq!(made, (id(5), false, vec![Touched::Lists]));
+        assert_eq!(book.lists.last().unwrap().name, "Architecture");
+        assert_eq!(book.open_list, GENERAL);
+        // a name cut to fit is found again whole
+        let long = "x".repeat(MAX_LIST_NAME + 5);
+        book.list_named(&long, id(6)).unwrap();
+        assert!(book.list_named(&long, id(7)).unwrap().1);
     }
 
     #[test]

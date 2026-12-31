@@ -2,7 +2,7 @@ import type { PanelTarget } from '@/shared/panels/panel';
 
 /**
  * What Notes is asked to show: a list (null: the one open), one of its notes to bring into view,
- * and whether its field takes the focus, for a new note.
+ * and whether the field to write in takes the focus (the Inbox's: a project's notes have none).
  */
 export interface NotesShown {
     list: string | null;
@@ -16,8 +16,8 @@ export function notesTarget(list: string, note: string | null = null): PanelTarg
     return { key: JSON.stringify(shown) };
 }
 
-/** Asks Notes for a new note, in the list open (`⌘N`). */
-export function newNoteTarget(): PanelTarget {
+/** Asks the Inbox's notes for their field. */
+export function inboxFieldTarget(): PanelTarget {
     const shown: NotesShown = { list: null, note: null, write: true };
     return { key: JSON.stringify(shown) };
 }

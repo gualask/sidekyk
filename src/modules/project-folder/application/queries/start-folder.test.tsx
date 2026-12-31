@@ -3,7 +3,7 @@ import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ProjectFolder } from '@/shared/projects/project-info';
 import { renderHook } from '@/shared/testing/render-hook';
-import { repositoryWrapper } from '../testing';
+import { projectFolderWrapper } from '../testing';
 import { useFolderKind, useStartFolder } from './folder-kind';
 
 const API: ProjectFolder = { id: 'api', kind: 'wsl', distro: 'Debian', root: '/home/dev/api' };
@@ -17,7 +17,7 @@ function stoppedDistro() {
         return 'repository' as const;
     });
     // the one method these hooks call
-    const wrapper = repositoryWrapper({ getFolderKind });
+    const wrapper = projectFolderWrapper({ getFolderKind });
     return { getFolderKind, wrapper };
 }
 

@@ -1,7 +1,6 @@
 import type { MessageKey, Translator } from '@/shared/i18n';
 
-/** The `{ code, message }` payload every native command fails with. */
-/** A native command's failure, as the backend sends it (`ErrorPayload`). */
+/** What every native command fails with, as the backend sends it (`ErrorPayload`). */
 export interface AppErrorPayload {
     code: string;
     message: string;
@@ -12,7 +11,7 @@ const USER_MESSAGES: Record<string, MessageKey> = {
     branch_switch_blocked: 'error.branchSwitchBlocked',
     distro_missing: 'error.distroMissing',
     distro_stopped: 'error.distroStopped',
-    export_in_repository: 'error.exportInRepository',
+    export_in_project_folder: 'error.exportInProjectFolder',
     file_missing: 'error.fileMissing',
     folder_elsewhere: 'error.folderElsewhere',
     folder_overlaps: 'error.folderOverlaps',
@@ -27,7 +26,7 @@ const USER_MESSAGES: Record<string, MessageKey> = {
     note_missing: 'error.noteMissing',
     note_too_long: 'error.noteTooLong',
     notes_unreadable: 'error.notesUnreadable',
-    path_outside_repository: 'error.pathOutsideRepository',
+    path_outside_folder: 'error.pathOutsideFolder',
     project_not_found: 'error.projectNotFound',
     repository_busy: 'error.repositoryBusy',
     folder_missing: 'error.folderMissing',

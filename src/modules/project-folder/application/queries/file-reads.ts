@@ -165,7 +165,7 @@ export function useMarkdownPreview(folderId: string, path: string) {
 /**
  * What a Mermaid diagram's source shows, drawn in `colors`: the diagram, else the last one drawn
  * while the source does not read (an agent halfway through writing it), with why it does not.
- * Outside the repositories' keys: the same source and colors draw the same diagram, so it is never
+ * Outside the folders' keys: the same source and colors draw the same diagram, so it is never
  * drawn again, and a change on disk changes the source instead.
  */
 export function useShownDiagram(source: string, colors: DiagramColors) {

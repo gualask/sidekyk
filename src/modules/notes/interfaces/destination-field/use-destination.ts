@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type SetStateAction, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { useRanking } from '@/shared/ui/hooks/use-ranking';
 import { useMoveTargets } from '../../application/move-targets';
@@ -15,11 +15,20 @@ import {
     namesShared,
     stepNames,
 } from '../../domain/destination';
-import { INBOX_BOOK } from '../../domain/notes.types';
+import { INBOX_BOOK, type ProjectNotes } from '../../domain/notes.types';
+
+/** A project's notes, once read; none of the Inbox, whose lists are never picked. */
+function useProjectNotes(book: string | null): ProjectNotes | undefined {
+    const project = book === INBOX_BOOK ? null : book;
+    const { data } = useNotes(project ?? INBOX_BOOK, project !== null);
+    return project ? data : undefined;
+}
 
 /**
  * Where something goes, as a field chooses it (`../../domain/destination.ts`): its chips, what is
  * typed, the suggestions, and the lists of the chip's project once read. For `DestinationField`.
+ * Until something is chosen it is where the subject starts, among the books and lists as they are
+ * by then: a project just made may join them after the field shows.
  */
 export function useDestination(subject: MoveSubject) {
     const { projects, rank } = useMoveTargets();
@@ -29,13 +38,21 @@ export function useDestination(subject: MoveSubject) {
         [subject, projects, t],
     );
     const shared = useMemo(() => namesShared(books), [books]);
-    const [state, setState] = useState<MoveState>(() => initialMove(subject, books));
+    const startNotes = useProjectNotes(subject.kind === 'new' ? subject.book : null);
+    const start = useMemo(
+        () => initialMove(subject, books, startNotes),
+        [subject, books, startNotes],
+    );
+    const [chosen, setChosen] = useState<MoveState | null>(null);
+    const state = chosen ?? start;
+    const setState = useCallback(
+        (change: SetStateAction<MoveState>) =>
+            setChosen((now) => (typeof change === 'function' ? change(now ?? start) : change)),
+        [start],
+    );
     // the suggestion Base UI highlights, as it says (it says again whenever the rows change)
     const [highlighted, setHighlighted] = useState<MoveRow | null>(null);
-    // the lists of the chip's project; the Inbox's are never picked
-    const project = chipProject(state);
-    const { data } = useNotes(project ?? INBOX_BOOK, project !== null);
-    const chipNotes = project ? data : undefined;
+    const chipNotes = useProjectNotes(chipProject(state));
     // the same step, and names to rank, while only the typing changes
     const { chip, list } = state;
     const step = useMemo(
@@ -51,8 +68,8 @@ export function useDestination(subject: MoveSubject) {
         shared,
         state,
         setState,
-        /** Back to the chip it started with. */
-        reset: () => setState(initialMove(subject, books)),
+        /** Back to where it started. */
+        reset: () => setChosen(null),
         chipNotes,
         rows,
         /** The rows do not answer what is typed yet: `↵` waits for them. */

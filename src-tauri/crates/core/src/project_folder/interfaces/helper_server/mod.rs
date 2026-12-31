@@ -1,28 +1,24 @@
 //! The helper's side: reads the app's requests and answers each, sending up what the watcher
-//! sees. What is quick and depends on the order of arrival is answered as it comes; a watch,
-//! which can take a while (on Linux it walks the tree), on one thread in that order too; anything
-//! else on a thread of its own. Ends when the app closes the stream. What it writes is
-//! `server_output`'s.
+//! sees. What is quick and depends on the order of arrival is answered as it comes; anything else
+//! on a thread of its own, a watch and a search in contents with the turn they took on arrival, so
+//! the last one asked for wins. Ends when the app closes the stream. What it writes goes through
+//! `output`.
 
 mod output;
 
 use std::io::{BufReader, Read, Write};
-use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
-
-use anyhow::Context;
 
 use crate::project_folder::application::reader::{Folders, LocalFolders};
 use crate::project_folder::domain::{DiskChange, FolderInfo};
 use crate::project_folder::infrastructure::helper::protocol::{
     read_frame, Message, Request, RequestFrame,
 };
-use crate::shared::infrastructure::process;
+use crate::project_folder::infrastructure::wslpath::linux_path;
 use output::{guarded, reply, reply_image, send_message, value, Output, Reply};
 
 pub fn serve(
-    repositories: Arc<LocalFolders>,
+    folders: Arc<LocalFolders>,
     input: impl Read,
     output: impl Write + Send + 'static,
 ) -> anyhow::Result<()> {
@@ -30,36 +26,36 @@ pub fn serve(
     let mut input = BufReader::new(input);
     while let Some(RequestFrame { id, request }) = read_frame(&mut input)? {
         tracing::debug!(id, request = request_name(&request), "request");
-        answer(&repositories, &output, id, request);
+        answer(&folders, &output, id, request);
     }
     Ok(())
 }
 
-/// What a thread of its own answers a request with, given the repositories.
+/// What a thread of its own answers a request with, given the folders.
 type Work = Box<dyn FnOnce(&LocalFolders) -> Reply + Send>;
 
 /// Answers request `id`: what is quick and depends on the order of arrival at once, the rest on
 /// a thread of its own.
-fn answer(repositories: &Arc<LocalFolders>, output: &Output, id: u64, request: Request) {
-    let on_thread = |work: Work| reply_on_thread(repositories, output, id, work);
+fn answer(folders: &Arc<LocalFolders>, output: &Output, id: u64, request: Request) {
+    let on_thread = |work: Work| reply_on_thread(folders, output, id, work);
     match request {
         Request::StopContentSearch => {
-            repositories.stop_content_search();
+            folders.stop_content_search();
             reply(output, id, value(()));
         }
         Request::Ping => reply(output, id, value(())),
         // the app does not wait: a change missed while hidden comes up as one
         Request::SetVisible { visible } => {
-            set_visible(repositories, output, visible);
+            set_visible(folders, output, visible);
             reply(output, id, value(()));
         }
         Request::Retain { roots } => {
-            repositories.retain(&roots);
+            folders.retain(&roots);
             reply(output, id, value(()));
         }
-        Request::Watch { repository } => watch(repositories, output, id, repository),
-        Request::SearchContents { repository, query } => {
-            search_contents(repositories, output, id, repository, query);
+        Request::Watch { folder } => watch(folders, output, id, folder),
+        Request::SearchContents { folder, query } => {
+            search_contents(folders, output, id, folder, query);
         }
         Request::Resolve { candidate } => {
             on_thread(Box::new(move |r| value(r.resolve(&candidate)?)));
@@ -67,105 +63,77 @@ fn answer(repositories: &Arc<LocalFolders>, output: &Output, id: u64, request: R
         Request::RepositoriesInside { folder } => {
             on_thread(Box::new(move |r| value(r.repositories_inside(&folder)?)));
         }
-        Request::FolderKind { repository } => {
-            on_thread(Box::new(move |r| value(r.folder_kind(&repository)?)));
+        Request::FolderKind { folder } => {
+            on_thread(Box::new(move |r| value(r.folder_kind(&folder)?)));
         }
-        Request::Snapshot { repository } => {
-            on_thread(Box::new(move |r| value(r.snapshot(&repository)?)));
+        Request::Snapshot { folder } => {
+            on_thread(Box::new(move |r| value(r.snapshot(&folder)?)));
         }
-        Request::Summary { repository } => {
-            on_thread(Box::new(move |r| value(r.summary(&repository)?)));
+        Request::Summary { folder } => {
+            on_thread(Box::new(move |r| value(r.summary(&folder)?)));
         }
-        Request::FileDiff {
-            repository,
-            request,
-        } => on_thread(Box::new(move |r| {
-            value(r.file_diff(&repository, &request)?)
+        Request::FileDiff { folder, request } => {
+            on_thread(Box::new(move |r| value(r.file_diff(&folder, &request)?)))
+        }
+        Request::ChangesIgnoringWhitespace { folder } => {
+            on_thread(Box::new(move |r| {
+                value(r.changes_ignoring_whitespace(&folder)?)
+            }));
+        }
+        Request::RecentCommits { folder, skip } => {
+            on_thread(Box::new(move |r| value(r.recent_commits(&folder, skip)?)));
+        }
+        Request::Branches { folder } => {
+            on_thread(Box::new(move |r| value(r.branches(&folder)?)));
+        }
+        Request::SwitchBranch { folder, request } => on_thread(Box::new(move |r| {
+            value(r.switch_branch(&folder, &request)?)
         })),
-        Request::ChangesIgnoringWhitespace { repository } => {
-            on_thread(Box::new(move |r| {
-                value(r.changes_ignoring_whitespace(&repository)?)
-            }));
+        Request::CommitActivity { folder, since } => {
+            on_thread(Box::new(move |r| value(r.commit_activity(&folder, since)?)));
         }
-        Request::RecentCommits { repository, skip } => {
-            on_thread(Box::new(move |r| {
-                value(r.recent_commits(&repository, skip)?)
-            }));
+        Request::CommitFiles { folder, commit } => {
+            on_thread(Box::new(move |r| value(r.commit_files(&folder, &commit)?)));
         }
-        Request::Branches { repository } => {
-            on_thread(Box::new(move |r| value(r.branches(&repository)?)));
-        }
-        Request::SwitchBranch {
-            repository,
-            request,
-        } => on_thread(Box::new(move |r| {
-            value(r.switch_branch(&repository, &request)?)
-        })),
-        Request::CommitActivity { repository, since } => {
-            on_thread(Box::new(move |r| {
-                value(r.commit_activity(&repository, since)?)
-            }));
-        }
-        Request::CommitFiles { repository, commit } => {
-            on_thread(Box::new(move |r| {
-                value(r.commit_files(&repository, &commit)?)
-            }));
-        }
-        Request::CommitFileDiff {
-            repository,
-            request,
-        } => on_thread(Box::new(move |r| {
-            value(r.commit_file_diff(&repository, &request)?)
+        Request::CommitFileDiff { folder, request } => on_thread(Box::new(move |r| {
+            value(r.commit_file_diff(&folder, &request)?)
         })),
         Request::Directory {
-            repository,
+            folder,
             path,
             deleted,
         } => on_thread(Box::new(move |r| {
-            value(r.directory(&repository, &path, &deleted)?)
+            value(r.directory(&folder, &path, &deleted)?)
         })),
-        Request::RecentFiles { repository } => {
-            on_thread(Box::new(move |r| value(r.recent_files(&repository)?)));
+        Request::RecentFiles { folder } => {
+            on_thread(Box::new(move |r| value(r.recent_files(&folder)?)));
         }
-        Request::FolderSize { repository } => {
-            on_thread(Box::new(move |r| value(r.folder_size(&repository)?)));
+        Request::FolderSize { folder } => {
+            on_thread(Box::new(move |r| value(r.folder_size(&folder)?)));
         }
-        Request::FileContent { repository, path } => {
+        Request::FileContent { folder, path } => {
+            on_thread(Box::new(move |r| value(r.file_content(&folder, &path)?)));
+        }
+        Request::FileStamp { folder, path } => {
+            on_thread(Box::new(move |r| value(r.file_stamp(&folder, &path)?)));
+        }
+        Request::TreeHoldsNow { folder, path } => {
+            on_thread(Box::new(move |r| value(r.tree_holds_now(&folder, &path)?)));
+        }
+        Request::Image { folder, path, blob } => image(folders, output, id, folder, path, blob),
+        Request::BlobSize { folder, blob } => {
+            on_thread(Box::new(move |r| value(r.blob_size(&folder, &blob)?)));
+        }
+        Request::MarkdownPreview { folder, path } => {
             on_thread(Box::new(move |r| {
-                value(r.file_content(&repository, &path)?)
+                value(r.markdown_preview(&folder, &path)?)
             }));
         }
-        Request::FileStamp { repository, path } => {
-            on_thread(Box::new(move |r| value(r.file_stamp(&repository, &path)?)));
-        }
-        Request::TreeHoldsNow { repository, path } => {
-            on_thread(Box::new(move |r| {
-                value(r.tree_holds_now(&repository, &path)?)
-            }));
-        }
-        Request::Image {
-            repository,
-            path,
-            blob,
-        } => image(repositories, output, id, repository, path, blob),
-        Request::BlobSize { repository, blob } => {
-            on_thread(Box::new(move |r| value(r.blob_size(&repository, &blob)?)));
-        }
-        Request::MarkdownPreview { repository, path } => {
-            on_thread(Box::new(move |r| {
-                value(r.markdown_preview(&repository, &path)?)
-            }));
-        }
-        Request::SyntaxColors {
-            repository,
-            request,
-        } => on_thread(Box::new(move |r| {
-            value(r.syntax_colors(&repository, &request)?)
+        Request::SyntaxColors { folder, request } => on_thread(Box::new(move |r| {
+            value(r.syntax_colors(&folder, &request)?)
         })),
-        Request::SearchFiles { repository, query } => {
-            on_thread(Box::new(move |r| {
-                value(r.search_files(&repository, &query))
-            }));
+        Request::SearchFiles { folder, query } => {
+            on_thread(Box::new(move |r| value(r.search_files(&folder, &query))));
         }
         Request::LinuxPath { windows } => {
             on_thread(Box::new(move |_| value(linux_path(&windows)?)));
@@ -174,28 +142,23 @@ fn answer(repositories: &Arc<LocalFolders>, output: &Output, id: u64, request: R
 }
 
 /// `work`'s reply to request `id`, on a thread of its own.
-fn reply_on_thread(repositories: &Arc<LocalFolders>, output: &Output, id: u64, work: Work) {
-    let (repositories, output) = (repositories.clone(), output.clone());
-    std::thread::spawn(move || reply(&output, id, guarded(|| work(&repositories))));
+fn reply_on_thread(folders: &Arc<LocalFolders>, output: &Output, id: u64, work: Work) {
+    let (folders, output) = (folders.clone(), output.clone());
+    std::thread::spawn(move || reply(&output, id, guarded(|| work(&folders))));
 }
 
 /// A watch, on a thread of its own: its turn is taken here, so two watches in a row end on the
 /// last whichever thread runs first. The changes it sees go up as they come.
-fn watch(
-    repositories: &Arc<LocalFolders>,
-    output: &Output,
-    id: u64,
-    repository: Option<FolderInfo>,
-) {
-    let turn = repositories.next_watch();
+fn watch(folders: &Arc<LocalFolders>, output: &Output, id: u64, folder: Option<FolderInfo>) {
+    let turn = folders.next_watch();
     let changes = output.clone();
     reply_on_thread(
-        repositories,
+        folders,
         output,
         id,
         Box::new(move |r| {
             let on_change = Box::new(move |event| send_message(&changes, &Message::Changed(event)));
-            r.watch_in_turn(turn, repository.as_ref(), on_change);
+            r.watch_in_turn(turn, folder.as_ref(), on_change);
             value(())
         }),
     );
@@ -204,66 +167,47 @@ fn watch(
 /// A search in contents, on a thread of its own: its turn is taken here, so a newer search stops
 /// it whichever thread runs first. The files it finds go up as they come, before its reply.
 fn search_contents(
-    repositories: &Arc<LocalFolders>,
+    folders: &Arc<LocalFolders>,
     output: &Output,
     id: u64,
-    repository: FolderInfo,
+    folder: FolderInfo,
     query: String,
 ) {
-    let run = repositories.next_content_search();
+    let run = folders.next_content_search();
     let contents = output.clone();
     reply_on_thread(
-        repositories,
+        folders,
         output,
         id,
         Box::new(move |r| {
             let send = |files| send_message(&contents, &Message::Contents { id, files });
-            value(r.search_contents_in_turn(run, &repository, &query, &send)?)
+            value(r.search_contents_in_turn(run, &folder, &query, &send)?)
         }),
     );
 }
 
 /// An image, on a thread of its own, its bytes sent as they are (`reply_image`).
 fn image(
-    repositories: &Arc<LocalFolders>,
+    folders: &Arc<LocalFolders>,
     output: &Output,
     id: u64,
-    repository: FolderInfo,
+    folder: FolderInfo,
     path: String,
     blob: Option<String>,
 ) {
-    let (repositories, output) = (repositories.clone(), output.clone());
+    let (folders, output) = (folders.clone(), output.clone());
     std::thread::spawn(move || {
-        let image = guarded(|| repositories.image(&repository, &path, blob.as_deref()));
+        let image = guarded(|| folders.image(&folder, &path, blob.as_deref()));
         reply_image(&output, id, image);
     });
 }
 
 /// Tells the watcher whether the window shows: a change it missed while hidden is sent as one.
-fn set_visible(repositories: &LocalFolders, output: &Output, visible: bool) {
-    if let Some(root) = repositories.set_visible(visible) {
+fn set_visible(folders: &LocalFolders, output: &Output, visible: bool) {
+    if let Some(root) = folders.set_visible(visible) {
         let event = DiskChange::anything(root);
         send_message(output, &Message::Changed(event));
     }
-}
-
-/// `wslpath` reads no disk: it answers at once, or is stuck.
-const WSLPATH_TIMEOUT: Duration = Duration::from_secs(10);
-const WSLPATH_MAX_OUTPUT: usize = 64 * 1024;
-
-/// How this WSL distro names a path of Windows (`wslpath -u`): `/mnt/c/…` for `C:\…` unless the
-/// distro mounts drives elsewhere. Run inside the distro, it costs no `wsl.exe` on Windows' side.
-fn linux_path(windows: &str) -> anyhow::Result<String> {
-    let mut command = Command::new("wslpath");
-    command
-        .args(["-u", windows])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let output = process::run(&mut command, None, WSLPATH_MAX_OUTPUT, WSLPATH_TIMEOUT)
-        .context("could not run wslpath")?;
-    anyhow::ensure!(output.code == 0, "wslpath failed: {}", output.stderr.trim());
-    let linux = String::from_utf8(output.stdout).context("wslpath wrote no UTF-8")?;
-    Ok(linux.trim_end_matches(['\n', '\r']).to_string())
 }
 
 /// Its name in the log, without what may be long (a path, a query).

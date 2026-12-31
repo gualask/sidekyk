@@ -13,7 +13,7 @@ use crate::shared::sync::lock;
 
 /// More paths than this in one batch go as "any may have changed": a burst (a checkout, a
 /// dependency install) reads what is open again anyway, and the event stays small.
-const MAX_CHANGED_PATHS: usize = 100;
+const MAX_EVENT_PATHS: usize = 100;
 
 impl LocalFolders {
     /// One batch of the watcher, on its thread; dropped once another folder is put on screen.
@@ -195,7 +195,7 @@ fn change_told(
         let paths = match worktree {
             Visible::Paths(mut paths) => {
                 paths.extend(ignored.shown);
-                Visible::Paths(paths).git_paths(MAX_CHANGED_PATHS)
+                Visible::Paths(paths).git_paths(MAX_EVENT_PATHS)
             }
             Visible::Unknown => None,
         };
@@ -207,7 +207,7 @@ fn change_told(
     if ignored.shown.is_empty() {
         return None;
     }
-    let paths = Visible::Paths(ignored.shown).git_paths(MAX_CHANGED_PATHS);
+    let paths = Visible::Paths(ignored.shown).git_paths(MAX_EVENT_PATHS);
     Some(change(paths, true))
 }
 

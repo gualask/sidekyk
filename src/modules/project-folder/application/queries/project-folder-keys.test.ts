@@ -88,7 +88,7 @@ describe('a change to ignored paths only', () => {
 });
 
 describe('folderOfKey', () => {
-    it("names the folder of a repository's key", () => {
+    it("names the folder of a folder's key", () => {
         expect(folderOfKey(projectFolderKeys.snapshot('p'))).toBe('p');
         expect(folderOfKey(diff('unstaged', 'a.ts'))).toBe('p');
         expect(
@@ -98,7 +98,7 @@ describe('folderOfKey', () => {
         ).toBe('p');
     });
 
-    it('names none for a key outside the repositories', () => {
+    it("names none for a key outside the folders'", () => {
         expect(folderOfKey(projectFolderKeys.activity('p', 'abc', 0))).toBeNull();
         expect(folderOfKey(projectFolderKeys.formatting('p'))).toBeNull();
         expect(folderOfKey(projectFolderKeys.blob('p', 'abc'))).toBeNull();

@@ -17,9 +17,9 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::notes::interfaces::access::{notes, ports, with_notes, with_store};
 use crate::shared::interfaces::blocking::blocking;
-use crate::shared::texts;
+use crate::shared::texts::{self, ExportTexts};
 use sidekyk_core::notes::domain::{
-    ExportWords, ListTarget, MovedNote, Note, NotesCount, NotesStore, ProjectNotes,
+    ExportWords, ListTarget, MovedNote, Note, NoteStatus, NotesCount, NotesStore, ProjectNotes,
 };
 use sidekyk_core::shared::error::AppError;
 
@@ -79,29 +79,31 @@ pub(crate) async fn copy_note(
 }
 
 #[tauri::command]
-pub(crate) async fn set_note_done(
+/// Gives a note a status begun now, or at `since`, the start it had, when an undo gives it back.
+pub(crate) async fn set_note_status(
     app: tauri::AppHandle,
     book: String,
     id: String,
-    done: bool,
+    status: NoteStatus,
+    since: Option<u64>,
 ) -> Result<Note, AppError> {
-    with_notes("set_note_done", app, book, move |store, files, book| {
-        store.set_note_done(files, book, &id, done)
+    with_notes("set_note_status", app, book, move |store, files, book| {
+        store.set_note_status(files, book, &id, status, since)
     })
     .await
 }
 
 #[tauri::command]
-/// Moves a note to a place among the open notes of a list; the notes whose place changed.
+/// Puts a note in a list right after its note `after`, or on top; the notes whose place changed.
 pub(crate) async fn place_note(
     app: tauri::AppHandle,
     book: String,
     id: String,
     list: String,
-    index: u32,
+    after: Option<String>,
 ) -> Result<Vec<Note>, AppError> {
     with_notes("place_note", app, book, move |store, files, book| {
-        store.place_note(files, book, &id, &list, index as usize)
+        store.place_note(files, book, &id, &list, after.as_deref())
     })
     .await
 }
@@ -200,13 +202,25 @@ pub(crate) async fn export_notes(
             return Ok(None);
         };
         let path: PathBuf = path.into_path()?;
-        let words = ExportWords {
-            notes: texts.export.notes,
-            no_notes: texts.export.no_notes,
-            done: texts.export.done,
-        };
-        notes.export(&project_id, &path, &words, &*ports(app).export)?;
+        notes.export(
+            &project_id,
+            &path,
+            &export_words(&texts.export),
+            &*ports(app).export,
+        )?;
         Ok(Some(path.to_string_lossy().into_owned()))
     })
     .await
+}
+
+fn export_words(texts: &ExportTexts) -> ExportWords {
+    ExportWords {
+        notes: texts.notes,
+        no_notes: texts.no_notes,
+        in_progress: texts.in_progress,
+        review: texts.review,
+        done: texts.done,
+        question: texts.question,
+        to_confirm: texts.to_confirm,
+    }
 }

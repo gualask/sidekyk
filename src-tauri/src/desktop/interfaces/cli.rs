@@ -12,7 +12,7 @@ use crate::desktop::application::window;
 /// `sidekyk --toggle`, run while Sidekyk runs, shows or hides its window like the shortcut.
 pub(crate) const TOGGLE_FLAG: &str = "--toggle";
 
-/// The first argument that is not a flag: `sidekyk ~/Dev/project` opens that repository.
+/// The first argument that is not a flag: `sidekyk ~/Dev/project` opens that folder's project.
 fn folder_argument(args: &[String]) -> Option<PathBuf> {
     args.iter()
         .skip(1)

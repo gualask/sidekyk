@@ -15,20 +15,20 @@ pub struct ResolvedRepository {
     pub git_dir: PathBuf,
 }
 
-/// What the app calls the repository at `root`: the name of its folder.
-pub fn repository_name(root: &str) -> String {
+/// What the app calls the folder at `root`: its own name.
+pub fn folder_name(root: &str) -> String {
     Path::new(root)
         .file_name()
         .map_or_else(|| root.to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// The root of a repository the app knows, if it is still there. A repository moved or deleted
-/// since it was added is reported as such, before git fails on a folder that does not exist.
+/// The root of a folder the app knows, if it is still there. One moved or deleted since it was
+/// added is reported as such, before git fails on a folder that does not exist.
 pub fn existing_root<'a>(
     backend: &dyn FolderBackend,
-    repository: &'a FolderInfo,
+    folder: &'a FolderInfo,
 ) -> anyhow::Result<&'a Path> {
-    let root = Path::new(&repository.root);
+    let root = Path::new(&folder.root);
     existing_folder(backend, root)?;
     Ok(root)
 }
@@ -65,7 +65,7 @@ pub fn resolve_repository(
     Ok(ResolvedRepository {
         info: FolderInfo {
             root: root.to_string(),
-            name: repository_name(root),
+            name: folder_name(root),
         },
         git_dir: PathBuf::from(git_dir),
     })
@@ -98,7 +98,7 @@ pub fn resolve_folder(backend: &dyn FolderBackend, candidate: &Path) -> anyhow::
         .into_string()
         .map_err(|_| anyhow::anyhow!("the folder's path is not Unicode"))?;
     Ok(FolderInfo {
-        name: repository_name(&root),
+        name: folder_name(&root),
         root,
     })
 }
@@ -125,7 +125,7 @@ pub fn repositories_inside(
                 .into_string()
                 .ok()?;
             Some(FolderInfo {
-                name: repository_name(&root),
+                name: folder_name(&root),
                 root,
             })
         })

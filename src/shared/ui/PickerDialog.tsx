@@ -75,7 +75,7 @@ export function PickerInput({
         <Autocomplete.Input
             spellCheck={false}
             autoComplete="off"
-            className={`${size} min-w-0 flex-1 border-0 bg-transparent text-ui-text outline-none placeholder:text-ui-text-muted`}
+            className={`${size} min-w-6 flex-1 border-0 bg-transparent text-ui-text outline-none placeholder:text-ui-text-muted`}
             {...input}
             onKeyDown={(event) => {
                 if (pending && event.key === 'Enter') {

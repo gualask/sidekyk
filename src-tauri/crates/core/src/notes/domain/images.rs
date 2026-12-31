@@ -17,7 +17,8 @@ use crate::shared::id::is_id;
 pub const MAX_IMAGE_BYTES: u64 = 25 * 1024 * 1024;
 /// The most pixels decoded: 8192 x 8192, 256 MiB as RGBA. A small file may declare many more.
 const MAX_IMAGE_PIXELS: u64 = 8192 * 8192;
-/// A thumbnail's longest side: a card shows it at most 240 px wide on a 2x screen.
+/// A thumbnail's longest side: enough for the widest a card shows it (`THUMB_WIDTH` in
+/// `src/modules/notes/domain/notes.ts`) on a 2x screen.
 const THUMB_SIDE: u32 = 480;
 const THUMB_SUFFIX: &str = ".thumb.png";
 

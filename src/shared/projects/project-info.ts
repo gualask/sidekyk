@@ -19,13 +19,13 @@ export interface ProjectInfo {
  * wrote, null for the name's (`avatarLetters`).
  */
 export interface ProjectAvatar {
-    /** 1 to `AVATAR_COLORS`, the `--ui-avatar-*` token it shows in. */
+    /** One of `AVATAR_COLORS`, the number of the `--ui-avatar-*` token it shows in. */
     color: number;
     letters: string | null;
 }
 
 /**
- * A folder a project follows: where it is, and an id of its own, which its repository's reads name
+ * A folder a project follows: where it is, and an id of its own, which its reads name
  * (opaque, as a project's; kept when the folder moves).
  */
 export type ProjectFolder = ProjectLocation & { id: string };

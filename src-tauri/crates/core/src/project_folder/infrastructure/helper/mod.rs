@@ -1,5 +1,5 @@
-//! The helper (`sidekyk-agent`) that runs `LocalFolders` on the machine holding the
-//! repositories, and the app's client to it (`docs/features/wsl.md`).
+//! The helper (`sidekyk-agent`) that runs `LocalFolders` on the machine holding the folders, and
+//! the app's client to it (`docs/features/wsl-helper.md`).
 
 mod client;
 pub(crate) mod protocol;

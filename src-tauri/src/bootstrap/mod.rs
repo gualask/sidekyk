@@ -46,7 +46,7 @@ use sidekyk_core::shared::mcp::{SERVER_NAME, STDIO_FLAG};
 
 /// This machine's folders, read here. A dev build started with `SIDEKYK_AGENT=local` reads them
 /// through the helper instead, a child process beside the app's binary, as it reads a WSL
-/// distro's (`docs/features/wsl.md`).
+/// distro's (`docs/features/wsl-helper.md`).
 fn local_reader() -> Arc<dyn Folders> {
     #[cfg(debug_assertions)]
     if std::env::var_os("SIDEKYK_AGENT").is_some_and(|agent| agent == "local") {
@@ -185,6 +185,7 @@ fn setup(app: &mut ::tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     app.manage(projects(app.handle(), settings_file, linux_helper(app)));
     app.manage::<Box<dyn FolderLookup>>(Box::new(ListedFolders(app.handle().clone())));
+    // after the projects: a list that does not read sets the file aside, the settings with it
     let settings = settings_store::load_settings(app.handle());
     app.manage(AppliedSettings::new(settings.clone()));
     start_agents(app.handle().clone());

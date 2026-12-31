@@ -63,13 +63,7 @@ const NOTE_LINES: { value: NoteLines; label: MessageKey }[] = [
  * it. It opens on the current choice of the first setting. Loaded with Base UI's dialog after
  * the first paint; it waits for the settings (`Suspense`).
  */
-export function SettingsDialog({
-    open,
-    onOpenChange,
-}: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-}) {
+export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     const settings = useSettings().data;
     const { change, failed } = useChangeSettings();
     // a choice's change, made to the settings as they are then
@@ -84,7 +78,12 @@ export function SettingsDialog({
         options.map((option) => ({ value: option.value, label: t(option.label) }));
 
     return (
-        <Dialog.Root open={open} onOpenChange={onOpenChange}>
+        <Dialog.Root
+            open={open}
+            onOpenChange={(next) => {
+                if (!next) onClose();
+            }}
+        >
             <Dialog.Portal>
                 <Dialog.Backdrop className="dialog-backdrop" />
                 <Dialog.Popup

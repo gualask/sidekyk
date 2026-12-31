@@ -13,8 +13,8 @@ use anyhow::Context;
 use serde_json::value::RawValue;
 
 use super::super::protocol::{write_frame, Request, RequestFrame, WireError};
+use super::kept::Kept;
 use super::output::{log_line, read_messages};
-use super::Kept;
 use crate::project_folder::domain::search::ContentFile;
 use crate::shared::infrastructure::process::hide_console;
 use crate::shared::sync::lock;
@@ -96,16 +96,18 @@ impl Connection {
         }))
     }
 
+    /// Whether the helper has not stopped yet.
+    pub(super) fn is_running(&self) -> bool {
+        !self.replies.stopped.load(Ordering::Relaxed)
+    }
+
     /// Sends request `id`, its reply and what comes before it to the `Waiting` given back; none
     /// once the helper stopped, so no request waits on it.
     pub(super) fn send(&self, id: u64, request: Request) -> anyhow::Result<Waiting> {
         let (sender, receiver) = mpsc::channel();
         let waiting = {
             let mut waiting = lock(&self.replies.waiting);
-            anyhow::ensure!(
-                !self.replies.stopped.load(Ordering::Relaxed),
-                "the helper stopped"
-            );
+            anyhow::ensure!(self.is_running(), "the helper stopped");
             waiting.insert(id, sender);
             Waiting {
                 id,
@@ -147,9 +149,9 @@ impl Connection {
         if kept.hidden.load(Ordering::Relaxed) {
             tell(Request::SetVisible { visible: false })?;
         }
-        if let Some((repository, _)) = lock(&kept.watched).as_ref() {
+        if let Some((folder, _)) = lock(&kept.watched).as_ref() {
             tell(Request::Watch {
-                repository: Some(repository.clone()),
+                folder: Some(folder.clone()),
             })?;
         }
         Ok(())

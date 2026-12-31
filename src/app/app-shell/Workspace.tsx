@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { type ComponentProps, Suspense } from 'react';
 import { INBOX_BOOK, InboxCount, NotesPane, type ProjectActions } from '@/modules/notes';
 import { useProjectKind } from '@/modules/project-folder';
 import { type FolderChoice, type ProjectList, ProjectsColumn } from '@/modules/projects';
@@ -19,11 +19,6 @@ import type { ZoomLevel } from '../zoom-level';
  * and the selected row's notes), or the project's panel.
  */
 export function Workspace({
-    list,
-    selected,
-    onSelect,
-    onOpenRow,
-    focusRow,
     project,
     folder,
     panel,
@@ -32,73 +27,19 @@ export function Workspace({
     targetTaken,
     findInFiles,
     showFolder,
-    onEdit,
-    onRemove,
-    asked,
-    onAskedTaken,
-}: {
-    list: ProjectList;
-    /** The row selected at all projects: a project's id, or null for the Inbox's. */
-    selected: string | null;
-    onSelect: (row: string | null) => void;
-    /** Enters a row: a project's panel, or the notes' field of a row without (the Inbox). */
-    onOpenRow: (row: string | null) => void;
-    /** Changed, the row selected takes the focus. */
-    focusRow: number;
+    ...rows
+}: ComponentProps<typeof AllProjects> & {
     project: ProjectInfo | null;
     /** The project's folder on screen; null without folder. */
     folder: ProjectFolder | null;
     /** The project's panel; null with no project, or while its folder's kind is read. */
     panel: PanelDefinition | null;
     level: ZoomLevel;
-    /** What the notes or the panel were asked to show, until they take it. */
-    request: Asked | null;
-    targetTaken: PanelProps['targetTaken'];
     findInFiles: PanelProps['findInFiles'];
     showFolder: PanelProps['showFolder'];
-    /** Asks to change a project's name and folders. */
-    onEdit: (project: ProjectInfo) => void;
-    /** Asks to remove a project. */
-    onRemove: (project: ProjectInfo) => void;
-    /** A folder given on the command line to ask about, until the New project dialog takes it. */
-    asked: FolderChoice | null;
-    onAskedTaken: () => void;
 }) {
-    // all projects: the projects' column, which gives way first in a narrow window, and the notes
     if (!project || level === 0) {
-        // a row selected that is gone (removed meanwhile) shows the Inbox's notes
-        const row = list.projects.find((each) => each.id === selected) ?? null;
-        return (
-            <div className="flex h-full">
-                <ProjectsColumn
-                    list={list}
-                    selected={row?.id ?? null}
-                    onSelect={onSelect}
-                    onOpen={onOpenRow}
-                    inbox={<InboxCount />}
-                    summary={(each, part) => (
-                        <RowSummaries project={each} folder={onlyFolder(each)} part={part} />
-                    )}
-                    asked={asked}
-                    onAskedTaken={onAskedTaken}
-                    focusRequest={focusRow}
-                />
-                <RowNotes
-                    project={row}
-                    actions={{
-                        open: row && row.folders.length > 0 ? () => onOpenRow(row.id) : null,
-                        edit: () => {
-                            if (row) onEdit(row);
-                        },
-                        remove: () => {
-                            if (row) onRemove(row);
-                        },
-                    }}
-                    request={request}
-                    targetTaken={targetTaken}
-                />
-            </div>
-        );
+        return <AllProjects {...rows} request={request} targetTaken={targetTaken} />;
     }
     if (!panel) return <WaitingPanels folder={folder} />;
     const target = targetFor(request, {
@@ -116,6 +57,74 @@ export function Workspace({
             findInFiles={findInFiles}
             showFolder={showFolder}
         />
+    );
+}
+
+/** The projects' column, which gives way first in a narrow window, and the selected row's notes. */
+function AllProjects({
+    list,
+    selected,
+    onSelect,
+    onOpenRow,
+    focusRow,
+    request,
+    targetTaken,
+    onEdit,
+    onRemove,
+    asked,
+    onAskedTaken,
+}: {
+    list: ProjectList;
+    /** The row selected: a project's id, or null for the Inbox's. */
+    selected: string | null;
+    onSelect: (row: string | null) => void;
+    /** Enters a row: a project's panel, or where a note is written in a row without one. */
+    onOpenRow: (row: string | null) => void;
+    /** Changed, the row selected takes the focus. */
+    focusRow: number;
+    /** What the notes, or a project's panel, were asked to show, until they take it. */
+    request: Asked | null;
+    targetTaken: PanelProps['targetTaken'];
+    /** Asks to change a project's name and folders. */
+    onEdit: (project: ProjectInfo) => void;
+    /** Asks to remove a project. */
+    onRemove: (project: ProjectInfo) => void;
+    /** A folder given on the command line to ask about, until the New project dialog takes it. */
+    asked: FolderChoice | null;
+    onAskedTaken: () => void;
+}) {
+    // a row selected that is gone (removed meanwhile) shows the Inbox's notes
+    const row = list.projects.find((each) => each.id === selected) ?? null;
+    return (
+        <div className="flex h-full">
+            <ProjectsColumn
+                list={list}
+                selected={row?.id ?? null}
+                onSelect={onSelect}
+                onOpen={onOpenRow}
+                inbox={<InboxCount />}
+                summary={(each, part) => (
+                    <RowSummaries project={each} folder={onlyFolder(each)} part={part} />
+                )}
+                asked={asked}
+                onAskedTaken={onAskedTaken}
+                focusRequest={focusRow}
+            />
+            <RowNotes
+                project={row}
+                actions={{
+                    open: row && row.folders.length > 0 ? () => onOpenRow(row.id) : null,
+                    edit: () => {
+                        if (row) onEdit(row);
+                    },
+                    remove: () => {
+                        if (row) onRemove(row);
+                    },
+                }}
+                request={request}
+                targetTaken={targetTaken}
+            />
+        </div>
     );
 }
 
@@ -175,7 +184,7 @@ function RowSummaries({
     part: SummaryPart;
 }) {
     // a project of several folders has a repository's panels when one of them is
-    const folderKind = useProjectKind(project.folders, { freshOnShow: true });
+    const folderKind = useProjectKind(project.folders);
     if (folderKind.waiting) return null;
     const repository = folderKind.kind === 'repository';
     return rowSummaries(folderKind.kind).map(({ id, summary }) => (

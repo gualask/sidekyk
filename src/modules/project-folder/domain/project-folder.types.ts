@@ -1,6 +1,7 @@
 /**
- * Wire contracts with the Rust backend
- * (`src-tauri/crates/core/src/project_folder/domain/repository/contracts.rs`). Change both sides together.
+ * Wire contracts with the Rust backend: the `contracts.rs` of
+ * `src-tauri/crates/core/src/project_folder/domain/`, and those of its `repository/`, `syntax/`,
+ * `preview/` and `diagram/`. Change both sides together.
  */
 
 import type { ChangeArea } from './change-area';
@@ -225,7 +226,7 @@ export interface Directory {
     entries: TreeEntry[];
     /** Entries past the most a folder lists (`MAX_DIRECTORY_ENTRIES`). */
     more: number;
-    /** The repository has more files than the tree shows (`MAX_TREE_PATHS`). */
+    /** The project's folder has more files than the tree shows (`MAX_TREE_PATHS`). */
     truncated: boolean;
 }
 
@@ -274,10 +275,6 @@ export type FileContent =
     /** A folder git lists as one entry: a submodule. */
     | { kind: 'folder' };
 
-/**
- * A Markdown file as its preview shows it (`src-tauri/crates/core/src/project_folder/domain/preview/`): its
- * blocks, the footnotes last. Every block carries the file's line it starts on, from 1.
- */
 /** A Mermaid diagram to draw, in the app's colors (the core's `domain/diagram/`). */
 export interface DiagramRequest {
     source: string;
@@ -328,6 +325,10 @@ export interface InvalidDiagram {
     detail: string | null;
 }
 
+/**
+ * A Markdown file as its preview shows it: its blocks, the footnotes last. Every block carries the
+ * file's line it starts on, from 1.
+ */
 export interface MarkdownDocument {
     blocks: MarkdownBlock[];
     /** Larger than `MAX_FILE_BYTES`: its first part only. */
@@ -442,7 +443,7 @@ export interface SyntaxRequest {
     version: FileVersion;
     /** The first line asked for, from 1. */
     first: number;
-    /** At most 2,048. */
+    /** How many lines, at most `MAX_LINES_ASKED`. */
     count: number;
 }
 
@@ -494,11 +495,6 @@ export type FolderKind = 'repository' | 'plain';
 export const FOLDER_CHANGED_EVENT = 'folder-changed';
 
 export interface FolderChangedEvent {
-    /**
-     * 6 tells a change only to ignored paths; 5 names the folder by its id; 4 told a change of
-     * kind; 3 brought the paths that changed; 2 named the project by its id, 1 by its root.
-     */
-    version: 6;
     folderId: string;
     /** The index, HEAD or refs changed too: only then may the recent commits have. */
     gitDir: boolean;

@@ -1,10 +1,10 @@
 //! A book's files: one folder per book, one file per note.
 //!
 //! ```text
-//! <folder>/project.json   { version, id }      the project's id (`root` before ids)
-//! <folder>/lists.json     { version, lists: [{ id, name }] }   the user's order
-//! <folder>/state.json     { version, openList }                this machine only
-//! <folder>/<id>.json      { version, id, list, position, text, edited, done, images }
+//! <folder>/project.json   { id }                      the project's id
+//! <folder>/lists.json     { lists: [{ id, name }] }   the user's order
+//! <folder>/state.json     { openList }                this machine only
+//! <folder>/<id>.json      a `Note`
 //! <folder>/<image>.<ext>   an image of a note, as given (png, jpg, gif, webp)
 //! <folder>/<image>.thumb.png   its thumbnail
 //! ```
@@ -19,11 +19,10 @@ mod writes;
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Context;
+use serde::de::DeserializeOwned;
 
 use super::book::MAX_NOTE_BYTES;
-use super::contracts::{
-    Note, NoteImage, NoteList, StoredLists, StoredNote, StoredProject, StoredState, STORED_VERSION,
-};
+use super::contracts::{Note, NoteImage, NoteList, StoredLists, StoredProject, StoredState};
 use super::images::image_of_file;
 use super::ports::NotesStorage;
 use crate::shared::error::{UserFacingError, UserFacingErrorCode};
@@ -89,38 +88,15 @@ pub(super) fn sweep(storage: &dyn NotesStorage, folder: &str, notes: &[Note], fi
     }
 }
 
-/// A stored file's form, which says the version it is in.
-trait Stored: serde::de::DeserializeOwned {
-    fn version(&self) -> u8;
-}
-
-impl Stored for StoredNote {
-    fn version(&self) -> u8 {
-        self.version
-    }
-}
-
-impl Stored for StoredLists {
-    fn version(&self) -> u8 {
-        self.version
-    }
-}
-
-impl Stored for StoredState {
-    fn version(&self) -> u8 {
-        self.version
-    }
-}
-
-/// The project a folder's notes belong to, from its `project.json`, written once with the folder.
-/// One that does not read leaves the folder to no project, untouched: its notes are not shown,
-/// and the project's next note goes to a new folder.
-pub(super) fn project_of(storage: &dyn NotesStorage, folder: &str) -> Option<StoredProject> {
-    let read = || -> anyhow::Result<Option<StoredProject>> {
+/// The id of the project a folder's notes belong to, from its `project.json`. One that does not
+/// read leaves the folder to no project, untouched: its notes are not shown, and the project's
+/// next note goes to a new folder.
+pub(super) fn project_of(storage: &dyn NotesStorage, folder: &str) -> Option<String> {
+    let read = || -> anyhow::Result<Option<String>> {
         let Some(bytes) = storage.read(folder, PROJECT_FILE, OTHER_FILE_LIMIT)? else {
             return Ok(None);
         };
-        Ok(Some(serde_json::from_slice(&bytes)?))
+        Ok(Some(serde_json::from_slice::<StoredProject>(&bytes)?.id))
     };
     read().unwrap_or_else(|error| {
         tracing::error!(folder, error = %format!("{error:#}"), "notes of no project: its file does not read");
@@ -137,14 +113,14 @@ pub(super) fn project_folders(
     names.sort_unstable();
     let mut found = HashMap::new();
     for folder in names {
-        let Some(stored) = project_of(storage, &folder) else {
+        let Some(project) = project_of(storage, &folder) else {
             continue;
         };
-        if found.contains_key(&stored.id) {
+        if found.contains_key(&project) {
             tracing::warn!(folder, "notes of a project already found elsewhere");
             continue;
         }
-        found.insert(stored.id, folder);
+        found.insert(project, folder);
     }
     Ok(found)
 }
@@ -154,9 +130,9 @@ pub(super) fn refusal(cause: anyhow::Error) -> anyhow::Error {
     cause.context(UserFacingError::new(UserFacingErrorCode::NotesUnreadable))
 }
 
-/// A file of a book; none when it is not there. One whose text does not read, or that a newer
-/// version wrote (a form this one may not keep whole), refuses the book: `NotesUnreadable`.
-fn read_stored<T: Stored>(
+/// A file of a book; none when it is not there. One that is not of its form (`contracts`), as
+/// another version of Sidekyk may write it, refuses the book: `NotesUnreadable`.
+fn read_stored<T: DeserializeOwned>(
     storage: &dyn NotesStorage,
     folder: &str,
     file: &str,
@@ -168,12 +144,6 @@ fn read_stored<T: Stored>(
     let stored: T = serde_json::from_slice(&bytes)
         .with_context(|| format!("reading {folder}/{file}"))
         .map_err(refusal)?;
-    if stored.version() > STORED_VERSION {
-        return Err(refusal(anyhow::anyhow!(
-            "{folder}/{file} is of version {}, this one reads up to {STORED_VERSION}",
-            stored.version()
-        )));
-    }
     Ok(Some(stored))
 }
 
@@ -236,7 +206,7 @@ fn read_open_list(storage: &dyn NotesStorage, folder: &str) -> Option<String> {
             tracing::warn!(folder, error = %format!("{error:#}"), "the list open not read");
             None
         })
-        .and_then(|s| s.open_list)
+        .map(|stored| stored.open_list)
 }
 
 /// The note in `file`, whose name is the note's id.
@@ -246,10 +216,10 @@ fn read_note(
     file: &str,
     id: &str,
 ) -> anyhow::Result<Option<Note>> {
-    let stored = read_stored::<StoredNote>(storage, folder, file, NOTE_FILE_LIMIT)?;
-    Ok(stored.map(|stored| Note {
+    let stored = read_stored::<Note>(storage, folder, file, NOTE_FILE_LIMIT)?;
+    Ok(stored.map(|note| Note {
         id: id.into(),
-        ..stored.note
+        ..note
     }))
 }
 

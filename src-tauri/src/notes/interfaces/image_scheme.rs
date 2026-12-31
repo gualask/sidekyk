@@ -36,13 +36,12 @@ pub(crate) fn respond(app: &tauri::AppHandle, uri_path: &str, responder: UriSche
     });
 }
 
-/// The book and the file a request names: `/<book>/<file>`, which `convertFileSrc` encodes whole,
-/// the book encoded once before (an older project id is its folder's path, slashes included).
+/// The book and the file a request names: `/<book>/<file>`, which `convertFileSrc` encodes whole.
 fn target(uri_path: &str) -> Option<(String, String)> {
     let decoded = percent_decoded(uri_path.trim_start_matches('/'));
     let (book, file) = decoded.split_once('/')?;
-    let book = percent_decoded(book);
-    (!book.is_empty() && !file.is_empty() && !file.contains('/')).then(|| (book, file.into()))
+    (!book.is_empty() && !file.is_empty() && !file.contains('/'))
+        .then(|| (book.into(), file.into()))
 }
 
 #[cfg(test)]
@@ -55,10 +54,9 @@ mod tests {
             target("/inbox%2F00112233445566ff.thumb.png"),
             Some(("inbox".into(), "00112233445566ff.thumb.png".into()))
         );
-        // an older id, its folder's path, encoded before the whole
         assert_eq!(
-            target("/%252FUsers%252Fdev%252Fshop%2F00112233445566ff.jpg"),
-            Some(("/Users/dev/shop".into(), "00112233445566ff.jpg".into()))
+            target("/b0000000000000a1%2F00112233445566ff.jpg"),
+            Some(("b0000000000000a1".into(), "00112233445566ff.jpg".into()))
         );
         assert_eq!(target("/inbox"), None);
         assert_eq!(target("/inbox%2Fa%2Fb.png"), None);

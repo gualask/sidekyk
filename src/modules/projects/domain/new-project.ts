@@ -21,7 +21,11 @@ export function freeRepositories(parent: ParentFolder): FolderInside[] {
     return parent.repositories.filter((repository) => repository.inProject === null);
 }
 
-/** Whether a folder picked is a parent of repositories to ask about: some of them still free. */
+/**
+ * Whether a folder picked is a parent of repositories to ask about: some of them still free. The
+ * backend asks by the same rule of a folder given on the command line (`holds_free_repositories` in
+ * `src-tauri/crates/core/src/projects/domain/contracts.rs`).
+ */
 export function isParent(choice: ParentFolder): boolean {
     return freeRepositories(choice).length > 0;
 }

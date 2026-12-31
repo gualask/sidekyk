@@ -1,6 +1,6 @@
-# The helper a WSL distro runs, shipped in the Windows installer (docs/features/wsl.md), as the
+# The helper a WSL distro runs, shipped in the Windows installer (docs/features/wsl-helper.md), as the
 # run's artifacts `sidekyk-agent-linux-x64` and `-arm64`: called by build.yml and release.yml.
-# arm64 for the container fixture on Apple Silicon (docs/testing.md), built on an arm64 runner, so
+# arm64 for the container fixture on Apple Silicon (docs/container-fixture.md), built on an arm64 runner, so
 # musl-gcc builds its C natively.
 name: Helper
 

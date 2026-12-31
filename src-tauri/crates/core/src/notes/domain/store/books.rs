@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use super::{KeptBook, NotesStore, FIRST_LIST_ID, FIRST_LIST_NAME, INBOX_FOLDER};
 use crate::notes::domain::book::{NoteBook, Touched};
-use crate::notes::domain::contracts::{Book, NoteList, StoredProject, STORED_VERSION};
+use crate::notes::domain::contracts::{Book, NoteList, StoredProject};
 use crate::notes::domain::files::{
     folder_name, project_folders, read_folder, sweep, write_json, FolderFiles, PROJECT_FILE,
 };
@@ -142,10 +142,7 @@ impl NotesStore {
                     storage,
                     &folder,
                     PROJECT_FILE,
-                    &StoredProject {
-                        version: STORED_VERSION,
-                        id: id.clone(),
-                    },
+                    &StoredProject { id: id.clone() },
                 )?;
                 lock(&self.folders)
                     .get_or_insert_with(HashMap::new)

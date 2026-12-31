@@ -26,7 +26,7 @@ export interface ProjectFixes {
 
 /**
  * What needs the user, from what the app already knows: nothing is read to find problems. A
- * repository moved or deleted, a WSL project whose distro is gone, has no git or does not run
+ * folder moved or deleted, a WSL project whose distro is gone, has no git or does not run
  * Sidekyk's helper, which its panels show too, and the list reaches from any project; a global
  * shortcut the system turned down at startup, or that macOS uses too, fixed in the settings.
  */

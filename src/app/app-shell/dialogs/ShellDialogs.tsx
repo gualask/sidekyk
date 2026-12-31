@@ -1,5 +1,5 @@
-import { Suspense } from 'react';
-import { INBOX_BOOK, NewNoteBox, useForgetBooks } from '@/modules/notes';
+import { type ComponentProps, type ReactNode, Suspense, useState } from 'react';
+import { NewNoteBox, useForgetBooks } from '@/modules/notes';
 import { useRemoveProject } from '@/modules/projects';
 import { Preloaded } from '@/shared/ui/Preloaded';
 import type { useProjectEntry } from '../../project-entry';
@@ -18,24 +18,24 @@ import type { Dialogs } from './dialogs';
 /**
  * The dialogs over the workspace, each loaded on its first show: a project's to remove or to
  * edit, the folder to enter a project on, the branch to switch a folder to, the shortcuts, the
- * settings and the command palette; the `⌘N` box, mounted on its first show.
+ * settings and the command palette; a new note's box.
  */
 export function ShellDialogs({
     dialogs,
     picker,
     palette,
-    project,
+    newNote,
 }: {
     dialogs: Dialogs;
     /** The folder of a project of several asked for, while it is. */
     picker: ReturnType<typeof useProjectEntry>['picker'];
     palette: PaletteContent;
-    /** The project on screen, where the `⌘N` box's note starts. */
-    project: string | null;
+    /** Where a new card starts, and the notes on screen under its box. */
+    newNote: Omit<ComponentProps<typeof NewNoteBox>, 'onClose'>;
 }) {
     const { mutate: removeProject } = useRemoveProject();
     const forgetBooks = useForgetBooks();
-    const { removing, editing, helpOpen, settingsOpen } = dialogs;
+    const { removing, editing, helpOpen, main } = dialogs;
     return (
         <>
             {removing ? (
@@ -91,38 +91,38 @@ export function ShellDialogs({
                     <ShortcutsHelp onClose={() => dialogs.setHelpOpen(false)} />
                 </Suspense>
             ) : null}
-            {settingsOpen === null ? null : (
-                <Suspense fallback={null}>
-                    <Preloaded
-                        of={SettingsDialog}
-                        props={{ open: settingsOpen, onOpenChange: dialogs.setSettingsOpen }}
-                    />
-                </Suspense>
-            )}
-            {dialogs.noteBox === null ? null : (
-                <NewNoteBox
-                    book={project ?? INBOX_BOOK}
-                    open={dialogs.noteBox}
-                    onOpenChange={dialogs.setNoteBox}
+            <OnceOpened open={main === 'settings'}>
+                <Preloaded
+                    of={SettingsDialog}
+                    props={{
+                        open: main === 'settings',
+                        onClose: () => dialogs.close('settings'),
+                    }}
                 />
-            )}
-            {dialogs.palette.open === null ? null : (
-                <Suspense fallback={null}>
-                    <Preloaded
-                        of={CommandPalette}
-                        props={{
-                            ...palette,
-                            open: dialogs.palette.open,
-                            onOpenChange: (open) =>
-                                dialogs.setPalette((current) => ({ ...current, open })),
-                            mode: dialogs.palette.mode,
-                            onModeChange: (mode) =>
-                                dialogs.setPalette((current) => ({ ...current, mode })),
-                            initialText: dialogs.palette.text,
-                        }}
-                    />
-                </Suspense>
-            )}
+            </OnceOpened>
+            {main === 'newNote' ? (
+                <NewNoteBox {...newNote} onClose={() => dialogs.close('newNote')} />
+            ) : null}
+            <OnceOpened open={main === 'palette'}>
+                <Preloaded
+                    of={CommandPalette}
+                    props={{
+                        ...palette,
+                        open: main === 'palette',
+                        onClose: () => dialogs.close('palette'),
+                        mode: dialogs.palette.mode,
+                        onModeChange: dialogs.setPaletteMode,
+                        initialText: dialogs.palette.text,
+                    }}
+                />
+            </OnceOpened>
         </>
     );
+}
+
+/** A dialog from when it is first open: then it stays, to give the focus back as it closes. */
+function OnceOpened({ open, children }: { open: boolean; children: ReactNode }) {
+    const [opened, setOpened] = useState(open);
+    if (open && !opened) setOpened(true);
+    return opened ? <Suspense fallback={null}>{children}</Suspense> : null;
 }

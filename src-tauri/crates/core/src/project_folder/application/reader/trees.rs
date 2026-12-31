@@ -32,8 +32,6 @@ impl CachedTree {
 }
 
 impl LocalFolders {
-    /// A project's files, read again only when they may have changed, sharing the read in flight:
-    /// those git lists in a repository, those the walk lists in a folder without git.
     /// The project's tree when `path` is a file the Files panel shows (one of the tree, or one the
     /// rules hide), else `file_missing`: never one always hidden.
     pub(super) fn tree_holding(
@@ -59,6 +57,8 @@ impl LocalFolders {
         })
     }
 
+    /// A project's files, read again only when they may have changed, sharing the read in flight:
+    /// those git lists in a repository, those the walk lists in a folder without git.
     pub(super) fn file_tree(&self, info: &FolderInfo) -> anyhow::Result<Arc<FileTree>> {
         let root = info.root.as_str();
         let cached = || lock(&self.trees).get(root).and_then(|c| c.tree.clone());
@@ -128,7 +128,7 @@ impl LocalFolders {
         );
     }
 
-    /// The files of a repository may have changed: its tree is read again when next asked for.
+    /// The files of a folder may have changed: its tree is read again when next asked for.
     pub(super) fn forget_tree(&self, root: &str) {
         lock(&self.trees)
             .entry(root.to_string())

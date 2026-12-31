@@ -21,15 +21,15 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
 - Level 0 row of several folders: their names under the project's (the branch and changes of
   each in the tooltip), the lines not committed in its repositories added up beside them, their
   commits in one week. A repository that cannot be read is left out there: the top bar tells why.
-- Edit (the ⋯ of the project's notes' header, or "Edit folders…"): name and folders. A folder added or removed changes the
+- In Edit (`projects.md`), which "Edit folders…" opens too, a folder added or removed changes the
   project at once, as VS Code's "Add Folder to Workspace" (the folder untouched, the notes kept);
   the name waits for Save. The folders are on one machine (this one, or one WSL distro;
   `folder_elsewhere`), none the same as another, inside or holding one (`folder_overlaps`).
 - A folder that is another project's offers to merge that project: "web is already a project.
   Merge it into Shop?" Its folders come after the project's, its lists of notes move whole (one
-  whose name the project has gets its project's after it, "General (web)", so nothing mixes
-  unseen; a list without notes stays behind), and it goes. "Keep apart" leaves
-  both.
+  whose name the project has gets its project's after it, "General (web)", then a number while that
+  is taken too, so nothing mixes unseen; a list without notes stays behind), and it goes. "Keep apart"
+  leaves both.
 - A folder without git picked first in New project, with repositories right inside it (a parent of
   api and web): "Projects holds 4 repositories: api, billing, docs (in Docs), …", and what it
   becomes: One project (its repositories no project has, the default), A project each ("Create 2
@@ -40,11 +40,10 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
 
 ## How it is built
 
-- Folder ids: `ProjectFolder { id, …Location }`, made once (`new_id`), kept when the
-  folder moves (Locate…) or its project merges. Every repository command, the
-  `project-file:` URL and `folder-changed` (its `folderId`) name the folder, so each
-  repository has its own cache: back to a folder is instant. A folder stored without id was its
-  project's only one and takes the project's id; nothing is migrated.
+- A folder is `ProjectFolder { id, …Location }`, local `{ root }` or WSL `{ distro, root }`; its id
+  made once (`new_id`), kept when the folder moves (Locate…) or its project merges. Every command on
+  it, the `project-file:` URL and `folder-changed` (its `folderId`) name it, so each folder has its
+  own cache: back to one is instant.
 - `ProjectList::folder(id)` finds a folder of a project of the list, any other id refused;
   `add_folder`, `remove_folder`, `merge`, `relocate(folder)`; refusals in `checked_beside`
   (`Location::same_machine`, `overlaps`, in `place.rs`). Commands `add_project_folder`,

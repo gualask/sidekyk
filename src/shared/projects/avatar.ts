@@ -1,10 +1,10 @@
 import type { ProjectInfo } from './project-info';
 
 /**
- * How many avatar colors there are: `--ui-avatar-1` to `--ui-avatar-10` in the theme
- * (`AVATAR_COLORS` in `src-tauri/crates/core/src/projects/domain/avatar.rs`).
+ * The avatar colors by number, `--ui-avatar-1` to `--ui-avatar-10` in the theme (`AVATAR_COLORS`
+ * in `src-tauri/crates/core/src/projects/domain/avatar.rs`).
  */
-export const AVATAR_COLORS = 10;
+export const AVATAR_COLORS: readonly number[] = Array.from({ length: 10 }, (_, i) => i + 1);
 
 /** The color an avatar shows in. */
 export function avatarColor(color: number): string {

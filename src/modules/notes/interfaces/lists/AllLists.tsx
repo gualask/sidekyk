@@ -1,6 +1,7 @@
 import { Menu } from '@base-ui/react/menu';
-import { IconCheck, IconChevronDown } from '@tabler/icons-react';
+import { IconChevronDown } from '@tabler/icons-react';
 import { useTranslation } from '@/shared/i18n';
+import { MenuCheck } from '@/shared/ui/MenuSlot';
 import type { ProjectNotes } from '../../domain/notes.types';
 import { CHIP, CHIP_LOOK } from './chip-style';
 
@@ -40,11 +41,7 @@ export function AllLists({
                                         closeOnClick
                                         className="menu-item"
                                     >
-                                        <span className="flex w-3.5 shrink-0 justify-center">
-                                            <Menu.RadioItemIndicator>
-                                                <IconCheck size={14} />
-                                            </Menu.RadioItemIndicator>
-                                        </span>
+                                        <MenuCheck />
                                         <span className="min-w-0 flex-1 truncate">{list.name}</span>
                                         {count > 0 ? (
                                             <span className="text-ui-text-muted">{count}</span>

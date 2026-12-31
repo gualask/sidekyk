@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::sync::{oneshot, Semaphore};
-use tokio::time::timeout;
+use tokio::sync::{oneshot, OwnedSemaphorePermit, Semaphore};
+use tokio::time::{sleep, timeout};
 
 use super::super::application::{Request, REQUEST_LIMIT};
 use sidekyk_core::notes::domain::{
@@ -25,9 +25,9 @@ use sidekyk_core::notes::domain::{
     ImageKind,
 };
 
-const VERSION: u8 = 2;
 const REPLY_LIMIT: usize = MAX_TEXT * 2 + 1024;
 const DEADLINE: Duration = Duration::from_secs(10);
+/// How many calls the desktop serves at once, and how many in a second.
 const CAPACITY: usize = 4;
 const RATE: usize = 32;
 
@@ -72,19 +72,13 @@ async fn exchange(
     stream: &mut (impl AsyncRead + AsyncWrite + Unpin),
     bytes: &[u8],
 ) -> io::Result<Outcome> {
-    stream.write_u8(VERSION).await?;
     send(stream, bytes).await?;
-    if stream.read_u8().await? != VERSION {
-        return Ok(Err(Failure::Version));
-    }
     let header: Header = serde_json::from_slice(&read_frame(stream, REPLY_LIMIT).await?)?;
-    let result = match header {
-        Ok(Body::Text(text)) if text.len() <= MAX_TEXT => Ok(Reply::Text(text)),
-        Ok(Body::Text(_)) => Err(Failure::Invalid),
+    Ok(match header {
+        Ok(Body::Text(text)) => Ok(Reply::Text(text)),
         Ok(Body::Image(kind)) => Ok(Reply::Image(kind, read_frame(stream, MAX_IMAGE).await?)),
         Err(error) => Err(error),
-    };
-    Ok(result)
+    })
 }
 
 pub(crate) async fn call(request: Request) -> Outcome {
@@ -92,22 +86,21 @@ pub(crate) async fn call(request: Request) -> Outcome {
 }
 
 async fn call_at(profile: &str, request: Request) -> Outcome {
-    let Ok(bytes) = serde_json::to_vec(&request) else {
-        return Err(Failure::Invalid);
-    };
+    let bytes = serde_json::to_vec(&request).map_err(|e| Failure::invalid(e.to_string()))?;
     if bytes.len() > REQUEST_LIMIT {
-        return Err(Failure::Invalid);
+        return Err(Failure::invalid("the call is too long, split it"));
     }
-    let Ok(Ok(mut stream)) = timeout(DEADLINE, system::connect(profile)).await else {
-        return Err(Failure::Offline);
+    let mut stream = match timeout(DEADLINE, system::connect(profile)).await {
+        Ok(connected) => connected.map_err(|_| Failure::Offline)?,
+        Err(_) => return Err(Failure::NoAnswer),
     };
     match timeout(DEADLINE, exchange(&mut stream, &bytes)).await {
         Ok(Ok(answer)) => answer,
-        _ => Err(if request.operation.writes() {
-            Failure::Uncertain
-        } else {
-            Failure::Offline
-        }),
+        _ if request.operation.writes() => Err(Failure::Uncertain),
+        Err(_) => Err(Failure::NoAnswer),
+        // The desktop of this build answers only what reads here: this is another's.
+        Ok(Err(error)) if error.kind() == ErrorKind::InvalidData => Err(Failure::Version),
+        _ => Err(Failure::Offline),
     }
 }
 
@@ -120,7 +113,6 @@ async fn respond(stream: &mut (impl AsyncWrite + Unpin), response: Outcome) -> i
             Body::Image(kind)
         }
     });
-    stream.write_u8(VERSION).await?;
     send(stream, &serde_json::to_vec(&header)?).await?;
     if let Some(bytes) = raw {
         send(stream, &bytes).await?;
@@ -133,26 +125,25 @@ type Handler = Arc<dyn Fn(Request, &dyn Fn() -> bool) -> Outcome + Send + Sync>;
 async fn serve(
     mut stream: impl AsyncRead + AsyncWrite + Unpin,
     work: Handler,
-    permit: tokio::sync::OwnedSemaphorePermit,
+    place: OwnedSemaphorePermit,
 ) -> io::Result<()> {
-    if stream.read_u8().await? != VERSION {
-        return respond(&mut stream, Err(Failure::Version)).await;
-    }
     let bytes = read_frame(&mut stream, REQUEST_LIMIT).await?;
     let (tx, rx) = oneshot::channel();
     tokio::task::spawn_blocking(move || {
         let reply = match serde_json::from_slice(&bytes) {
             Ok(request) if !tx.is_closed() => work(request, &|| tx.is_closed()),
-            _ => Err(Failure::Invalid),
+            Ok(_) => Err(Failure::Cancelled),
+            // The bridge of this build writes only what reads here: this is another's.
+            Err(_) => Err(Failure::Version),
         };
-        // Keep the slot until the worker and the socket write have both finished.
-        let _ = tx.send((reply, permit));
+        // Keep the place until the worker and the socket write have both finished.
+        let _ = tx.send((reply, place));
     });
     tokio::select! {
         biased;
         _=stream.read_u8()=>Ok(()),
         result = rx => {
-            let (response, _permit) = result.map_err(|_| ErrorKind::BrokenPipe)?;
+            let (response, _place) = result.map_err(|_| ErrorKind::BrokenPipe)?;
             respond(&mut stream, response).await
         }
     }
@@ -165,39 +156,43 @@ pub(crate) async fn listen(
     accept(listener, Arc::new(work)).await
 }
 
-struct Admission {
-    pool: Arc<Semaphore>,
+/// Whose turn it is: `CAPACITY` calls at once, `RATE` in a second. The others wait, none is refused.
+struct Turns {
+    places: Arc<Semaphore>,
     since: Instant,
     calls: usize,
 }
 
-impl Admission {
+impl Turns {
     fn new() -> Self {
         Self {
-            pool: Arc::new(Semaphore::new(CAPACITY)),
+            places: Arc::new(Semaphore::new(CAPACITY)),
             since: Instant::now(),
             calls: 0,
         }
     }
 
-    fn admit(&mut self) -> Option<tokio::sync::OwnedSemaphorePermit> {
-        if self.since.elapsed() >= Duration::from_secs(1) {
+    async fn next(&mut self) -> io::Result<OwnedSemaphorePermit> {
+        const SECOND: Duration = Duration::from_secs(1);
+        if self.calls == RATE {
+            sleep(SECOND.saturating_sub(self.since.elapsed())).await;
+        }
+        if self.since.elapsed() >= SECOND {
             self.since = Instant::now();
             self.calls = 0;
         }
-        if self.calls >= RATE {
-            return None;
-        }
-        let permit = self.pool.clone().try_acquire_owned().ok()?;
         self.calls += 1;
-        Some(permit)
+        let place = self.places.clone().acquire_owned().await;
+        place.map_err(io::Error::other)
     }
 }
 
 async fn accept(mut listener: system::Listener, work: Handler) -> io::Result<()> {
-    let mut admission = Admission::new();
+    let mut turns = Turns::new();
     loop {
-        let mut stream = match listener.accept().await {
+        // A client waits connected: closing on it could lose the answer before it is read.
+        let place = turns.next().await?;
+        let stream = match listener.accept().await {
             Err(e)
                 if matches!(
                     e.kind(),
@@ -210,17 +205,9 @@ async fn accept(mut listener: system::Listener, work: Handler) -> io::Result<()>
             }
             other => other?,
         };
-        let Some(permit) = admission.admit() else {
-            let _ = timeout(
-                Duration::from_millis(100),
-                respond(&mut stream, Err(Failure::Busy)),
-            )
-            .await;
-            continue;
-        };
         let work = work.clone();
         tokio::spawn(async move {
-            let _ = timeout(DEADLINE, serve(stream, work, permit)).await;
+            let _ = timeout(DEADLINE, serve(stream, work, place)).await;
         });
     }
 }

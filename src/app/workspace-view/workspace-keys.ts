@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
 import { type PaletteMode, paletteModeForKey } from '@/modules/search';
 import { shortcutKey } from '@/shared/platform/shortcut';
-import { isField, isInOverlay, isKeyTaken } from '@/shared/ui/keys';
+import { isField, isKeyTaken } from '@/shared/ui/keys';
 
 /** A control that `↵` already presses: the key is its, not a zoom. */
 const PRESSABLE = 'button, a[href], [role="button"], [role="radio"], [role="menuitem"]';
@@ -33,8 +33,9 @@ interface WorkspaceKeys {
  * The workspace's keyboard: `↵` zooms in and `Esc` out (after leaving a field: `Esc` is
  * progressive), `[` and `]` switch row or project, `⌘,` (`Ctrl+,`) opens the settings, `⌘K`
  * (`Ctrl+K`) the command palette to go somewhere and `⌘F` (`Ctrl+F`) to find in the files, also
- * from inside the palette, `⌘N` (`Ctrl+N`) a new note, also from a field, and `?` the shortcuts.
- * Keys a field, a dialog or a menu takes are left to it.
+ * from inside the palette, `⌘N` (`Ctrl+N`) a new note, and `?` the shortcuts. Those with `⌘` act
+ * from a field or a dialog too; the other keys a field, a dialog or a menu takes are left to it.
+ * `↵` held down acts once (`heldEnter`).
  */
 export function useWorkspaceKeys(actions: WorkspaceKeys) {
     const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -55,16 +56,40 @@ export function useWorkspaceKeys(actions: WorkspaceKeys) {
     });
 
     useEffect(() => {
+        const takeHeldEnter = heldEnter();
+        window.addEventListener('keydown', takeHeldEnter, { capture: true });
         window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        return () => {
+            window.removeEventListener('keydown', takeHeldEnter, { capture: true });
+            window.removeEventListener('keydown', onKeyDown);
+        };
     }, []);
+}
+
+/**
+ * What takes `↵` still held down, before anything else sees it: it goes on only in the field it was
+ * pressed in, breaking lines. Held as it opened a card, it would write in the card's text; as it
+ * closed one, press what has the focus then: the card, a project's row.
+ */
+function heldEnter(): (event: KeyboardEvent) => void {
+    let pressedIn: EventTarget | null = null;
+    return (event) => {
+        if (event.key !== 'Enter') return;
+        if (!event.repeat) {
+            pressedIn = event.target;
+            return;
+        }
+        if (isField(event.target) && event.target === pressedIn) return;
+        event.preventDefault();
+        event.stopPropagation();
+    };
 }
 
 /** What a key with `⌘` (`Ctrl`) does here, if anything: the settings, a new note, the palette. */
 function shortcutAction(event: KeyboardEvent, actions: WorkspaceKeys): (() => void) | null {
     const shortcut = shortcutKey(event);
     if (shortcut === ',') return actions.toggleSettings;
-    if (shortcut === 'n' && !isInOverlay(event.target)) return actions.newNote;
+    if (shortcut === 'n') return actions.newNote;
     const paletteKey = shortcut === null ? undefined : paletteModeForKey(shortcut);
     return paletteKey ? () => actions.togglePalette(paletteKey) : null;
 }

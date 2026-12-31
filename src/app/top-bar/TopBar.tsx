@@ -1,8 +1,8 @@
-import { IconHelp, IconSearch, IconSettings } from '@tabler/icons-react';
+import { IconHelp, IconPlus, IconSearch, IconSettings } from '@tabler/icons-react';
 import { lazy, Suspense } from 'react';
 import { DiskSpace, ProjectFacts } from '@/modules/project-folder';
 import { useTranslation } from '@/shared/i18n';
-import { withKeys } from '@/shared/platform/keys';
+import { keysLabel, withKeys } from '@/shared/platform/keys';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { RemoteTag } from '@/shared/projects/RemoteTag';
 import { useMediaQuery } from '@/shared/ui/hooks/use-media-query';
@@ -18,10 +18,10 @@ const ProblemsButton = lazy(() =>
 );
 
 /**
- * The window's top bar: where you are (all projects, a project and its folder), the way back, the
- * command palette, the problems that last, if any, the settings and the shortcuts. On macOS it is
- * also the title bar: the traffic lights sit in its first 78 pixels, and its empty parts drag the
- * window.
+ * The window's top bar: where you are (all projects, a project and its folder), the way back, a new
+ * card, the command palette, the problems that last, if any, the settings and the shortcuts. On
+ * macOS it is also the title bar: the traffic lights sit in its first 78 pixels, and its empty parts
+ * drag the window.
  */
 export function TopBar({
     level,
@@ -33,6 +33,7 @@ export function TopBar({
     onOpenPalette,
     helpOpen,
     onToggleHelp,
+    onNewNote,
     facts,
     diskSpace,
     onShowFolder,
@@ -49,6 +50,8 @@ export function TopBar({
     onOpenPalette: () => void;
     helpOpen: boolean;
     onToggleHelp: () => void;
+    /** Opens a new card's box. */
+    onNewNote: () => void;
     /** A repository's panel is on screen: Files' snapshot has the facts. */
     facts: boolean;
     /** Files is on screen: the room its folder takes on disk follows the facts. */
@@ -61,7 +64,8 @@ export function TopBar({
     onSwitchBranch: () => void;
 }) {
     const overlaid = useTitleBarOverlaid();
-    // a window under 1024 px gives the disk's room to the breadcrumb, and sums nothing
+    // a window under 1024 px gives the breadcrumb the room of the disk's, summing nothing, and of the
+    // keys written on the buttons
     const roomy = useMediaQuery('(min-width: 1024px)');
 
     return (
@@ -80,46 +84,65 @@ export function TopBar({
                 onEditFolders={onEditFolders}
             />
             {folder && facts ? (
-                <ProjectFacts folder={folder} fromSnapshot onSwitchBranch={onSwitchBranch} />
+                <ProjectFacts folder={folder} onSwitchBranch={onSwitchBranch} />
             ) : null}
             {folder && diskSpace && roomy ? <DiskSpace folder={folder} /> : null}
             <BarActions
+                withHints={roomy}
                 problems={problems}
                 onOpenPalette={onOpenPalette}
                 onOpenSettings={onOpenSettings}
                 helpOpen={helpOpen}
                 onToggleHelp={onToggleHelp}
+                onNewNote={onNewNote}
             />
         </header>
     );
 }
 
-/** The bar's end: the palette, the problems that last, the settings and the shortcuts. */
+/** The bar's end: a new card, the palette, the problems that last, the settings and the shortcuts. */
 function BarActions({
+    withHints,
     problems,
     onOpenPalette,
     onOpenSettings,
     helpOpen,
     onToggleHelp,
+    onNewNote,
 }: {
+    /** The keys of a new card and of the palette are written on their buttons, not in the tooltips alone. */
+    withHints: boolean;
     problems: Problem[];
     onOpenPalette: () => void;
     onOpenSettings: () => void;
     helpOpen: boolean;
     onToggleHelp: () => void;
+    onNewNote: () => void;
 }) {
     const { t } = useTranslation();
     return (
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <button
                 type="button"
-                className="flex h-[26px] items-center gap-1.5 rounded-[7px] border border-ui-border pr-1.5 pl-2 text-xs text-ui-text-muted transition-colors hover:border-ui-border-hover hover:text-ui-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent-muted"
-                title={t('topBar.goToTitle')}
+                className="btn-primary-sm mr-1.5 h-[26px] min-h-0 rounded-[7px]"
+                title={withKeys(t('common.newTodo'), 'Mod+KeyN')}
+                onClick={onNewNote}
+            >
+                <IconPlus size={14} stroke={2} />
+                {t('common.newTodo')}
+                {withHints ? (
+                    <span className="ml-0.5 font-medium opacity-72">{keysLabel('Mod+KeyN')}</span>
+                ) : null}
+            </button>
+            <button
+                type="button"
+                className="flex h-[26px] items-center gap-1.5 rounded-[7px] border border-ui-border px-1.5 text-xs text-ui-text-muted transition-colors hover:border-ui-border-hover hover:text-ui-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui-accent-muted"
+                title={withKeys(t('topBar.goToTitle'), 'Mod+K')}
                 aria-label={t('common.goTo')}
                 onClick={onOpenPalette}
             >
                 <IconSearch size={13} />
-                <KeyCap keys="Mod+K" />
+                {withHints ? <KeyCap keys="Mod+K" /> : null}
             </button>
             {problems.length > 0 ? (
                 <Suspense fallback={null}>
@@ -172,7 +195,11 @@ function Breadcrumb({
             aria-label={t('topBar.whereYouAre')}
             className="flex min-w-0 items-center gap-1.5 text-sm font-semibold"
         >
-            <Crumb onClick={level === 0 ? undefined : () => onZoom(0)}>
+            <Crumb
+                // short of room it is cut before the names: it always says the same
+                className="max-w-max min-w-12 flex-1"
+                onClick={level === 0 ? undefined : () => onZoom(0)}
+            >
                 {t('common.allProjects')}
             </Crumb>
             {project && level === 1 ? (
@@ -198,10 +225,18 @@ function Breadcrumb({
 }
 
 /** A step of the breadcrumb: where you are, or a button back to it. */
-function Crumb({ onClick, children }: { onClick?: () => void; children: string }) {
+function Crumb({
+    onClick,
+    className = '',
+    children,
+}: {
+    onClick?: () => void;
+    className?: string;
+    children: string;
+}) {
     if (!onClick) {
         return (
-            <span className="truncate px-1.5 py-1" aria-current="location">
+            <span className={`truncate px-1.5 py-1 ${className}`} aria-current="location">
                 {children}
             </span>
         );
@@ -209,7 +244,7 @@ function Crumb({ onClick, children }: { onClick?: () => void; children: string }
     return (
         <button
             type="button"
-            className="truncate rounded-md px-1.5 py-1 hover:bg-ui-surface-hover focus-visible:outline-2 focus-visible:outline-ui-accent"
+            className={`truncate rounded-md px-1.5 py-1 text-left hover:bg-ui-surface-hover focus-visible:outline-2 focus-visible:outline-ui-accent ${className}`}
             onClick={onClick}
         >
             {children}

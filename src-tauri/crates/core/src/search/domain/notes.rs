@@ -5,7 +5,7 @@
 use std::cmp::Reverse;
 
 use super::contracts::{ListMatch, NoteMatch, Snippet};
-use crate::notes::domain::{note_title as title, Book, BookNotes, Note, NoteList};
+use crate::notes::domain::{list_order, note_title as title, Book, BookNotes, Note, NoteList};
 use crate::project_folder::domain::search::rank::{Ranker, Texts};
 
 /// At most this many notes go back.
@@ -145,7 +145,7 @@ fn found_in(
         .map(|found| {
             let note = ordered[found.index];
             let shown = shown_note(&mut words, book, note, lists, found.score);
-            (shown, note.done.is_some())
+            (shown, !note.is_open())
         })
         .collect();
     (list_matches, matches)
@@ -168,22 +168,18 @@ fn rank_lists(query: &str, book: &str, lists: &[NoteList]) -> Vec<ListMatch> {
         .collect()
 }
 
-/// The notes in the user's order: open notes before done ones, list by list, open ones by place
-/// within their list (a place means nothing across lists), done ones the last done first.
+/// The notes in the user's order: open notes before done ones, list by list, a list's in its own
+/// order (a place means nothing across lists).
 fn in_users_order<'a>(lists: &[NoteList], notes: &'a [Note]) -> Vec<&'a Note> {
     let mut ordered: Vec<(Option<usize>, &Note)> = notes
         .iter()
         .map(|note| (lists.iter().position(|l| l.id == note.list), note))
         .collect();
     ordered.sort_by(|(list_a, a), (list_b, b)| {
-        a.done
-            .is_some()
-            .cmp(&b.done.is_some())
+        b.is_open()
+            .cmp(&a.is_open())
             .then_with(|| list_a.cmp(list_b))
-            .then_with(|| match (a.done, b.done) {
-                (Some(x), Some(y)) => y.cmp(&x),
-                _ => a.position.total_cmp(&b.position),
-            })
+            .then_with(|| list_order(a, b))
     });
     ordered.into_iter().map(|(_, note)| note).collect()
 }
@@ -214,12 +210,11 @@ fn shown_note(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::notes::domain::{test_note, NoteList, INBOX_BOOK};
+    use crate::notes::domain::{done_at, test_note, NoteList, NoteStatus, INBOX_BOOK};
 
-    fn note(id: &str, position: f64, text: &str, done: Option<u64>) -> Note {
+    fn note(id: &str, position: f64, text: &str) -> Note {
         Note {
             position,
-            done,
             ..test_note(id, "l1", text)
         }
     }
@@ -252,14 +247,13 @@ mod tests {
         Notes {
             lists: notes_lists(),
             notes: vec![
-                note("b", 1.0, "Wide scrollbar setting", None),
+                note("b", 1.0, "Wide scrollbar setting"),
                 note(
                     "a",
                     0.0,
                     "\n  Watcher plan\n\n1. coalesce events per directory",
-                    None,
                 ),
-                note("d", 2.0, "Old idea about the watcher", Some(5)),
+                done_at(note("d", 2.0, "Old idea about the watcher"), 5),
             ],
         }
     }
@@ -302,7 +296,7 @@ mod tests {
         let mut found = notes();
         found
             .notes
-            .push(note("c", 3.0, "Menu\nthe café opens late", None));
+            .push(note("c", 3.0, "Menu\nthe café opens late"));
         let (_, found) = found.search("cafe");
         let snippet = found[0].snippet.as_ref().unwrap();
         assert_eq!(snippet.text, "Menu the café opens late");
@@ -348,12 +342,16 @@ mod tests {
             lists: notes_lists(),
             notes,
         };
-        let inbox = same(vec![note("i", 0.0, "Watcher plan", None)]);
+        let inbox = same(vec![note("i", 0.0, "Watcher plan")]);
+        // a question of its waits for the user: open, as the others not done
         let shop = same(vec![
-            note("d", 0.0, "Watcher plan", Some(5)),
-            note("a", 1.0, "Watcher plan", None),
+            done_at(note("d", 0.0, "Watcher plan"), 5),
+            Note {
+                status: NoteStatus::Question,
+                ..note("a", 1.0, "Watcher plan")
+            },
         ]);
-        let docs = same(vec![note("x", 0.0, "Watcher plan", None)]);
+        let docs = same(vec![note("x", 0.0, "Watcher plan")]);
         let all = [
             (Book::Inbox, &inbox),
             (project("shop"), &shop),
@@ -392,7 +390,7 @@ mod tests {
         let crowded = |prefix: &str| Notes {
             lists: notes_lists(),
             notes: (0..NOTE_LIMIT)
-                .map(|i| note(&format!("{prefix}{i}"), i as f64, "a plain note", None))
+                .map(|i| note(&format!("{prefix}{i}"), i as f64, "a plain note"))
                 .collect(),
         };
         let plain = crowded("p");
@@ -411,7 +409,7 @@ mod tests {
         // first in its list, but its list comes second
         found.notes.push(Note {
             list: "l2".into(),
-            ..note("r", -9.0, "A watcher release note", None)
+            ..note("r", -9.0, "A watcher release note")
         });
         let ids: Vec<String> = found
             .search("watcher")

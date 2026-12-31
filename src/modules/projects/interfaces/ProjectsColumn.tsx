@@ -76,7 +76,7 @@ export function ProjectsColumn({
     onSelect: (row: string | null) => void;
     /**
      * A row entered, or a project made or picked: the app shows its panel, or for a row without
-     * (the Inbox, a project without folder) its notes' field.
+     * (the Inbox, a project without folder) where a note is written in it.
      */
     onOpen: (row: string | null) => void;
     /** What the Inbox's row says of its notes. */

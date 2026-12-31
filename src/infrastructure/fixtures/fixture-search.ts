@@ -1,5 +1,13 @@
-import { doneNotes, INBOX_BOOK, noteTitle, openNotes, type ProjectNotes } from '@/modules/notes';
-import { type ChangedFile, changeMarkOf } from '@/modules/project-folder';
+import {
+    doneNotes,
+    INBOX_BOOK,
+    type Note,
+    type NoteList,
+    noteTitle,
+    openNotes,
+    type ProjectNotes,
+} from '@/modules/notes';
+import { type ChangedFile, changeMarks } from '@/modules/project-folder';
 import type {
     ContentEnd,
     ContentFile,
@@ -8,7 +16,6 @@ import type {
     SearchResults,
 } from '@/modules/search';
 import type { Highlight } from '@/shared/format/highlight-parts';
-import type { ChangeMark } from '@/shared/git/change-mark';
 import type { ProjectInfo } from '@/shared/projects/project-info';
 
 /**
@@ -32,7 +39,7 @@ function match(text: string, query: string): Highlight[] | null {
     return runs;
 }
 
-/** Each word of the query in the text, case ignored: where, or null when one is missing. */
+/** Each word of the query in the text, case ignored: where, apart, or null when one is missing. */
 function words(text: string, query: string): Highlight[] | null {
     const haystack = text.toLowerCase();
     const found: Highlight[] = [];
@@ -41,7 +48,13 @@ function words(text: string, query: string): Highlight[] | null {
         if (at < 0) return null;
         found.push([at, at + word.length]);
     }
-    return found.sort((a, b) => a[0] - b[0]);
+    const apart: Highlight[] = [];
+    for (const [start, end] of found.sort((a, b) => a[0] - b[0])) {
+        const last = apart.at(-1);
+        if (last && start < last[1]) last[1] = Math.max(last[1], end);
+        else apart.push([start, end]);
+    }
+    return apart;
 }
 
 /** Letters together score more, as fzf's. */
@@ -54,28 +67,15 @@ const FILE_LIMIT = 500;
 /** As the backend's `NOTE_LIMIT`. */
 const NOTE_LIMIT = 50;
 
-/** As the backend's `marks_by_path`: an edit over a new file over a deletion. */
-function marksByPath(changed: readonly ChangedFile[]): Map<string, ChangeMark> {
-    const strength: ChangeMark[] = ['deleted', 'added', 'modified'];
-    const marks = new Map<string, ChangeMark>();
-    for (const file of changed) {
-        const mark = changeMarkOf(file.kind);
-        const before = marks.get(file.path);
-        if (!before || strength.indexOf(mark) > strength.indexOf(before))
-            marks.set(file.path, mark);
-    }
-    return marks;
-}
+/** The notes searched, by book: the project's on screen, or every book's (the Inbox first). */
+type Books = readonly (readonly [string, ProjectNotes])[];
 
-/**
- * As the backend's `search`: `books` are the notes searched, by book: the project's on screen, or
- * every book at all projects (the Inbox first).
- */
+/** As the backend's `search`. */
 export function fixtureSearch(
     request: SearchRequest,
     projects: readonly ProjectInfo[],
     files: { paths: readonly string[]; changed: readonly ChangedFile[] } | null,
-    books: readonly (readonly [string, ProjectNotes])[],
+    books: Books,
 ): SearchResults {
     const query = request.query.trim();
     const results: SearchResults = {
@@ -85,20 +85,11 @@ export function fixtureSearch(
         lists: [],
         notes: [],
     };
-    // as the backend: typed inside a project, no project
-    for (const project of request.projectId && query ? [] : projects) {
-        const highlights = match(project.name, query);
-        if (highlights) {
-            const { id, name, folders, avatar } = project;
-            const scored = { score: score(highlights), highlights };
-            results.projects.push({ id, name, folders, avatar, ...scored });
-        }
-    }
+    // typed inside a project, no project
+    if (!request.projectId || !query) results.projects = foundProjects(query, projects);
     if (query) {
-        for (const [book, notes] of books) searchNotes(book, query, notes, results);
-        // as `search_every_book`: the best of all, equal ones in the books' order (a stable sort)
-        results.lists.sort((a, b) => b.score - a.score);
-        results.notes = results.notes.sort((a, b) => b.score - a.score).slice(0, NOTE_LIMIT);
+        results.lists = bestFirst(foundLists(query, books));
+        results.notes = bestFirst(foundNotes(query, books)).slice(0, NOTE_LIMIT);
     }
     if (!query || !files) return results;
     const found = fixtureFileMatches(query, files, FILE_LIMIT);
@@ -114,7 +105,7 @@ export function fixtureFileMatches(
     limit: number,
 ): FileMatches {
     const found: FileMatches = { files: [], more: 0 };
-    const marks = marksByPath(files.changed);
+    const marks = changeMarks(files.changed);
     // a deleted file is not among the tree's files, but the list has it
     const deleted = files.changed
         .filter((file) => file.kind === 'deleted' && !files.paths.includes(file.path))
@@ -134,57 +125,78 @@ export function fixtureFileMatches(
 
 /** As the backend's `rank_names`: the names that match, best first, equal ones in their order. */
 export function fixtureRankNames(query: string, names: readonly string[]): number[] {
-    return names
-        .map((name, index) => ({ index, highlights: match(name, query.trim()) }))
-        .flatMap(({ index, highlights }) =>
-            highlights ? [{ index, score: score(highlights) }] : [],
-        )
-        .sort((a, b) => b.score - a.score)
-        .map(({ index }) => index);
+    const found = names.flatMap((name, index) => {
+        const highlights = match(name, query.trim());
+        return highlights ? [{ index, score: score(highlights) }] : [];
+    });
+    return bestFirst(found).map(({ index }) => index);
+}
+
+/** Best first, equal ones in the order given (a stable sort). */
+function bestFirst<T extends { score: number }>(found: readonly T[]): T[] {
+    return [...found].sort((a, b) => b.score - a.score);
+}
+
+/** The projects whose name matches, in their order. */
+function foundProjects(query: string, projects: readonly ProjectInfo[]): SearchResults['projects'] {
+    return projects.flatMap(({ id, name, folders, avatar }) => {
+        const highlights = match(name, query);
+        if (!highlights) return [];
+        return [{ id, name, folders, avatar, score: score(highlights), highlights }];
+    });
+}
+
+/** The lists whose name matches; none of the Inbox, whose one list is never shown. */
+function foundLists(query: string, books: Books): SearchResults['lists'] {
+    return books
+        .filter(([book]) => book !== INBOX_BOOK)
+        .flatMap(([book, { lists }]) =>
+            lists.flatMap((list) => {
+                const highlights = match(list.name, query);
+                return highlights ? [{ book, ...list, score: score(highlights), highlights }] : [];
+            }),
+        );
 }
 
 /**
- * As the backend's `search_notes`: lists by name (none of the Inbox, whose one list is never
- * shown), notes holding every word typed (two letters at least), by first line or with the part
- * around the first word. Scored as the files, best first.
+ * The notes holding every word typed (two letters at least), by first line or with the part around
+ * the first word, in the order the backend's `search_every_book` gives equal ones: open before
+ * done, then book by book, then list by list.
  */
-function searchNotes(book: string, query: string, notes: ProjectNotes, results: SearchResults) {
-    for (const list of book === INBOX_BOOK ? [] : notes.lists) {
-        const highlights = match(list.name, query);
-        if (highlights) {
-            results.lists.push({ book, ...list, score: score(highlights), highlights });
-        }
-    }
-    if (query.length < 2) return;
-    const listName = (id: string) => notes.lists.find((list) => list.id === id)?.name ?? '';
-    // open before done, list by list, as the backend
-    const ordered = [
-        ...notes.lists.flatMap((list) => openNotes(notes.notes, list.id)),
-        ...notes.lists.flatMap((list) => doneNotes(notes.notes, list.id)),
-    ];
-    const found: SearchResults['notes'] = [];
-    for (const note of ordered) {
-        const inText = words(note.text, query);
-        if (!inText) continue;
-        const title = noteTitle(note.text);
-        const inTitle = words(title, query);
-        const base = {
+function foundNotes(query: string, books: Books): SearchResults['notes'] {
+    if (query.length < 2) return [];
+    const inOrder = (notesOf: typeof openNotes) =>
+        books.flatMap(([book, { lists, notes }]) =>
+            lists.flatMap((list) =>
+                notesOf(notes, list.id).flatMap((note) => foundNote(query, book, list, note)),
+            ),
+        );
+    return [...inOrder(openNotes), ...inOrder(doneNotes)];
+}
+
+/** The note as found, or nothing when it lacks a word of the query. */
+function foundNote(
+    query: string,
+    book: string,
+    list: NoteList,
+    note: Note,
+): SearchResults['notes'] {
+    const inText = words(note.text, query);
+    if (!inText) return [];
+    const title = noteTitle(note.text);
+    const inTitle = words(title, query);
+    return [
+        {
             book,
             id: note.id,
-            list: note.list,
-            listName: listName(note.list),
+            list: list.id,
+            listName: list.name,
             title,
             score: score(inText),
-        };
-        if (inTitle) {
-            found.push({ ...base, highlights: inTitle, snippet: null });
-            continue;
-        }
-        const [at, until] = inText[0];
-        found.push({ ...base, highlights: [], snippet: snippetAround(note.text, at, until) });
-    }
-    // best first, equal ones in their order (a stable sort)
-    results.notes.push(...found.sort((a, b) => b.score - a.score));
+            highlights: inTitle ?? [],
+            snippet: inTitle ? null : snippetAround(note.text, ...inText[0]),
+        },
+    ];
 }
 
 /**

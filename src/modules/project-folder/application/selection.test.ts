@@ -5,7 +5,7 @@ import { renderHook } from '@/shared/testing/render-hook';
 import type { ChangedFile, RepositorySnapshot } from '../domain/project-folder.types';
 import { changedFile } from '../domain/testing';
 import { useSelectedFile } from './selection';
-import { repositoryWrapper } from './testing';
+import { projectFolderWrapper } from './testing';
 
 /** The file shown of a repository whose changes are those last given to `change`. */
 async function shownFile(folderId: string, ...changes: ChangedFile[]) {
@@ -19,7 +19,7 @@ async function shownFile(folderId: string, ...changes: ChangedFile[]) {
         },
     });
     const { result } = renderHook(() => useSelectedFile(folderId, true), {
-        wrapper: repositoryWrapper({ getSnapshot }),
+        wrapper: projectFolderWrapper({ getSnapshot }),
     });
     const read = () => vi.waitFor(() => expect(result.current.snapshot.data?.files).toEqual(files));
     await read();

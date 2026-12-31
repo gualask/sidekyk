@@ -43,7 +43,7 @@ selected.
   `measure()` and puts back the top row. A viewer opened with lines wrapped mounts its rows once
   the width is measured, in the same frame: laid out unwrapped first, the list would be too short
   for the place it opens on.
-- Wrapping measured 2026-10-19, files up to 2 MiB: once per text 3-8 ms; per column count under
+- Wrapping, measured on files up to 2 MiB: once per text 3-8 ms; per column count under
   1 ms for code and prose, 8-12 ms for 2 MiB of CJK; a screen 1-5 ms wrapped against 1-145 ms on
   one row (WKWebView); the `large` fixture (6.7 MiB) ~28 ms per resize in Chromium.
 - Find bar (`FindBar`, 300 px): works on its file, named by its path, until closed or another file

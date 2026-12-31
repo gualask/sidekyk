@@ -19,15 +19,13 @@ export function useShellKeys({
     dialogs,
     openProject,
     openRow,
-    newNote,
 }: {
     list: ProjectList | undefined;
     entry: Pick<ReturnType<typeof useProjectEntry>, 'selected' | 'select'>;
     nav: Pick<Navigation, 'level' | 'zoomOut'>;
-    dialogs: Pick<Dialogs, 'toggleSettings' | 'togglePalette' | 'toggleHelp'>;
+    dialogs: Pick<Dialogs, 'toggleSettings' | 'togglePalette' | 'toggleHelp' | 'openNewNote'>;
     openProject: (projectId: string) => void;
     openRow: ReturnType<typeof useOpening>['openRow'];
-    newNote: () => void;
 }): number {
     const [focusRow, setFocusRow] = useState(0);
     const { level } = nav;
@@ -46,7 +44,7 @@ export function useShellKeys({
             if (next) openProject(next);
             return next !== null;
         },
-        // at all projects, `↵` enters the row selected, or focuses its notes' field
+        // at all projects, `↵` enters the row selected
         zoomIn: () => {
             if (level === 0) openRow(entry.selected);
         },
@@ -58,7 +56,7 @@ export function useShellKeys({
         toggleSettings: dialogs.toggleSettings,
         togglePalette: dialogs.togglePalette,
         toggleHelp: dialogs.toggleHelp,
-        newNote,
+        newNote: dialogs.openNewNote,
     });
     useZoomGestures({
         // at all projects, the row under the pointer zooms in as its `›` would, else the row

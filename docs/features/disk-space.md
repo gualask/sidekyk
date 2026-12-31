@@ -32,8 +32,8 @@ The room the folder on screen takes on disk, among its facts in the top bar at l
   WSL the helper walks, as for any read.
 - Frontend: `DiskSpace` (`project-folder/interfaces/`), in the top bar while Files is on screen
   and the window is 1024 px wide (`useMediaQuery`); `useFolderSize`, its key outside
-  `['repository', folderId]` (`projectFolderKeys.size`), so the batches of a change never read it
-  again; a sum told `cancelled` is stale at once.
+  `['project-folder', folderId]` (`projectFolderKeys.size`), so the batches of a change never read
+  it again; a sum told `cancelled` is stale at once.
 - Measured (release, warm cache): Sidekyk's folder, 11.3 GB in 13,229 folders (its `target/`
   and `node_modules/` within), 225 ms.
 
@@ -41,7 +41,7 @@ The room the folder on screen takes on disk, among its facts in the top bar at l
 
 - From the maintainer's own VS Code extension, with its rules; not taken: its terminal button,
   lines of code, the breakdown of the size by folder. Its other item, the lines selected, is the
-  viewer's (`files.md`).
+  viewer's (`viewer.md`).
 - In the top bar, a fact of the folder as its branch and changes are; no status bar, which would
   take a row for two numbers.
 - The size reads git-ignored paths whole, where the tree reads only what it shows of them: the

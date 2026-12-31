@@ -17,7 +17,7 @@ pub enum ChangeMark {
     Modified,
 }
 
-/// A file of the project searched: one git lists, or one deleted that Changes lists.
+/// A file of the project searched: one git lists, or one deleted among the changes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileMatch {

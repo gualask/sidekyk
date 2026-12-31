@@ -44,7 +44,7 @@ user_facing_codes! {
     DistroMissing => "distro_missing",
     /// A WSL project's distro does not run, and a summary does not start it.
     DistroStopped => "distro_stopped",
-    ExportInRepository => "export_in_repository",
+    ExportInProjectFolder => "export_in_project_folder",
     FileMissing => "file_missing",
     /// A folder added to a project is on another machine than its folders (this one, a distro).
     FolderElsewhere => "folder_elsewhere",
@@ -63,16 +63,16 @@ user_facing_codes! {
     NoteListMissing => "note_list_missing",
     NoteMissing => "note_missing",
     NoteTooLong => "note_too_long",
-    /// A book's notes do not read, or a newer version of Sidekyk wrote them: never written over.
+    /// A book's notes do not read, or another version of Sidekyk wrote them: never written over.
     NotesUnreadable => "notes_unreadable",
-    PathOutsideRepository => "path_outside_repository",
+    PathOutsideFolder => "path_outside_folder",
     ProjectNotFound => "project_not_found",
     FolderMissing => "folder_missing",
     /// Another git (the agent's) holds the repository's index: a switch waits for it to end.
     RepositoryBusy => "repository_busy",
     /// Git refuses the repository: another user owns it, and it is not in `safe.directory`.
     RepositoryUnsafeOwner => "repository_unsafe_owner",
-    /// Sidekyk's other global shortcut has these keys.
+    /// Another of Sidekyk's global shortcuts has these keys.
     ShortcutInUse => "shortcut_in_use",
     ShortcutTaken => "shortcut_taken",
 }
@@ -232,8 +232,8 @@ mod tests {
             (UserFacingErrorCode::DistroMissing, "distro_missing"),
             (UserFacingErrorCode::DistroStopped, "distro_stopped"),
             (
-                UserFacingErrorCode::ExportInRepository,
-                "export_in_repository",
+                UserFacingErrorCode::ExportInProjectFolder,
+                "export_in_project_folder",
             ),
             (UserFacingErrorCode::FileMissing, "file_missing"),
             (UserFacingErrorCode::FolderElsewhere, "folder_elsewhere"),
@@ -250,8 +250,8 @@ mod tests {
             (UserFacingErrorCode::NoteTooLong, "note_too_long"),
             (UserFacingErrorCode::NotesUnreadable, "notes_unreadable"),
             (
-                UserFacingErrorCode::PathOutsideRepository,
-                "path_outside_repository",
+                UserFacingErrorCode::PathOutsideFolder,
+                "path_outside_folder",
             ),
             (UserFacingErrorCode::ProjectNotFound, "project_not_found"),
             (UserFacingErrorCode::FolderMissing, "folder_missing"),

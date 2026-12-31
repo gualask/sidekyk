@@ -18,11 +18,9 @@ use crate::shared::infrastructure::process::hide_console;
 const LIST_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_OUTPUT: usize = 64 * 1024;
 
-/// Copies the helper from Windows' side through `/mnt`, under a temporary name first
-/// (`.<name>.<pid>`, as `linux_helper::is_helper_file` knows it), so a copy cut short is never
-/// taken for the helper. `$1` the folder, `$2` the helper's name, `$3` its
-/// Windows path. A distro that does not mount Windows' drives gets it through stdin.
-const COPY: &str = r#"set -e; mkdir -p "$1"; tmp="$1/.$2.$$"; cp "$(wslpath -u "$3")" "$tmp"; chmod 755 "$tmp"; mv -f "$tmp" "$1/$2""#;
+/// Copies the helper from Windows' side through `/mnt` (`LinuxMachine::copy`). A distro that does
+/// not mount Windows' drives gets it through stdin.
+const FROM_WINDOWS: &str = r#"cp "$(wslpath -u "$3")" "$tmp""#;
 
 /// Whether a distro runs, as far as `wsl.exe` tells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,11 +126,8 @@ impl LinuxMachine for Distro {
         command
     }
 
-    fn copy(&self, file: &Path, folder: &str, name: &str) -> Option<Command> {
-        let mut copy = self.command("sh");
-        let windows_path = plain_windows_path(file);
-        copy.args(["-c", COPY, "sidekyk-install", folder, name, &windows_path]);
-        Some(copy)
+    fn copy(&self, file: &Path) -> Option<(&'static str, String)> {
+        Some((FROM_WINDOWS, plain_windows_path(file)))
     }
 }
 

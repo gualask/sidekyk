@@ -1,5 +1,5 @@
 //! A project folder's searches: its files by name, ranked as the palette ranks every name
-//! (`rank`), and its contents read through the repository's port. The palette (`crate::search`)
+//! (`rank`), and its contents read through the folder's port. The palette (`crate::search`)
 //! and a note's `@` show what they find.
 
 mod content_line;
@@ -30,7 +30,7 @@ pub struct ProjectFiles {
 }
 
 /// The files of a project that match `query` best, and how many more did. A deleted file is not
-/// in the tree, but Changes lists it: it is searched too.
+/// in the tree, but it is among the changes: it is searched too.
 pub fn search_files(query: &str, files: &ProjectFiles) -> FileMatches {
     let deleted = deleted_outside_tree(files);
     let paths: Vec<&str> = files
@@ -55,7 +55,7 @@ pub fn search_files(query: &str, files: &ProjectFiles) -> FileMatches {
     FileMatches { files, more }
 }
 
-/// The files Changes lists as deleted that the tree has not, each once, sorted as the tree's
+/// The files deleted among the changes that the tree has not, each once, sorted as the tree's
 /// files are, so equal scores always come in the same order.
 fn deleted_outside_tree(files: &ProjectFiles) -> Vec<&str> {
     let mut deleted: Vec<&str> = files

@@ -1,8 +1,8 @@
 # Note references
 
 Files of the project and web addresses in a note's text, recognized as it is typed; `@` suggests
-the files. Notes: `notes.md`. Left (a capture's markers, `#list`, commit
-hashes): `../../ROADMAP.md`, Notes.
+the files. Notes: `notes.md`. What is not a reference on purpose (a capture's markers, `#list`, commit
+hashes): `../product.md`, Not taken.
 
 ## Behaviour
 
@@ -22,13 +22,13 @@ hashes): `../../ROADMAP.md`, Notes.
 - Files only in the notes of the project on screen (at level 0 its row selected), while its folder
   shows in Files (not in the Inbox, nor while its WSL distro is stopped); addresses in every note.
 - A card shows them in the accent's color, underlined under the pointer, the tooltip saying where
-  each leads. A click opens it; a click elsewhere edits the note. While editing they are tinted;
-  `⌘`-click (Ctrl elsewhere) opens one, `⌥↵` (Alt+Enter) the one at the caret, from the keyboard
-  (in the Shortcuts help).
+  each leads. A click opens it; a click elsewhere opens the card's box (`note-box.md`). In a card's
+  box and in the Inbox's field they are tinted; `⌘`-click (Ctrl elsewhere) opens one, `⌥↵` (Alt+Enter)
+  the one at the caret, from the keyboard (in the Shortcuts help).
 - `@` and a letter list the folder's files ranked as the palette ranks them, at most 8, under the
   `@` (above it where there is no room): the name, its folder muted, the letters typed in bold.
   `↑`/`↓` move, `↵` or `Tab` put `@path ` in place of what was typed, a click picks, `Esc` closes
-  the list and leaves the note open; with a modifier (`⌘↵`) the keys are the note's. Typing in
+  the list alone, not the box; with a modifier (`⌘↵`) the keys are the note's. Typing in
   the reference opens the list again. A line is typed after the path (`:42`), which ends the
   list. Not offered: a file deleted (the list still has it) and a path with a space, which would
   end the reference there.
@@ -49,8 +49,8 @@ hashes): `../../ROADMAP.md`, Notes.
   (the text cut at them, for the card and the tint), `typingAt` (the `@` being typed at the
   caret), `withSuggestion` (the text with a file picked); unit tested.
 - What references reach comes from the app through `NoteReferences` (`app/note-references.ts`),
-  as `MoveTargets`: notes import neither search nor repository. `filesOf(book)` is the folder on
-  screen's files for its project's notes, null for any other book.
+  as `MoveTargets`: notes import neither `search` nor `project-folder`. `filesOf(book)` is the
+  folder on screen's files for its project's notes, null for any other book.
 - `search_files(folderId, query)`: the palette's ranking of the folder's files
   (`project_folder::domain::search::search_files`), the best 20; nothing for an empty query, nor while the distro is
   stopped. Asked at each key while a list shows (`['note-files', folder, query]`, the previous
@@ -63,15 +63,15 @@ hashes): `../../ROADMAP.md`, Notes.
   or through `..` is in none; a folder readable only by starting its distro is left out. An
   answer that comes after another project or folder came on screen is let go; any failure is a
   toast (`common.openFailed`), never thrown.
-- Files: `fileTarget(path, hunk, find, lines)`. The lines go into the selection, its one owner
+- Files: `fileTarget(path, find, lines)`. The lines go into the selection, its one owner
   (`Selection.lines`), dropped by any other file picked: they stay marked across a remount, and the
   viewer opens on them as it mounts, and again at each request (a count keys it). `Pane` turns them
   into rows (`rowsOfLines`), `DiffList` marks them. The request goes with the zoom to Files and
   is taken once (`../architecture.md`, Frontend: requests).
 - `ReferenceLayer`: the field's text again over it, transparent, `pointer-events: none`, with the
   field's font, padding and wrapping (`getComputedStyle`), its box (`ResizeObserver`) and its
-  scroll; entities as `<mark>` tinted. An empty span at the `@` anchors `FileMenu`, a portal: a
-  card's list would cut it. The field keeps the focus (`aria-activedescendant`).
+  scroll; entities as `<mark>` tinted. An empty span at the `@` anchors `FileMenu`, a portal: the
+  box would cut it. The field keeps the focus (`aria-activedescendant`).
 - A card's text (`NoteText`): spans with `data-entity` inside its button, which tells a click on one.
 - `highlightParts` and `MatchedText` (`shared/`): the palette's and the list's letters in bold.
 

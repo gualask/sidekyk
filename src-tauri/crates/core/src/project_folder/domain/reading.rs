@@ -30,7 +30,7 @@ pub fn checked_path(path: &str) -> anyhow::Result<&str> {
     if normal {
         Ok(path)
     } else {
-        Err(user_facing(UserFacingErrorCode::PathOutsideRepository))
+        Err(user_facing(UserFacingErrorCode::PathOutsideFolder))
     }
 }
 
@@ -47,14 +47,14 @@ pub fn looks_binary(bytes: &[u8]) -> bool {
     bytes[..bytes.len().min(8000)].contains(&0)
 }
 
-/// One file of a repository as the Files panel shows it: its text, or what it is instead. A link
-/// is never followed, so nothing outside the repository is read through one.
+/// One file of a folder as the Files panel shows it: its text, or what it is instead. A link is
+/// never followed, so nothing outside the folder is read through one.
 pub fn load_file_content(
     backend: &dyn FolderBackend,
-    repository: &FolderInfo,
+    folder: &FolderInfo,
     path: &str,
 ) -> anyhow::Result<FileContent> {
-    let root = existing_root(backend, repository)?;
+    let root = existing_root(backend, folder)?;
     let path = checked_path(path)?;
     let entry = backend
         .read_entry(root, Path::new(path), MAX_FILE_BYTES)
@@ -82,10 +82,10 @@ fn file_content(head: Vec<u8>, truncated: bool) -> FileContent {
 /// A file's size and last change; links never followed.
 pub fn load_file_stamp(
     backend: &dyn FolderBackend,
-    repository: &FolderInfo,
+    folder: &FolderInfo,
     path: &str,
 ) -> anyhow::Result<FileStamp> {
-    let root = existing_root(backend, repository)?;
+    let root = existing_root(backend, folder)?;
     let path = checked_path(path)?;
     backend
         .file_stamp(root, Path::new(path))
@@ -96,10 +96,10 @@ pub fn load_file_stamp(
 /// never followed.
 pub fn load_image(
     backend: &dyn FolderBackend,
-    repository: &FolderInfo,
+    folder: &FolderInfo,
     path: &str,
 ) -> anyhow::Result<Vec<u8>> {
-    let root = existing_root(backend, repository)?;
+    let root = existing_root(backend, folder)?;
     let path = checked_path(path)?;
     match backend.read_entry(root, Path::new(path), MAX_IMAGE_BYTES) {
         Some(WorktreeEntry::File {

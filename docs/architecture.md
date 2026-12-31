@@ -16,9 +16,8 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
                            Files shows them (an ignored folder opened, an ignored entry
                            coming or going)
                        └─▶ `.git` come or gone at the root: watched again as the other kind
-                       └─▶ "folder-changed" { version: 6, folderId, gitDir, paths,
-                                                  kindChanged, ignored }
-                             └─▶ frontend invalidates ['repository', folderId, …]
+                       └─▶ "folder-changed" { folderId, gitDir, paths, kindChanged, ignored }
+                             └─▶ frontend invalidates ['project-folder', folderId, …]
                                  (kindChanged: reset; commits and staged diffs only when
                                  gitDir; the open file, diff and colors only when paths touch
                                  them; ignored: only folders and the open file they touch;
@@ -40,10 +39,10 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
 
 - A commit's files and diffs never change: cached under `['commit', …]`, read once; so does a git
   object's size (`get_blob_size`, a side of an image's diff), under `['blob', …]`. The folder's
-  room on disk (`get_folder_size`) is outside `['repository', …]` too: read when the folder first
-  shows, again on a click, never on a change (`features/disk-space.md`).
-- Commands name a project by its id and serve only projects in the list; the core reads a folder
-  by its root on the machine that holds it (`features/wsl.md`).
+  room on disk (`get_folder_size`) is outside `['project-folder', …]` too: read when the folder
+  first shows, again on a click, never on a change (`features/disk-space.md`).
+- Commands name a project, or one of its folders, by its id and serve only those of the list; the core
+  reads a folder by its root on the machine that holds it (`features/wsl.md`).
 
 ## Frontend
 
@@ -53,7 +52,7 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
   row selected and the project on screen (`project-entry.ts`), problems.
 - `modules/`: `projects` (list, level 0's column, dialogs), `project-folder` (Files, the folder's
   kind; the viewer in `interfaces/viewer/`, the panel in `files/`, its row summary in
-  `summary/`), `notes` (level 0's notes, the `⌘N` box), `search` (the palette;
+  `summary/`), `notes` (level 0's notes, a card's box), `search` (the palette;
   ranking and reading are the backend's), `settings`. Inside each, layers pointing inward:
   `domain/` (wire types, parsers, rules), `application/` (the port, queries, hooks), `interfaces/`
   (components). Files one lazy chunk. Inside a layer, a folder groups what one owner
@@ -92,13 +91,15 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
 
 ## Logs
 
-`tracing` to the app's log dir (one file per session, the previous kept, a size cap). Dev builds:
-every git call, batch and command duration, also on stderr. The level applies to the app, the core
-and the helper's lines (target `helper`). Release compiles out below `info` (+144 KiB): startup
-(version, OS, architecture, the WebView's version), each page load (a second for one webview: it
-crashed and reloaded), project opened, the window's visibility, failures, panics with their
-backtrace (function names only in a release, which strips line tables), frontend errors (50 per
-session). Crash dumps are the system's (macOS's crash reports, Windows Error Reporting), not
-the app's.
+`tracing` to the app's log dir (one file per session, the previous kept, a size cap; where on each
+system: `../README.md`, Logs). Dev builds: every git call, batch and command duration, also on
+stderr. The level applies to the app, the core and the helper's lines (target `helper`). Release
+compiles out below `info` (+144 KiB) and writes only what is rare, nothing while the app is idle:
+startup (version, OS, architecture, the WebView's version), each page load (a second for one
+webview: it crashed and reloaded), a folder opened, by its path, and its change of kind, the
+window's visibility, updates, a capture refused, a helper installed, started and stopped, failures,
+panics with their backtrace (function names only in a release, which strips line tables), frontend
+errors (50 per session). Crash dumps are the system's (macOS's crash reports, Windows Error
+Reporting), not the app's.
 Hot-path events are `debug`. A command's failure is logged once until that command succeeds
 (`blocking.rs`): a read failing on every refresh writes one line, not one a second.

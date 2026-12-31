@@ -1,4 +1,4 @@
-//! WSL distros: each one's repositories through the helper started there (`linux_helper`,
+//! WSL distros: each one's folders through the helper started there (`linux_helper`,
 //! `docs/features/wsl.md`), reached through `wsl.exe` (`wsl_exe`). Windows only: elsewhere
 //! `wsl.exe` is not found, and every call fails.
 
@@ -17,7 +17,7 @@ use crate::projects::domain::{distro_key, same_distro, FoundFolder, Location, Pr
 use crate::shared::error::{user_facing, UserFacingError, UserFacingErrorCode};
 use crate::shared::sync::lock;
 
-/// A distro's state read for one card serves the others of that distro shown with it.
+/// A distro's state read for one project's row serves the others of that distro shown with it.
 const STATE_KEPT: Duration = Duration::from_secs(5);
 
 /// A path of a WSL distro as Windows names it, as the folder dialog gives it:
@@ -50,7 +50,7 @@ fn missing_or(distro: &str, error: anyhow::Error) -> anyhow::Error {
     }
 }
 
-/// The repositories of WSL distros: one helper per distro, started on first need there.
+/// The folders of WSL distros: one helper per distro, started on first need there.
 pub struct WslFolders {
     helper: Arc<LinuxHelper>,
     /// By the distro's key (`distro_key`): WSL's names ignore case.
@@ -76,24 +76,24 @@ impl WslFolders {
         }
     }
 
-    /// What reads `distro`'s repositories. Starts nothing until asked something.
+    /// What reads `distro`'s folders. Starts nothing until asked something.
     fn of(&self, distro: &str) -> Arc<AgentFolders> {
         let key = distro_key(distro);
         let mut distros = lock(&self.distros);
-        if let Some(repositories) = distros.get(&key) {
-            return repositories.clone();
+        if let Some(folders) = distros.get(&key) {
+            return folders.clone();
         }
         let (helper, name) = (self.helper.clone(), distro.to_string());
-        let repositories = Arc::new(AgentFolders::new(move || {
+        let folders = Arc::new(AgentFolders::new(move || {
             helper
                 .serve(&Distro(name.clone()))
                 .map_err(|error| missing_or(&name, error))
         }));
         if self.hidden.load(Ordering::Relaxed) {
-            repositories.set_visible(false);
+            folders.set_visible(false);
         }
-        distros.insert(key, repositories.clone());
-        repositories
+        distros.insert(key, folders.clone());
+        folders
     }
 
     /// Whether `distro` can be read without starting it, as the projects' rows are: a helper runs
@@ -157,10 +157,10 @@ impl Machine for WslFolders {
     fn readers(&self) -> Vec<MachineReader> {
         lock(&self.distros)
             .iter()
-            .map(|(distro, repositories)| {
+            .map(|(distro, folders)| {
                 let distro = distro.clone();
                 MachineReader {
-                    reader: repositories.clone(),
+                    reader: folders.clone(),
                     holds: Box::new(move |location| {
                         matches!(location, Location::Wsl { distro: d, .. } if same_distro(d, &distro))
                     }),
@@ -219,8 +219,8 @@ impl Machine for WslFolders {
     fn set_visible(&self, visible: bool) -> Option<Location> {
         let distros = lock(&self.distros);
         self.hidden.store(!visible, Ordering::Relaxed);
-        for repositories in distros.values() {
-            repositories.set_visible(visible);
+        for folders in distros.values() {
+            folders.set_visible(visible);
         }
         None
     }

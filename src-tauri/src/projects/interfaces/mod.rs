@@ -7,7 +7,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::shared::interfaces::blocking::blocking;
 use crate::shared::texts;
-use sidekyk_core::project_folder::domain::repository_name;
+use sidekyk_core::project_folder::domain::folder_name;
 use sidekyk_core::projects::application::Projects;
 use sidekyk_core::projects::domain::{Avatar, FolderChange, FolderChoice, Project, ProjectList};
 use sidekyk_core::shared::error::AppError;
@@ -180,7 +180,7 @@ pub(crate) async fn relocate_folder(
             .set_title(
                 texts::current()
                     .locate
-                    .replace("{name}", &repository_name(folder.location.root())),
+                    .replace("{name}", &folder_name(folder.location.root())),
             )
             .blocking_pick_folder()
         else {

@@ -10,18 +10,16 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use super::visibility::MissedPaths;
-use super::{LocalFolders, OnChange, WatchTurn};
+use super::{LocalFolders, OnChange, SharedOnChange, WatchTurn};
 use crate::project_folder::domain::{
     folder_kind, Changed, DiskChange, FolderInfo, Hiding, PerFolderWatch, Watch, WatchedFolders,
 };
 use crate::shared::sync::lock;
 use folder::watched_folder;
 
-/// What gets each change of the folder watched, kept to watch it again when its kind changes.
-type SharedOnChange = Arc<dyn Fn(DiskChange) + Send + Sync>;
-
 pub(super) struct Watched {
     root: String,
+    /// Kept to watch it again when its kind changes.
     on_change: SharedOnChange,
     /// `None` when the watcher could not start, such as a folder moved away.
     _watch: Option<Box<dyn Send>>,
@@ -37,19 +35,14 @@ impl Watched {
 impl LocalFolders {
     /// Watches as `Folders::watch`, unless a watch asked later was done already: `turn` taken
     /// by `next_watch` as the watch was asked.
-    pub fn watch_in_turn(
-        &self,
-        turn: WatchTurn,
-        repository: Option<&FolderInfo>,
-        on_change: OnChange,
-    ) {
+    pub fn watch_in_turn(&self, turn: WatchTurn, folder: Option<&FolderInfo>, on_change: OnChange) {
         let mut watched = lock(&self.watched);
         // a watch asked later was done: this one came late
         if turn.0 < self.watch_done.load(Ordering::Relaxed) {
             return;
         }
         self.watch_done.store(turn.0, Ordering::Relaxed);
-        let root = repository.map(|repository| repository.root.as_str());
+        let root = folder.map(|folder| folder.root.as_str());
         if watched.as_ref().map(|w| w.root.as_str()) == root {
             return;
         }
@@ -163,10 +156,10 @@ impl LocalFolders {
         let (watched, mut filter) = watched_folder(&*self.backend, root)?;
         let (folder, git_dir) = (watched.folder.clone(), watched.git_dir.clone());
         // the watch is kept in `self`: a strong reference here would keep both alive
-        let repositories = self.this.clone();
+        let this = self.this.clone();
         let on_changed = move |changed: Changed| {
-            if let Some(repositories) = repositories.upgrade() {
-                repositories.batch(generation, &watched, &mut filter, &changed, &*on_change);
+            if let Some(this) = this.upgrade() {
+                this.batch(generation, &watched, &mut filter, &changed, &*on_change);
             }
         };
         let watch = self

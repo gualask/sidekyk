@@ -25,11 +25,16 @@ pub(crate) struct Texts {
     pub(crate) first_list: &'static str,
 }
 
-/// The words of an export of notes.
+/// The words of an export of notes (`ExportWords`), a board's columns and why a card is in review
+/// as the page names them.
 pub(crate) struct ExportTexts {
     pub(crate) notes: &'static str,
     pub(crate) no_notes: &'static str,
+    pub(crate) in_progress: &'static str,
+    pub(crate) review: &'static str,
     pub(crate) done: &'static str,
+    pub(crate) question: &'static str,
+    pub(crate) to_confirm: &'static str,
 }
 
 pub(crate) static ENGLISH: Texts = Texts {
@@ -45,7 +50,11 @@ pub(crate) static ENGLISH: Texts = Texts {
     export: ExportTexts {
         notes: "notes",
         no_notes: "No notes.",
+        in_progress: "In progress",
+        review: "Review",
         done: "Done",
+        question: "Question",
+        to_confirm: "To confirm",
     },
     first_list: "General",
 };
@@ -63,7 +72,11 @@ static ITALIAN: Texts = Texts {
     export: ExportTexts {
         notes: "note",
         no_notes: "Nessuna nota.",
-        done: "Completate",
+        in_progress: "In corso",
+        review: "Da rivedere",
+        done: "Fatto",
+        question: "Domanda",
+        to_confirm: "Da confermare",
     },
     first_list: "Generale",
 };
@@ -90,4 +103,30 @@ pub(crate) fn set(language: TextsLanguage) -> &'static Texts {
 /// The texts in effect.
 pub(crate) fn current() -> &'static Texts {
     ALL[CURRENT.load(Ordering::Relaxed)]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A board's words are the page's, copied: an export names a column as the board does.
+    #[test]
+    fn an_export_names_the_board_as_the_page_does() {
+        let catalogs = [
+            include_str!("../../../src/shared/i18n/messages/en.json"),
+            include_str!("../../../src/shared/i18n/messages/it.json"),
+        ];
+        for (texts, catalog) in ALL.into_iter().zip(catalogs) {
+            let page: serde_json::Value = serde_json::from_str(catalog).unwrap();
+            for (word, key) in [
+                (texts.export.in_progress, "board.inProgress"),
+                (texts.export.review, "board.review"),
+                (texts.export.done, "board.done"),
+                (texts.export.question, "board.question"),
+                (texts.export.to_confirm, "board.toConfirm"),
+            ] {
+                assert_eq!(page[key], word, "{key}");
+            }
+        }
+    }
 }

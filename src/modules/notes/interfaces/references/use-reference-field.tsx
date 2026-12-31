@@ -130,7 +130,6 @@ export function useReferenceField({
          * opens the one at the caret, as `⌘`-click does; whether it took this one.
          */
         keyDown: (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-            if (event.nativeEvent.isComposing) return false;
             const altOnly = event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey;
             if (altOnly && event.key === 'Enter') return openAtCaret(event);
             return listKey(event);

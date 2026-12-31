@@ -9,9 +9,9 @@ use crate::shared::process::ProcessOutput;
 /// What a git call wrote, and how it ended.
 pub type GitOutput = ProcessOutput;
 
-/// What the repository and folder modules need from the machine: the `git` CLI and read access to
-/// the files of a project's folder. The modules never read the disk themselves, so the machine can be another one
-/// (a WSL distro). Every git call is bounded: it reads at most `max_stdout` bytes of output, and
+/// What the module needs from the machine: the `git` CLI and read access to the files of a
+/// project's folder. The module never reads the disk itself, so the machine can be another one (a
+/// WSL distro). Every git call is bounded: it reads at most `max_stdout` bytes of output, and
 /// fails with `git_timed_out` when git takes too long, killed either way.
 pub trait FolderBackend: Send + Sync {
     /// Runs `git` in `cwd` and returns its output whatever the exit code.

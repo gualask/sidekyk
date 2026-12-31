@@ -45,12 +45,11 @@ pub(crate) fn respond(
 }
 
 /// The folder and the path a request names: `/<folderId>/<path>`, which `convertFileSrc`
-/// encodes whole, the id encoded once before (an id is opaque: an older one is its folder's path,
-/// slashes included).
+/// encodes whole.
 fn target(uri_path: &str) -> Option<(String, String)> {
     let decoded = percent_decoded(uri_path.trim_start_matches('/'));
     let (folder_id, path) = decoded.split_once('/')?;
-    (!folder_id.is_empty() && !path.is_empty()).then(|| (percent_decoded(folder_id), path.into()))
+    (!folder_id.is_empty() && !path.is_empty()).then(|| (folder_id.into(), path.into()))
 }
 
 /// The object a query names (`blob=<id>`), checked by the core before git reads it.
@@ -71,10 +70,9 @@ mod tests {
             target("/b0000000000000a1%2Fdocs%2Fmy%20logo.png"),
             Some(("b0000000000000a1".into(), "docs/my logo.png".into()))
         );
-        // an older id, its folder's path, encoded before the whole
         assert_eq!(
-            target("/%252FUsers%252Fdev%252Fshop%2Fmedia%2F100%25.png"),
-            Some(("/Users/dev/shop".into(), "media/100%.png".into()))
+            target("/b0000000000000a1%2Fmedia%2F100%25.png"),
+            Some(("b0000000000000a1".into(), "media/100%.png".into()))
         );
         assert_eq!(target("/b0000000000000a1"), None);
         assert_eq!(target("/"), None);

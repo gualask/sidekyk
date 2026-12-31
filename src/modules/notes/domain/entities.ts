@@ -10,17 +10,23 @@ export interface NamedLines {
     last: number;
 }
 
-/** A part of a note's text, `[start, end)` in UTF-16 offsets, and where it points. */
-export type NoteEntity =
-    | {
-          kind: 'file';
-          start: number;
-          end: number;
-          /** Relative to the folder, `/` between its parts, without a leading `./`. */
-          path: string;
-          lines: NamedLines | null;
-      }
-    | { kind: 'link'; start: number; end: number; url: string };
+/** A part of a note's text, `[start, end)` in UTF-16 offsets. */
+export interface TextRange {
+    start: number;
+    end: number;
+}
+
+/** A part of a note's text and where it points. */
+export type NoteEntity = TextRange &
+    (
+        | {
+              kind: 'file';
+              /** Relative to the folder, `/` between its parts, without a leading `./`. */
+              path: string;
+              lines: NamedLines | null;
+          }
+        | { kind: 'link'; url: string }
+    );
 
 /** What may come before a reference, not part of it: `(src/a.ts)`, `"https://…"`. */
 const OPENERS = new Set(['(', '[', '{', '<', '"', "'", '`', '*']);
@@ -111,16 +117,20 @@ export type EntityPart =
     | { kind: 'anchor'; start: number };
 
 /**
- * A note's text cut at its entities, in order, as a card shows it and the field's tint draws it;
- * with `anchor`, a mark at that offset, before what starts there.
+ * A note's text cut at its entities, in order, as a card shows it and the field's tint draws it:
+ * all of it, or what is `within` a range that cuts no entity; with `anchor`, a mark at that offset,
+ * before what starts there.
  */
 export function entityParts(
     text: string,
     entities: readonly NoteEntity[],
-    anchor: number | null = null,
+    {
+        within = { start: 0, end: text.length },
+        anchor = null,
+    }: { within?: TextRange; anchor?: number | null } = {},
 ): EntityPart[] {
     const parts: EntityPart[] = [];
-    let at = 0;
+    let at = within.start;
     // the text up to `end`, the mark among it
     const plain = (end: number) => {
         if (anchor !== null && anchor >= at && anchor < end) {
@@ -132,6 +142,7 @@ export function entityParts(
         at = end;
     };
     entities.forEach((entity, index) => {
+        if (entity.start < within.start || entity.end > within.end) return;
         plain(entity.start);
         if (anchor === entity.start) parts.push({ kind: 'anchor', start: anchor });
         parts.push({
@@ -143,8 +154,8 @@ export function entityParts(
         });
         at = entity.end;
     });
-    plain(text.length);
-    if (anchor === text.length) parts.push({ kind: 'anchor', start: anchor });
+    plain(within.end);
+    if (anchor === within.end) parts.push({ kind: 'anchor', start: anchor });
     return parts;
 }
 

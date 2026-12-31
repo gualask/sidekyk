@@ -7,14 +7,8 @@ fn only_the_standalone_mcp_flag_starts_stdio() {
     let parse = |args: &[&str]| launch(&args.iter().map(OsString::from).collect::<Vec<_>>());
     assert_eq!(parse(&["."]), Ok(false));
     assert_eq!(parse(&["--mcp"]), Ok(true));
-    for args in [
-        vec!["--mcp", "--project", "0123456789abcdef"],
-        vec!["--project", "abc"],
-        vec![".", "--mcp"],
-        vec!["--mcp", "--project", "/tmp"],
-        vec!["--mcp=1"],
-    ] {
-        assert!(parse(&args).is_err());
+    for args in [&["--mcp", "/tmp"][..], &[".", "--mcp"], &["--mcp=1"]] {
+        assert!(parse(args).is_err());
     }
 }
 
@@ -102,16 +96,24 @@ async fn session(modern: bool) {
             tool["name"] != "list_projects"
         );
     }
+    // a tool that is not there is the protocol's error, wrong arguments are the tool's answer
     let invalid = client.call("get_notes").await;
     assert_eq!(invalid["error"]["code"], -32602);
-    for (name, id) in [("list_projects", json!("bad")), ("list_lists", json!(5))] {
-        let reply = client
-            .request(
-                "tools/call",
-                json!({"name":name, "arguments":{"projectId":id}}),
-            )
-            .await;
-        assert_eq!(reply["error"]["code"], -32602);
+    for (name, arguments, reason) in [
+        (
+            "list_lists",
+            json!({"projectId":5}),
+            "projectId is a string",
+        ),
+        ("list_todos", json!({}), "missing field `listId`"),
+    ] {
+        let params = json!({"name":name, "arguments":arguments});
+        let reply = client.request("tools/call", params).await;
+        assert_eq!(reply["result"]["isError"], true);
+        assert_eq!(
+            reply["result"]["content"][0]["text"],
+            format!("Invalid arguments: {reason}.")
+        );
     }
     let projects = client.call("list_projects").await;
     assert_eq!(projects["result"]["content"][0]["text"], "catalog");
@@ -143,88 +145,124 @@ async fn both_protocols_allow_project_selection_per_call_and_stop_at_eof() {
     }
 }
 
-/// Fill even optional arguments. Serializing the decoded operation back catches
-/// optional properties that disappeared from discovery, in either direction.
+/// Every argument filled, serializing the decoded operation back catches one that discovery lost,
+/// or that the operation did.
 #[test]
 fn advertised_arguments_match_the_operation_contract() {
     let tools = catalog();
-    let names = tools
-        .iter()
-        .map(|t| t.name.as_ref())
-        .collect::<std::collections::BTreeSet<_>>();
+    let names: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name.as_ref()).collect();
     assert_eq!(names.len(), 7);
     for tool in &tools {
-        let schema = &tool.input_schema;
-        assert_eq!(schema["additionalProperties"], false);
-        let fields = schema["properties"].as_object().unwrap();
-        let args: serde_json::Map<_, _> = fields
-            .iter()
-            .map(|(key, field)| (key.clone(), sample(field)))
-            .collect();
-        let parse =
-            |values| decode(CallToolRequestParams::new(tool.name.clone()).with_arguments(values));
-        let (project, operation) = parse(args.clone()).unwrap();
-        assert_eq!(
-            operation.accepts_project(),
-            fields.contains_key("projectId")
-        );
-        let mut wire = serde_json::to_value(operation).unwrap();
-        assert_eq!(wire["name"], tool.name.as_ref());
-        if let Some(id) = project {
-            wire["arguments"]["projectId"] = id.into();
-        }
-        assert_eq!(wire["arguments"], json!(args), "{}", tool.name);
-        let required = schema["required"].as_array().unwrap();
-        assert!(required
-            .iter()
-            .all(|key| fields.contains_key(key.as_str().unwrap())));
-        for (key, field) in fields {
-            let mut omitted = args.clone();
-            omitted.remove(key);
-            let missing = parse(omitted);
+        let schema = Value::Object(tool.input_schema.as_ref().clone());
+        let decoded = |arguments: &Value| {
+            let arguments = arguments.as_object().unwrap().clone();
+            let call = CallToolRequestParams::new(tool.name.clone()).with_arguments(arguments);
+            let (project, operation) = decode(call)?;
             assert_eq!(
-                missing.is_err(),
-                required.contains(&json!(key)),
-                "{} {key}",
-                tool.name
+                (operation.accepts_project(), operation.writes()),
+                (
+                    schema["properties"]["projectId"].is_object(),
+                    tool.annotations.as_ref().unwrap().read_only_hint == Some(false)
+                )
             );
-            if let Some(values) = field["enum"].as_array() {
-                let (_, defaults) = missing.unwrap();
-                let expected = match key.as_str() {
-                    "status" => "open",
-                    "size" => "preview",
-                    other => panic!("missing default for {other}"),
-                };
-                assert_eq!(
-                    serde_json::to_value(defaults).unwrap()["arguments"][key],
-                    expected
-                );
-                for value in values {
-                    let mut variant = args.clone();
-                    variant.insert(key.clone(), value.clone());
-                    let (_, decoded) = parse(variant).unwrap();
-                    assert_eq!(
-                        &serde_json::to_value(decoded).unwrap()["arguments"][key],
-                        value
-                    );
-                }
+            let mut wire = serde_json::to_value(operation).unwrap()["arguments"].take();
+            if let Some(id) = project {
+                wire["projectId"] = id.into();
+            }
+            Ok::<_, Failure>(wire)
+        };
+        let whole = sample(&schema);
+        assert_eq!(decoded(&whole).unwrap(), whole, "{}", tool.name);
+        for argument in arguments(&schema, "") {
+            let Argument { at, required, .. } = &argument;
+            let mut omitted = whole.clone();
+            let (parent, key) = at.rsplit_once('/').unwrap();
+            let parent = omitted.pointer_mut(parent).unwrap();
+            parent.as_object_mut().unwrap().remove(key).unwrap();
+            let without = decoded(&omitted);
+            assert_eq!(without.is_err(), *required, "{} {at}", tool.name);
+            let Some(values) = argument.schema["enum"].as_array() else {
+                continue;
+            };
+            assert_eq!(
+                without.unwrap().pointer(at).unwrap(),
+                &argument.schema["default"]
+            );
+            for value in values {
+                let mut variant = whole.clone();
+                *variant.pointer_mut(at).unwrap() = value.clone();
+                assert_eq!(decoded(&variant).unwrap(), variant, "{} {at}", tool.name);
             }
         }
     }
 }
 
-fn sample(field: &Value) -> Value {
-    match field["type"].as_str().unwrap() {
-        "string" => field["enum"]
+/// An argument of a tool, inside another too, and where a call has it.
+struct Argument {
+    at: String,
+    required: bool,
+    schema: Value,
+}
+
+fn arguments(schema: &Value, at: &str) -> Vec<Argument> {
+    if schema["type"] == "array" {
+        return arguments(&schema["items"], &format!("{at}/0"));
+    }
+    let Some(properties) = schema["properties"].as_object() else {
+        return Vec::new();
+    };
+    assert_eq!(schema["additionalProperties"], false);
+    let required = schema["required"].as_array().unwrap();
+    assert!(required
+        .iter()
+        .all(|key| properties.contains_key(key.as_str().unwrap())));
+    let mut found = Vec::new();
+    for (key, schema) in properties {
+        let at = format!("{at}/{key}");
+        found.extend(arguments(schema, &at));
+        found.push(Argument {
+            at,
+            required: required.contains(&json!(key)),
+            schema: schema.clone(),
+        });
+    }
+    found
+}
+
+/// A value for a schema, with everything it can hold.
+fn sample(schema: &Value) -> Value {
+    match schema["type"].as_str().unwrap() {
+        "string" => schema["enum"]
             .as_array()
-            .map_or_else(|| json!("sample"), |v| v[0].clone()),
-        "boolean" => json!(true),
-        "integer" => {
-            assert_eq!(field["minimum"], 1);
-            assert_eq!(field["maximum"], MAX_ROWS);
-            assert_eq!(field["default"], DEFAULT_ROWS);
-            field["default"].clone()
+            .map_or_else(|| json!("sample"), |values| values[0].clone()),
+        "integer" => schema["default"].clone(),
+        "array" => json!([sample(&schema["items"])]),
+        "object" => {
+            let properties = schema["properties"].as_object().unwrap().iter();
+            properties
+                .map(|(key, schema)| (key.clone(), sample(schema)))
+                .collect()
         }
         other => panic!("missing sample for {other}"),
+    }
+}
+
+/// Clients cut longer texts, may read the start of the instructions alone, and drop every
+/// description of a schema past a size.
+#[test]
+fn every_tool_and_argument_is_described_within_what_clients_read_whole() {
+    let purpose = INSTRUCTIONS.split("\n\n").next().unwrap();
+    assert!(purpose.len() <= 512 && INSTRUCTIONS.len() <= 2048);
+    for tool in catalog() {
+        let name = &tool.name;
+        let description = tool.description.as_deref().unwrap();
+        assert!(description.contains("Use this "), "{name}");
+        assert!(description.len() <= 2048, "{name}");
+        assert!(tool.title.is_some(), "{name}");
+        let schema = Value::Object(tool.input_schema.as_ref().clone());
+        assert!(schema.to_string().len() <= 5000, "{name}");
+        for Argument { at, schema, .. } in arguments(&schema, "") {
+            assert!(schema["description"].is_string(), "{name} {at}");
+        }
     }
 }

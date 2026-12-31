@@ -17,7 +17,7 @@ The palette is the only search; the panel and the notes have no filter.
   quiet word; `↵` through the shared selection (`files.md`).
 - Notes by the words typed, anywhere in them (letters scattered over a sentence match almost any
   note). `↵` on a note or a list goes to level 0, its book's row selected (the Inbox's or the
-  project's), on the list, the note scrolled to and lit up, a done one's group unfolded; no
+  project's), on the list, the note scrolled to and lit up, Done unfolded for a done one; no
   distro is started.
 - `↵` on a project enters it at level 1; one without folder is selected at level 0.
 - At level 0: a note's row says "{list} in {project}" or "Inbox", a list's its project. At most 50
@@ -45,8 +45,8 @@ The palette is the only search; the panel and the notes have no filter.
 - In the frontend: `paletteRows` names books by `PaletteBook`; `openNotes(book, list, note)`
   selects the book's row and asks its notes at level 0 for the list and the note
   (`app/app-shell/palette-content.ts`, `../architecture.md`, Frontend: requests).
-- `rank_names`: plain names ranked as the palette's projects, for the Move dialog, the quick
-  note's destination (`notes.md`), the folder dialog and the branch picker. `useRanking` keeps
+- `rank_names`: plain names ranked as the palette's projects, for every field that says where a note
+  goes (`notes.md`), the folder dialog and the branch picker. `useRanking` keeps
   the previous ranking while the next comes (the list does not jump), names compared by content.
 - Until the rows answer what is typed (`pending`), `↵` does nothing in the palette and in every
   picker (`PickerInput`), so it never acts on rows about to change. A line found carries the text
@@ -66,8 +66,8 @@ The palette is the only search; the panel and the notes have no filter.
 
 - One key for "find" rather than `⌘F` in a file plus `⌘⇧F` in the project; the find bar
   covers the file.
-- In contents, in-process over a file list, not `git grep`: it serves folders without git and
-  notes too. `grep-searcher` + `grep-regex` over our own loop on `regex` + `memchr`: the same time
+- In contents, in-process over a file list, not `git grep`: it serves folders without git too.
+  `grep-searcher` + `grep-regex` over our own loop on `regex` + `memchr`: the same time
   on a 4,366-file Rust repository (36-41 ms, ~0.28 s CPU on 8 threads; the cost is reading files), 4.7-5.8 MB peak
   against 20-25 MB, other encodings.
 - Fuzzy matching: `nucleo-matcher` 0.3 (fzf scoring, path mode; MPL-2.0 per file,

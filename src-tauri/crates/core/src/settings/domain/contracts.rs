@@ -59,8 +59,8 @@ pub enum CodeLines {
     Wrap,
 }
 
-/// Where the Changes panel shows the recent commits: at the bottom of its list, or under the list
-/// and the viewer, the panel's whole width.
+/// Where the Files panel shows the recent commits: at the bottom of its sidebar, or under the
+/// sidebar and the viewer, the panel's whole width.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CommitsPlace {
@@ -133,13 +133,12 @@ pub const DEFAULT_CAPTURE_SHORTCUT: &str = "Control+Alt+KeyC";
 /// keys too.
 pub const DEFAULT_NOTE_SHORTCUT: &str = "Control+Alt+KeyN";
 
-/// A global shortcut, from any app: the one that shows and hides the window (its default, below),
-/// the one that captures an area of the screen, or the one that opens a quick note. `keys` is its
-/// combination:
-/// modifiers (`Control`, `Alt`, `Shift`, `Super`, in this order), then a `KeyboardEvent.code`,
-/// joined by `+`, as `global-hotkey` parses it. Kept on Linux, which registers none of its own.
+/// A global shortcut, from any app: the one that shows and hides the window, the one that captures
+/// an area of the screen, or the one that opens a quick note. `keys` is its combination: modifiers
+/// (`Control`, `Alt`, `Shift`, `Super`, in this order), then a `KeyboardEvent.code`, joined by `+`,
+/// as `global-hotkey` parses it. Kept on Linux, which registers none of its own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase")]
 pub struct GlobalShortcut {
     pub enabled: bool,
     pub keys: String,
@@ -152,12 +151,6 @@ impl GlobalShortcut {
             enabled: true,
             keys: keys.to_string(),
         }
-    }
-}
-
-impl Default for GlobalShortcut {
-    fn default() -> Self {
-        Self::on(DEFAULT_GLOBAL_SHORTCUT)
     }
 }
 
@@ -181,7 +174,6 @@ pub struct Settings {
     pub copy_template: CopyTemplate,
     /// The sidebars' widths in pixels, as last dragged, by sidebar (`docs/features/workspace.md`,
     /// Sidebar widths); one missing takes its default.
-    #[serde(deserialize_with = "sidebar_widths")]
     pub sidebar_widths: BTreeMap<String, u32>,
     pub commits_place: CommitsPlace,
     /// The tab Files' sidebar shows, for every repository; changed only there.
@@ -193,49 +185,13 @@ pub struct Settings {
     pub mcp_enabled: bool,
 }
 
-/// The sidebars gone, whose widths are left out as the settings are read and stored no more: the
-/// Changes panel's list (Files' one sidebar keeps the tree's, `files`), the tiles' side column,
-/// the Notes panel's lists and the Inbox column (the projects' column at level 0 has its own,
-/// `projects`, from its default). A list of those gone, not of those there are: a sidebar added to
-/// the window needs nothing here.
-const SIDEBARS_GONE: [&str; 4] = ["changes", "column", "notes", "inbox"];
-
-/// The sidebars' widths as stored, without those of the sidebars gone.
-fn sidebar_widths<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<BTreeMap<String, u32>, D::Error> {
-    let mut widths = BTreeMap::<String, u32>::deserialize(deserializer)?;
-    widths.retain(|sidebar, _| !SIDEBARS_GONE.contains(&sidebar.as_str()));
-    Ok(widths)
-}
-
-/// Takes into `read`, the settings as this version read them from `stored`, the widths of the
-/// sidebars gone, as if read: a store writing the changes from what it read then leaves them out
-/// with the settings' next change.
-pub fn take_sidebars_gone(stored: &serde_json::Value, read: &mut serde_json::Value) {
-    let stored = stored
-        .get("sidebarWidths")
-        .and_then(serde_json::Value::as_object);
-    let read = read
-        .get_mut("sidebarWidths")
-        .and_then(serde_json::Value::as_object_mut);
-    let (Some(stored), Some(read)) = (stored, read) else {
-        return;
-    };
-    for sidebar in SIDEBARS_GONE {
-        if let Some(width) = stored.get(sidebar) {
-            read.insert(sidebar.to_string(), width.clone());
-        }
-    }
-}
-
 /// The frontend uses the same view defaults before the first settings read (see `frontend.rs`).
 impl Default for Settings {
     fn default() -> Self {
         Self {
             language: None,
             theme: Theme::default(),
-            global_shortcut: GlobalShortcut::default(),
+            global_shortcut: GlobalShortcut::on(DEFAULT_GLOBAL_SHORTCUT),
             capture_shortcut: GlobalShortcut::on(DEFAULT_CAPTURE_SHORTCUT),
             note_shortcut: GlobalShortcut::on(DEFAULT_NOTE_SHORTCUT),
             diff_view: DiffView::default(),
@@ -369,23 +325,6 @@ mod tests {
                 note_lines: NoteLines::Wrap,
                 mcp_enabled: false,
             }
-        );
-    }
-
-    #[test]
-    fn the_widths_of_the_sidebars_gone_are_dropped_as_the_settings_are_read() {
-        let stored = serde_json::json!({ "sidebarWidths": {
-            "changes": 300, "column": 360, "notes": 240, "inbox": 380, "files": 320, "projects": 350
-        } });
-        let read = serde_json::from_value::<Settings>(stored).unwrap();
-        assert_eq!(
-            read.sidebar_widths,
-            BTreeMap::from([("files".to_string(), 320), ("projects".to_string(), 350)])
-        );
-        // and written without them
-        assert_eq!(
-            serde_json::to_value(&read).unwrap()["sidebarWidths"],
-            serde_json::json!({ "files": 320, "projects": 350 })
         );
     }
 

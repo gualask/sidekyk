@@ -27,10 +27,10 @@ pub const SIZE_LIMITS: SizeLimits = SizeLimits {
 /// reached or `cancelled` says so.
 pub fn load_folder_size(
     backend: &dyn FolderBackend,
-    repository: &FolderInfo,
+    folder: &FolderInfo,
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> anyhow::Result<FolderSize> {
-    let root = existing_root(backend, repository)?;
+    let root = existing_root(backend, folder)?;
     Ok(backend.disk_usage(root, &SIZE_LIMITS, cancelled))
 }
 

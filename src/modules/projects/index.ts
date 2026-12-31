@@ -7,12 +7,12 @@ export {
     useProjectsChangeSubscription,
     useRemoveProject,
 } from './application/projects.queries';
+export { isParent } from './domain/new-project';
 export {
     type FolderChoice,
     type Opened,
     PROJECTS_CHANGED_EVENT,
     type ProjectList,
-    type ProjectsChangedEvent,
 } from './domain/project.types';
 export { neighbourProject, neighbourRow } from './domain/project-list';
 export { ProjectsColumn } from './interfaces/ProjectsColumn';

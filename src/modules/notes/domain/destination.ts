@@ -11,13 +11,13 @@ import {
 
 /**
  * What a destination field sends somewhere: a note of a book or a whole list of a project (the
- * Move dialog), or a note being written (the quick note, the `⌘N` box, a capture), which starts
- * for `book`: the Inbox, or a project on the list it opens on.
+ * Move dialog), or a note being written (the quick note, a new card's box, a capture), which starts
+ * for `book`, on the list of that id (null: the one it opens on).
  */
 export type MoveSubject =
     | { kind: 'note'; book: string; note: Note }
     | { kind: 'list'; book: string; list: NoteList }
-    | { kind: 'new'; book: string };
+    | { kind: 'new'; book: string; list: string | null };
 
 /** What the Move dialog moves: a note of a book, or a whole list of a project. */
 export type Moving = Exclude<MoveSubject, { kind: 'new' }>;
@@ -30,10 +30,14 @@ export interface MoveBook {
     folder: ProjectLocation | null;
 }
 
+/** Whether the Inbox is one of the books a subject can go to: not for a list, nor a note there. */
+export function goesToInbox(subject: MoveSubject): boolean {
+    return subject.kind === 'new' || (subject.kind === 'note' && subject.book !== INBOX_BOOK);
+}
+
 /**
- * The books a subject can go to, in their order: a note of the Inbox to the projects; a note of a
- * project, or one being written, to the Inbox and the projects (a project note's own included:
- * another of its lists); a list to the other projects.
+ * The books a subject can go to, in their order: the Inbox (`goesToInbox`), then the projects, a
+ * note's own included (another of its lists), a list's own not.
  */
 export function moveBooks(
     subject: MoveSubject,
@@ -46,8 +50,8 @@ export function moveBooks(
         folder: projectFolder(project),
     }));
     if (subject.kind === 'list') return books.filter((book) => book.book !== subject.book);
-    if (subject.kind === 'note' && subject.book === INBOX_BOOK) return books;
-    return [{ book: INBOX_BOOK, name: inboxName, folder: null }, ...books];
+    const inbox = { book: INBOX_BOOK, name: inboxName, folder: null };
+    return goesToInbox(subject) ? [inbox, ...books] : books;
 }
 
 /** The books whose name another has too, case aside: their folders tell them apart. */
@@ -64,7 +68,7 @@ function noteHome(subject: MoveSubject, book: string): boolean {
 }
 
 /** A list chosen of the chosen project: one it has, or one to make. */
-export type ListChoice = { kind: 'list'; list: NoteList } | { kind: 'newList'; name: string };
+type ListChoice = { kind: 'list'; list: NoteList } | { kind: 'newList'; name: string };
 
 /** A suggestion: a book, a list, or a list to make of a text that names none. */
 export type MoveRow = { kind: 'book'; book: MoveBook } | ListChoice;
@@ -89,13 +93,20 @@ export interface MoveState {
 }
 
 /**
- * The chip a field starts with: a project note's own project (its other lists come first), a note
- * being written's book (a project gets the list it opens on as its chip once read, `settled`),
- * none for an Inbox note or a list.
+ * The chips a field starts with: a project note's own project (its other lists come first); a note
+ * being written's book and, once the notes of a project are read (`notes`), its list there, or the
+ * one it opens on; none for an Inbox note or a list.
  */
-export function initialMove(subject: MoveSubject, books: readonly MoveBook[]): MoveState {
+export function initialMove(
+    subject: MoveSubject,
+    books: readonly MoveBook[],
+    notes: ProjectNotes | undefined,
+): MoveState {
     const own = subject.kind === 'list' ? null : subject.book;
-    return { chip: books.find((book) => book.book === own) ?? null, list: null, query: '' };
+    const chip = books.find((book) => book.book === own) ?? null;
+    if (subject.kind !== 'new' || !chip || !notes) return { chip, list: null, query: '' };
+    const list = notes.lists.find((each) => each.id === subject.list) ?? openListOf(notes);
+    return { chip, list: { kind: 'list', list }, query: '' };
 }
 
 /** The book whose lists a field's chip offers, if a project it has. */
@@ -192,9 +203,9 @@ export function typed(state: MoveState, query: string): MoveState {
 }
 
 /**
- * A field left half chosen (a note box's, on leaving it): with no book chosen it goes back to
- * `before`; a project chosen without a list gets the one it opens on as its chip, once read (as
- * the `⌘N` box starts); nothing typed stays.
+ * A field left half chosen (in a compact bar, on leaving it): with no book chosen it goes back to
+ * `before`; a project chosen without a list gets the one it opens on as its chip, once read;
+ * nothing typed stays.
  */
 export function settled(
     state: MoveState,
@@ -220,19 +231,29 @@ export interface Move {
     listName: string | null;
 }
 
-export function listTarget(list: ListChoice | null): ListTarget {
+function listTarget(list: ListChoice | null): ListTarget {
     if (!list) return { kind: 'open' };
     return list.kind === 'list'
         ? { kind: 'list', id: list.list.id }
         : { kind: 'new', name: list.name };
 }
 
+/** Where a field's chips say a note being written goes, the Inbox too; null without a book. */
+export function chipsPlace({ chip, list }: MoveState): Move | null {
+    if (!chip) return null;
+    return {
+        to: chip.book,
+        list: listTarget(list),
+        name: chip.name,
+        listName: list ? choiceName(list) : null,
+    };
+}
+
 /**
  * Where a field's chips send the subject: into the list chosen, else the one the book opens on.
- * Null without a book, or where the note is already: a note being written for the Inbox, which
- * it is added to; a note sent into its own project's open list (once the lists are read). Its
- * toast names the book; a note being written's, the list chosen too; a note moved within its own
- * project's, the list alone.
+ * Null without a book, or where the note is already: a note written into the Inbox, for there; a
+ * note sent into its own project's open list (once the lists are read). Its toast names the book; a
+ * note being written's, the list chosen too; a note moved within its own project's, the list alone.
  */
 export function moveOf(
     subject: MoveSubject,
@@ -240,17 +261,13 @@ export function moveOf(
     chipNotes: ProjectNotes | undefined,
 ): Move | null {
     const { chip, list } = state;
-    if (!chip || (subject.kind === 'new' && chip.book === INBOX_BOOK)) return null;
+    if (!chip) return null;
     const to = chip.book;
+    if (subject.kind === 'new') return to === INBOX_BOOK ? null : chipsPlace(state);
     const stays = noteHome(subject, to);
     if (list) {
-        const named = choiceName(list);
-        return {
-            to,
-            list: listTarget(list),
-            name: stays ? named : chip.name,
-            listName: subject.kind === 'new' ? named : null,
-        };
+        const name = stays ? choiceName(list) : chip.name;
+        return { to, list: listTarget(list), name, listName: null };
     }
     if (!stays) return { to, list: listTarget(null), name: chip.name, listName: null };
     if (!chipNotes || subject.kind !== 'note') return null;

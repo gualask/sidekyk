@@ -3,8 +3,8 @@ export { ProjectFolderSettingsProvider } from './application/project-folder-sett
 export { useBranches, useSwitchBranch } from './application/queries/branches';
 export { useFoldersHolding, useOpenUrl } from './application/queries/file-reads';
 export {
+    useFolderChangeSubscription,
     useReadFolderAgain,
-    useRepositoryChangeSubscription,
 } from './application/queries/folder-changes';
 export { type FolderFailure, useFolderFailures } from './application/queries/folder-failures';
 export { useFolderKind, useProjectKind } from './application/queries/folder-kind';
@@ -27,6 +27,7 @@ export {
     FOLDER_CHANGED_EVENT,
     type FolderChangedEvent,
     type FolderKind,
+    type FolderSize,
     type MarkdownDocument,
     type RecentCommits,
     type RecentFiles,
@@ -38,7 +39,7 @@ export {
 } from './domain/project-folder.types';
 export { fileTarget } from './domain/targets';
 export { lineCheck } from './domain/text/syntax';
-export { changeMarkOf } from './domain/tree/file-tree';
+export { changeMarks } from './domain/tree/file-tree';
 export { DiskSpace } from './interfaces/DiskSpace';
 export { FOLDER_COLUMNS } from './interfaces/folder-columns';
 export { FolderFacts, ProjectFacts } from './interfaces/ProjectFacts';

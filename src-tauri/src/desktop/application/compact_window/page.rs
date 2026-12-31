@@ -21,7 +21,7 @@ use sidekyk_core::shared::sync::lock;
 const EVENT: &str = "compact-window";
 
 /// How long the page may take to say it painted, before the window turns opaque anyway: it
-/// answers in 35-600 ms (`docs/features/quick-note.md`, Measures), so this is only for a page that
+/// answers in 35-600 ms (`docs/features/compact-window.md`, Measures), so this is only for a page that
 /// broke or hangs, which would leave the window on screen and unseen.
 const PAINT_DEADLINE: Duration = Duration::from_millis(1500);
 

@@ -9,7 +9,7 @@ use crate::shared::error::{user_facing, UserFacingErrorCode};
 impl ProjectList {
     /// A stored list made consistent: no project twice, and a project on screen that is one of
     /// them, or none (the Inbox's row), so a file edited by hand cannot name one that is gone.
-    pub fn normalized(mut self) -> Self {
+    pub(in crate::projects) fn normalized(mut self) -> Self {
         let mut seen = std::collections::HashSet::new();
         self.projects.retain(|p| seen.insert(p.id.clone()));
         if self.active().is_none() {
@@ -179,7 +179,7 @@ impl ProjectList {
         Ok(())
     }
 
-    /// Forgets a project; its repository is left as it is. When it was on screen, the one after
+    /// Forgets a project; its folders are left as they are. When it was on screen, the one after
     /// it takes its place, or the one before it when it was the last, or the Inbox's row.
     pub fn remove(&mut self, id: &str) -> anyhow::Result<()> {
         let index = self.index_of(id)?;
@@ -225,13 +225,17 @@ pub(super) mod tests {
     pub(crate) const CASE: NameCase = NameCase::Kept;
     use crate::shared::error::user_facing_code;
 
-    /// A project stored before ids, so its id is its root: `/a`.
+    /// A project the tests know by its root, `/a`: its id. Its folder has another, `folder /a`.
     pub(crate) fn project(root: &str) -> Project {
-        Project::stored_before_ids(
-            root.trim_start_matches('/').into(),
-            Location::Local { root: root.into() },
-            AvatarColor::FIRST,
-        )
+        Project {
+            id: root.into(),
+            name: root.trim_start_matches('/').into(),
+            folders: vec![ProjectFolder {
+                id: format!("folder {root}"),
+                location: Location::Local { root: root.into() },
+            }],
+            avatar: Avatar::of_color(AvatarColor::FIRST),
+        }
     }
 
     pub(crate) fn list(roots: &[&str], active: Option<&str>) -> ProjectList {
@@ -340,12 +344,15 @@ pub(super) mod tests {
     #[test]
     fn a_folder_of_a_project_is_found_by_its_id_only_in_the_list() {
         let projects = list(&["/a", "/b"], Some("/a"));
-        let (project, folder) = projects.folder("/b").unwrap();
+        let (project, folder) = projects.folder("folder /b").unwrap();
         assert_eq!((project.id.as_str(), folder.location.root()), ("/b", "/b"));
-        assert_eq!(
-            code(projects.folder("/c").unwrap_err()),
-            Some("project_not_found")
-        );
+        // a project's id names no folder
+        for other in ["folder /c", "/b"] {
+            assert_eq!(
+                code(projects.folder(other).unwrap_err()),
+                Some("project_not_found")
+            );
+        }
     }
 
     #[test]
@@ -379,7 +386,7 @@ pub(super) mod tests {
             .iter()
             .map(|f| f.id.as_str())
             .collect();
-        assert_eq!(folders, ["/api", "/web"]);
+        assert_eq!(folders, ["folder /api", "folder /web"]);
         assert_eq!(projects.active.as_deref(), Some("/api"));
         assert!(projects.merge("/api", "/api", CASE).is_err());
         assert!(projects.merge("/api", "/gone", CASE).is_err());

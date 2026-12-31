@@ -9,7 +9,8 @@ import {
     SHORTCUT_ACTIONS,
     SHORTCUT_SETTING,
 } from '@/modules/settings';
-import { failure, type Scenario } from './scenario';
+import { failure } from './failure';
+import type { Scenario } from './scenario';
 
 /** Shortcuts macOS keeps on by default: registered, but macOS gets them first. */
 const MACOS_SHORTCUTS = ['Super+Space', 'Alt+Super+Space', 'Control+Super+Space'];

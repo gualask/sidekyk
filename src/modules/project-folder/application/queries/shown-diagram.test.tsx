@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@/shared/testing/render-hook';
 import type { Diagram, DiagramColors, DiagramRequest } from '../../domain/project-folder.types';
-import { repositoryWrapper } from '../testing';
+import { projectFolderWrapper } from '../testing';
 import { useShownDiagram } from './file-reads';
 
 const COLORS = { dark: true, series: ['#6366f1'] } as DiagramColors;
@@ -15,7 +15,7 @@ function diagramPort() {
     const renderDiagram = vi.fn(async ({ source }: DiagramRequest) =>
         source.endsWith('B') ? DRAWN : INVALID,
     );
-    const wrapper = repositoryWrapper({ renderDiagram });
+    const wrapper = projectFolderWrapper({ renderDiagram });
     return { renderDiagram, wrapper };
 }
 

@@ -1,9 +1,16 @@
 import { IconPlus } from '@tabler/icons-react';
-import { useEffect, useEffectEvent, useRef, useState, type WheelEvent } from 'react';
+import {
+    type RefObject,
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+    type WheelEvent,
+} from 'react';
 import { useTranslation } from '@/shared/i18n';
 import type { NoteActions } from '../../application/note-actions/note-actions';
-import { openCounts } from '../../domain/notes';
 import type { NoteList, ProjectNotes } from '../../domain/notes.types';
+import { openCounts } from '../../domain/status';
 import { AllLists } from './AllLists';
 import { CHIP, CHIP_LOOK } from './chip-style';
 import { ListChip } from './ListChip';
@@ -11,22 +18,19 @@ import { NameField } from './NameField';
 import { useHiddenEnds } from './use-hidden-ends';
 
 /**
- * A project's lists as chips under the notes' header, each with its open notes counted, on one
- * row: a click opens one, a double click renames it in place, the open one's ⋯ also moves it to
- * another project or deletes it with its notes (the last list only renames). Lists past the row's
- * width scroll sideways (the wheel too), an end hiding some fades, and ⌄ lists them all; the list
- * opened comes into view. `+` last names a new list in place, which opens for its first note.
+ * A project's lists as chips in the notes' header, each with its open notes counted, on one row: a
+ * click opens one, a double click renames it in place, the open one's ⋯ also moves it to another
+ * project or deletes it with its notes (the last list only renames). Lists past the row's width
+ * scroll sideways (the wheel too), an end hiding some fades, and ⌄ lists them all; the list opened
+ * comes into view. `+` last names a new list in place, which opens.
  */
 export function ListChips({
     notes,
     actions,
-    onOpen,
     onMove,
 }: {
     notes: ProjectNotes;
     actions: NoteActions;
-    /** A list was opened, or made (`write`: its field takes the focus, for its first note). */
-    onOpen: (list: string, write: boolean) => void;
     /** Opens the Move dialog for a list. */
     onMove: (list: NoteList) => void;
 }) {
@@ -37,28 +41,17 @@ export function ListChips({
     const strip = useRef<HTMLDivElement>(null);
     const row = useRef<HTMLDivElement>(null);
     const hidden = useHiddenEnds(strip, row);
-    // the list opened, here or elsewhere, comes into view, clear of the fade
-    const reveal = useEffectEvent((_list: string) => {
-        strip.current
-            ?.querySelector('[data-open]')
-            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
-    useEffect(() => reveal(notes.openList), [notes.openList]);
+    useOpenInView(strip, notes.openList);
     const open = (list: string) => {
         if (list !== notes.openList) actions.openList(list);
-        onOpen(list, false);
     };
-    /** A list named: made, then opened for its first note. */
     const add = (name: string | null) => {
         setNaming(null);
-        if (!name) return;
-        void actions.addList(name).then((list) => {
-            if (list) onOpen(list.id, true);
-        });
+        if (name) void actions.addList(name);
     };
 
     return (
-        <nav className="flex items-center gap-1.5 px-4 pb-1" aria-label={t('notes.lists')}>
+        <nav className="flex items-center gap-1.5" aria-label={t('notes.lists')}>
             <div className="relative flex min-w-0">
                 {/* room for a chip's focus ring, which the scrolling would cut */}
                 <div
@@ -120,6 +113,16 @@ export function ListChips({
             )}
         </nav>
     );
+}
+
+/** The list opened, here or elsewhere, comes into view in the row, clear of the fade. */
+function useOpenInView(strip: RefObject<HTMLElement | null>, openList: string) {
+    const reveal = useEffectEvent((_list: string) => {
+        strip.current
+            ?.querySelector('[data-open]')
+            ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    useEffect(() => reveal(openList), [openList]);
 }
 
 /** A wheel turned over the row scrolls it sideways. */

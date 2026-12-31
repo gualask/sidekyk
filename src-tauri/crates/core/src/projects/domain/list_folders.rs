@@ -277,7 +277,9 @@ mod tests {
     fn a_project_found_elsewhere_keeps_its_id_name_and_place() {
         let mut projects = list(&["/a", "/b"], Some("/a"));
         assert_eq!(
-            projects.relocate("/a", found("/moved"), CASE).unwrap(),
+            projects
+                .relocate("folder /a", found("/moved"), CASE)
+                .unwrap(),
             None
         );
         assert_eq!(roots(&projects), ["/moved", "/b"]);
@@ -289,10 +291,13 @@ mod tests {
     #[test]
     fn a_folder_of_another_project_is_not_taken() {
         let mut projects = list(&["/a", "/b"], Some("/a"));
-        let other = projects.relocate("/a", found("/b"), CASE).unwrap();
+        let other = projects.relocate("folder /a", found("/b"), CASE).unwrap();
         assert_eq!(other.map(|p| p.id), Some("/b".into()));
         assert_eq!(projects, list(&["/a", "/b"], Some("/a")));
-        assert_eq!(projects.relocate("/a", found("/a"), CASE).unwrap(), None);
+        assert_eq!(
+            projects.relocate("folder /a", found("/a"), CASE).unwrap(),
+            None
+        );
         assert!(projects.relocate("/gone", found("/c"), CASE).is_err());
     }
 

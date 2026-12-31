@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectInfo } from '@/shared/projects/project-info';
 import {
+    chipsPlace,
     completed,
     entered,
     initialMove,
@@ -15,7 +16,8 @@ import {
     typed,
     withoutChip,
 } from './destination';
-import { INBOX_BOOK, type Note, type ProjectNotes } from './notes.types';
+import { INBOX_BOOK, type ProjectNotes } from './notes.types';
+import { testNote } from './testing';
 
 const avatar = { color: 1, letters: null };
 const projects: ProjectInfo[] = [
@@ -34,15 +36,7 @@ const projects: ProjectInfo[] = [
     },
 ];
 
-const note: Note = {
-    id: 'n',
-    list: 'todo',
-    position: 0,
-    text: 'buy bulbs',
-    edited: 0,
-    done: null,
-    images: [],
-};
+const note = testNote('n', { list: 'todo', text: 'buy bulbs' });
 
 const casaNotes: ProjectNotes = {
     lists: [
@@ -57,7 +51,7 @@ const inboxNote: MoveSubject = { kind: 'note', book: INBOX_BOOK, note };
 const casaNote: MoveSubject = { kind: 'note', book: 'casa', note };
 const casaList: MoveSubject = { kind: 'list', book: 'casa', list: casaNotes.lists[1] };
 
-const newNote: MoveSubject = { kind: 'new', book: INBOX_BOOK };
+const newNote: MoveSubject = { kind: 'new', book: INBOX_BOOK, list: null };
 
 const books = (subject: MoveSubject) => moveBooks(subject, projects, 'Inbox');
 /** A book as a suggestion. */
@@ -89,20 +83,25 @@ describe('the books to send to', () => {
 
 describe('the chips', () => {
     it("start as the own project for a project note, a new one's book, none otherwise", () => {
-        expect(initialMove(casaNote, books(casaNote)).chip).toEqual(chip(casaNote, 1));
-        expect(initialMove(newNote, books(newNote)).chip).toEqual(chip(newNote, 0));
-        expect(initialMove(inboxNote, books(inboxNote)).chip).toBeNull();
-        expect(initialMove(casaList, books(casaList)).chip).toBeNull();
+        expect(initialMove(casaNote, books(casaNote), undefined).chip).toEqual(chip(casaNote, 1));
+        expect(initialMove(newNote, books(newNote), undefined).chip).toEqual(chip(newNote, 0));
+        expect(initialMove(inboxNote, books(inboxNote), undefined).chip).toBeNull();
+        expect(initialMove(casaList, books(casaList), undefined).chip).toBeNull();
     });
 
-    it('start a new note for a project on the project, its list once read', () => {
-        const forCasa: MoveSubject = { kind: 'new', book: 'casa' };
-        const start = initialMove(forCasa, books(forCasa));
-        expect(start).toEqual({ chip: chip(forCasa, 1), list: null, query: '' });
-        expect(settled(start, start, casaNotes).list).toEqual({
-            kind: 'list',
-            list: casaNotes.lists[0],
-        });
+    it('start a new note for a project on it, then on its list or the open one, once read', () => {
+        const forCasa = (list: string | null): MoveSubject => ({ kind: 'new', book: 'casa', list });
+        const all = books(newNote);
+        const start = (list: string | null, notes?: ProjectNotes) =>
+            initialMove(forCasa(list), all, notes);
+        const [open, other] = casaNotes.lists;
+        expect(start(other.id)).toEqual({ chip: all[1], list: null, query: '' });
+        expect(start(null, casaNotes).list).toEqual({ kind: 'list', list: open });
+        expect(start(other.id, casaNotes).list).toEqual({ kind: 'list', list: other });
+        // deleted meanwhile
+        expect(start('gone', casaNotes).list).toEqual({ kind: 'list', list: open });
+        const forGone: MoveSubject = { kind: 'new', book: 'gone', list: null };
+        expect(initialMove(forGone, all, undefined).chip).toBeNull();
     });
 
     it('come from Tab on a book, then a list, for a note only', () => {
@@ -151,7 +150,7 @@ describe('the chips', () => {
     });
 
     it('left half chosen go back, or take the list a project opens on', () => {
-        const before = initialMove(newNote, books(newNote));
+        const before = initialMove(newNote, books(newNote), undefined);
         expect(settled({ ...empty, query: 'sh' }, before, undefined)).toBe(before);
         const casa = chip(newNote, 1);
         expect(settled({ chip: casa, list: null, query: 'x' }, before, casaNotes)).toEqual({
@@ -191,7 +190,7 @@ describe('the suggestions', () => {
 
     it("are a project's lists with its chip, the note's own list aside", () => {
         const all = books(casaNote);
-        const state = initialMove(casaNote, all);
+        const state = initialMove(casaNote, all, undefined);
         const step = moveStep(casaNote, state, all, casaNotes);
         expect(moveRows(step, '', [])).toEqual([{ kind: 'list', list: casaNotes.lists[1] }]);
         expect(moveRows(step, 'Pantry', []).at(-1)).toEqual({ kind: 'newList', name: 'Pantry' });
@@ -227,8 +226,27 @@ describe('where the chips send', () => {
             listName: 'Spesa',
         });
         // added to the Inbox, it is there already
-        expect(moveOf(newNote, initialMove(newNote, books(newNote)), undefined)).toBeNull();
+        expect(
+            moveOf(newNote, initialMove(newNote, books(newNote), undefined), undefined),
+        ).toBeNull();
         expect(moveOf(newNote, empty, undefined)).toBeNull();
+    });
+
+    it('a note added where they say: the Inbox too, a list to make by its name', () => {
+        expect(chipsPlace(initialMove(newNote, books(newNote), undefined))).toEqual({
+            to: INBOX_BOOK,
+            list: open,
+            name: 'Inbox',
+            listName: null,
+        });
+        const list = { kind: 'newList', name: 'Later' } as const;
+        expect(chipsPlace({ chip: chip(newNote, 2), list, query: '' })).toEqual({
+            to: 'shop',
+            list: { kind: 'new', name: 'Later' },
+            name: 'shop',
+            listName: 'Later',
+        });
+        expect(chipsPlace({ ...empty, query: 'sh' })).toBeNull();
     });
 });
 
@@ -255,7 +273,7 @@ describe('↵ in the Move dialog', () => {
     });
 
     it('moves into a list of the chip, or a new one, naming the list within the own project', () => {
-        const state = initialMove(casaNote, books(casaNote));
+        const state = initialMove(casaNote, books(casaNote), undefined);
         const list = casaNotes.lists[1];
         expect(entered(casaNote, state, { kind: 'list', list }, casaNotes)).toEqual({
             kind: 'move',
@@ -284,7 +302,7 @@ describe('↵ in the Move dialog', () => {
             kind: 'move',
             move: { to: INBOX_BOOK, list: open, name: 'Inbox', listName: null },
         });
-        const own = initialMove(casaNote, books(casaNote));
+        const own = initialMove(casaNote, books(casaNote), undefined);
         expect(entered(casaNote, own, null, casaNotes)).toBeNull();
         const elsewhere = { ...casaNotes, openList: 'spesa' };
         expect(entered(casaNote, own, null, elsewhere)).toEqual({

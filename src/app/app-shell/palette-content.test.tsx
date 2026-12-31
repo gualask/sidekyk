@@ -46,7 +46,7 @@ async function paletteAt(level: ZoomLevel, hasFiles = true) {
     const { result } = renderHook(
         () => {
             const list = useProjects().data;
-            const { openProject } = useOpening({ entry, nav, openNoteBox: vi.fn() });
+            const { openProject } = useOpening({ entry, nav, openNewNote: vi.fn() });
             const palette = usePaletteContent({
                 open: false,
                 list,

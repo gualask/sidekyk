@@ -8,6 +8,7 @@ import { PickerField } from '@/shared/ui/PickerDialog';
 import {
     choiceName,
     completed,
+    goesToInbox,
     type MoveRow,
     type MoveState,
     type MoveSubject,
@@ -24,12 +25,13 @@ import type { Destination } from './use-destination';
 type FieldKeyEvent = Parameters<NonNullable<ComponentProps<typeof PickerField>['onKeyDown']>>[0];
 
 /**
- * The field that chooses where something goes, as Move and a note's box have it: the chips
+ * The field that chooses where something goes, as Move and a new note have it: the chips
  * (the book, then its list) before what is typed, suggestions ranked as the palette ranks names.
- * `Tab` makes the suggestion chosen a chip; Backspace on the empty field takes the last chip
- * away, as × does; typing over a chip that ends the way (a list, the Inbox) chooses again in its
- * place; `↵` calls `onEnter` with the suggestion chosen, if any. The suggestions show under the
- * field, always (a dialog), or in a popup by it while `popup` says (a note's box).
+ * `Tab` makes the suggestion chosen a chip, and with none leaves the field; Backspace on the empty
+ * field takes the last chip away, as × does; typing over a chip that ends the way (a list, the
+ * Inbox) chooses again in its place; `↵` calls `onEnter` with the suggestion chosen, if any. The
+ * suggestions show under the field, always (a dialog), or in a popup by it while `popup` says (a
+ * compact bar).
  */
 export function DestinationField({
     destination,
@@ -103,8 +105,10 @@ function fieldKey(
     const { subject, state, setState } = destination;
     if (hasModifier(event)) return;
     if (event.key === 'Tab' && !event.shiftKey) {
+        const next = completed(subject, state, destination.highlighted);
+        if (next === state) return;
         event.preventDefault();
-        setState(completed(subject, state, destination.highlighted));
+        setState(next);
     } else if (event.key === 'Backspace') {
         const next = withoutChip(state);
         if (next) {
@@ -117,7 +121,7 @@ function fieldKey(
         event.preventBaseUIHandler();
         onEnter(destination.highlighted);
     } else if (event.key === 'Escape' && onEscape) {
-        // the field's alone: a dialog around it (the `⌘N` box) stays open
+        // the field's alone: a dialog around it (a new card's box) stays open
         event.preventDefault();
         event.preventBaseUIHandler();
         event.stopPropagation();
@@ -159,16 +163,19 @@ function Chips({
     );
 }
 
-/** A choice made, as a chip; × takes it away. Out of the Tab order: Tab completes. */
+/**
+ * A choice made, as a chip, its name cut short where the field has no more room; × takes it away.
+ * Out of the Tab order: Tab completes.
+ */
 function Chip({ name, onRemove }: { name: string; onRemove: () => void }) {
     const { t } = useTranslation();
     return (
-        <span className="chip shrink-0 gap-0.5 pr-0.5">
+        <span className="chip min-w-0 gap-0.5 pr-0.5" title={name}>
             <span className="max-w-[180px] truncate">{name}</span>
             <button
                 type="button"
                 tabIndex={-1}
-                className="btn-icon h-5 w-5"
+                className="btn-icon h-5 w-5 shrink-0"
                 aria-label={t('notes.moveUnchip', { name })}
                 // the field keeps the focus
                 onMouseDown={(event) => event.preventDefault()}
@@ -192,11 +199,7 @@ function placeholder(
 ): string | undefined {
     const { chip } = state;
     if (state.list) return undefined;
-    const books = t(
-        subject.kind === 'list' || (subject.kind === 'note' && subject.book === INBOX_BOOK)
-            ? 'notes.moveToProject'
-            : 'notes.moveToBook',
-    );
+    const books = t(goesToInbox(subject) ? 'notes.moveToBook' : 'notes.moveToProject');
     if (!chip) return books;
     if (chip.book === INBOX_BOOK) {
         // a note being written is there already: typing chooses another

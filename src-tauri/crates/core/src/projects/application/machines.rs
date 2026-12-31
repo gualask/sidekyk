@@ -163,9 +163,8 @@ impl Machines {
             .collect())
     }
 
-    /// Watches `followed`, the folder on screen, as its repository, where it is; every other reader
-    /// first watches nothing, so a helper left idle closes in time. A project without folder
-    /// watches none.
+    /// Watches `followed`, the folder on screen, where it is; every other reader first watches
+    /// nothing, so a helper left idle closes in time. A project without folder watches none.
     pub fn watch(&self, followed: Option<(&Location, FolderInfo)>, on_change: OnChange) {
         for machine in self.readers() {
             if !followed
@@ -308,7 +307,7 @@ mod tests {
 
         let folder = &shop.folders[0];
         machines.watch(
-            Some((&folder.location, folder.repository(&shop))),
+            Some((&folder.location, folder.info(&shop))),
             Box::new(|_| {}),
         );
         assert_eq!(*lock(&local.watched), [None, Some("/shop".into())]);

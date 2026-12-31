@@ -7,6 +7,7 @@ import {
     IconPencil,
     IconTrash,
 } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { withKeys } from '@/shared/platform/keys';
 import { ProjectAvatar } from '@/shared/projects/ProjectAvatar';
@@ -23,49 +24,63 @@ export interface ProjectActions {
     remove: () => void;
 }
 
-/**
- * Over the notes at all projects: a project's avatar and name, "Open" into its panel and its ⋯
- * (edit, export the notes, remove); for the Inbox (`project` null) its title and what it is for.
- */
-export function PaneHead({
-    project,
-    actions,
-}: {
-    project: ProjectInfo | null;
-    actions: ProjectActions;
-}) {
+/** Over the Inbox's notes: its title and what it is for. */
+export function InboxHead() {
     const { t } = useTranslation();
-    if (!project) {
-        return (
-            <header className="flex min-h-9 items-center gap-2.5 px-4 pt-3.5 pb-2">
-                <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-md bg-ui-surface-raised text-ui-text-secondary">
-                    <IconInbox size={15} />
-                </span>
-                <h2 className="shrink-0 text-[17px] font-bold">{t('inbox.title')}</h2>
-                <p className="min-w-0 truncate text-xs text-ui-text-muted">{t('inbox.what')}</p>
-            </header>
-        );
-    }
     return (
         <header className="flex min-h-9 items-center gap-2.5 px-4 pt-3.5 pb-2">
-            <ProjectAvatar
-                project={project}
-                className="h-[26px] w-[26px] rounded-md text-[11.5px]"
-            />
-            <h2 className="mr-auto min-w-0 truncate text-[17px] font-bold">{project.name}</h2>
-            {actions.open ? (
-                <button
-                    type="button"
-                    className="btn-ghost-sm"
-                    title={withKeys(t('common.open'), 'Enter')}
-                    onClick={actions.open}
-                >
-                    {t('common.open')}
-                    <IconChevronRight size={14} />
-                </button>
-            ) : null}
-            <ProjectMenu project={project} actions={actions} />
+            <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-md bg-ui-surface-raised text-ui-text-secondary">
+                <IconInbox size={15} />
+            </span>
+            <h2 className="shrink-0 text-[17px] font-bold">{t('inbox.title')}</h2>
+            <p className="min-w-0 truncate text-xs text-ui-text-muted">{t('inbox.what')}</p>
         </header>
+    );
+}
+
+/**
+ * Over a project's notes at all projects: its avatar and name, its lists (`children`), "Open" into
+ * its panel and its ⋯ (edit, export the notes, remove). A long name gives way to the lists; in a
+ * narrow pane they go under it, on a row of their own.
+ */
+export function ProjectHead({
+    project,
+    actions,
+    children,
+}: {
+    project: ProjectInfo;
+    actions: ProjectActions;
+    children: ReactNode;
+}) {
+    const { t } = useTranslation();
+    return (
+        // the pane's width decides, not the window's: the projects' column has a part of that
+        <div className="@container">
+            <header className="flex min-h-9 items-center gap-x-2.5 gap-y-2 px-4 pt-3.5 pb-2 @max-[640px]:flex-wrap">
+                <ProjectAvatar
+                    project={project}
+                    className="h-[26px] w-[26px] rounded-md text-[11.5px]"
+                />
+                <h2 className="mr-1.5 min-w-0 truncate text-[17px] font-bold @max-[640px]:mr-auto @max-[640px]:flex-1">
+                    {project.name}
+                </h2>
+                <div className="min-w-0 flex-[1_0_260px] @max-[640px]:order-1 @max-[640px]:basis-full">
+                    {children}
+                </div>
+                {actions.open ? (
+                    <button
+                        type="button"
+                        className="btn-ghost-sm shrink-0"
+                        title={withKeys(t('common.open'), 'Enter')}
+                        onClick={actions.open}
+                    >
+                        {t('common.open')}
+                        <IconChevronRight size={14} />
+                    </button>
+                ) : null}
+                <ProjectMenu project={project} actions={actions} />
+            </header>
+        </div>
     );
 }
 

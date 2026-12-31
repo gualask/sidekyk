@@ -10,28 +10,24 @@ import {
     INBOX_BOOK,
     type Note,
     type NoteImage,
+    type NoteStatus,
     type ProjectNotes,
 } from '../../domain/notes.types';
+import { testNote } from '../../domain/testing';
 import { type NotesPort, NotesProvider } from '../notes.port';
 import { notesKey } from '../notes.queries';
-import type { PendingImages } from '../pending-images';
+import { droppedImages } from '../pending-images';
 import { useNoteActions } from './note-actions';
 
 /** A note just written into the Inbox. */
-const WRITTEN: Note = {
-    id: 'n1',
-    list: 'inbox',
-    position: 0,
-    text: 'buy bulbs',
-    edited: 0,
-    done: null,
-    images: [],
-};
+const WRITTEN = testNote('n1', { list: 'inbox', text: 'buy bulbs' });
 
 /** The same note where it went: another book gives it another id. */
 const THERE: Note = { ...WRITTEN, id: 'n9', list: 'general' };
 
 const TO_SHOP: Move = { to: 'shop', list: { kind: 'open' }, name: 'shop', listName: 'General' };
+
+const INTO_INBOX = { kind: 'list', id: 'inbox' } as const;
 
 /** The Inbox's actions over a backend that takes them all, and the toasts shown. */
 function inboxActions(note = WRITTEN) {
@@ -46,16 +42,21 @@ function inboxActions(note = WRITTEN) {
             text,
         })),
         restoreNote: vi.fn(async (_book: string, restored: Note) => restored),
+        addList: vi.fn(async (_book: string, name: string) => ({ id: 'later', name })),
         addNote: vi.fn(async (_book: string, list: string, text: string) => ({
             ...note,
             id: 'n2',
             list,
             text,
         })),
-        setNoteDone: vi.fn(async (_book: string, _id: string, done: boolean) => ({
-            ...note,
-            done: done ? 1 : null,
-        })),
+        setNoteStatus: vi.fn(
+            async (_book: string, id: string, status: NoteStatus, since: number | null) => ({
+                ...note,
+                id,
+                status,
+                since: since ?? 9,
+            }),
+        ),
     };
     const toasts: ToastRequest[] = [];
     const client = new QueryClient();
@@ -76,19 +77,11 @@ function inboxActions(note = WRITTEN) {
     return { actions: () => result.current, port, toasts, shown };
 }
 
-describe('a note written, then moved where it goes', () => {
-    it('from the ⌘N box: its toast names the list, and Undo leaves no note anywhere', async () => {
+describe('a note moved', () => {
+    it('just written, for there: its toast names the list, Undo puts it back into the Inbox', async () => {
         const { actions, port, toasts } = inboxActions();
-        await actions().moveNote(WRITTEN, TO_SHOP, { added: 'away' });
+        await actions().moveNote(WRITTEN, TO_SHOP, { added: true });
         expect(toasts.map((toast) => toast.title)).toEqual(['Added to shop, General']);
-        toasts[0].action?.run();
-        await vi.waitFor(() => expect(port.deleteNote).toHaveBeenCalledWith('shop', 'n9'));
-        expect(port.unmoveNote).not.toHaveBeenCalled();
-    });
-
-    it('from the quick note: Undo puts it back into the Inbox', async () => {
-        const { actions, port, toasts } = inboxActions();
-        await actions().moveNote(WRITTEN, TO_SHOP, { added: 'back' });
         toasts[0].action?.run();
         await vi.waitFor(() =>
             expect(port.unmoveNote).toHaveBeenCalledWith('shop', WRITTEN, INBOX_BOOK),
@@ -96,7 +89,7 @@ describe('a note written, then moved where it goes', () => {
         expect(port.deleteNote).not.toHaveBeenCalled();
     });
 
-    it('moved by Move: its toast names where, and no list', async () => {
+    it('by Move: its toast names where, and no list', async () => {
         const { actions, toasts } = inboxActions();
         await actions().moveNote(WRITTEN, { ...TO_SHOP, listName: null });
         expect(toasts.map((toast) => toast.title)).toEqual(['Moved to shop']);
@@ -127,17 +120,38 @@ describe('an image taken out of a note', () => {
     });
 });
 
-describe('a note done or deleted', () => {
-    it('says so with Undo, which opens it again; opened again, nothing is said', async () => {
-        const { actions, port, toasts, shown } = inboxActions();
-        await actions().setDone(WRITTEN, true);
+describe('a note given a status', () => {
+    it('says so with Undo, which gives back its status and when it began', async () => {
+        const started: Note = { ...WRITTEN, status: 'in_progress', since: 5 };
+        const { actions, port, toasts, shown } = inboxActions(started);
+        await actions().setStatus(started, 'done');
         expect(toasts.map((toast) => toast.title)).toEqual(['Done']);
+        expect(shown()).toEqual([{ ...started, status: 'done', since: 9 }]);
         toasts[0].action?.run();
-        await vi.waitFor(() => expect(shown()[0].done).toBeNull());
-        expect(port.setNoteDone).toHaveBeenLastCalledWith(INBOX_BOOK, 'n1', false);
+        await vi.waitFor(() => expect(port.setNoteStatus).toHaveBeenCalledTimes(2));
+        expect(port.setNoteStatus).toHaveBeenLastCalledWith(INBOX_BOOK, 'n1', 'in_progress', 5);
+        expect(shown()).toEqual([started]);
         expect(toasts).toHaveLength(1);
     });
 
+    it('opened again, is to do from now, and nothing is said', async () => {
+        const done: Note = { ...WRITTEN, status: 'done', since: 5 };
+        const { actions, toasts, shown } = inboxActions(done);
+        await actions().setStatus(done, 'todo');
+        expect(shown()).toEqual([{ ...done, status: 'todo', since: 9 }]);
+        expect(toasts).toEqual([]);
+    });
+
+    it('keeps when its status began if it is given the same again', async () => {
+        const started: Note = { ...WRITTEN, status: 'in_progress', since: 5 };
+        const { actions, port, shown } = inboxActions(started);
+        await actions().setStatus(started, 'in_progress');
+        expect(port.setNoteStatus).not.toHaveBeenCalled();
+        expect(shown()).toEqual([started]);
+    });
+});
+
+describe('a note deleted or just added', () => {
     it('leaves at once, and Undo brings it back as it was', async () => {
         const { actions, toasts, shown } = inboxActions();
         const removed = actions().remove(WRITTEN);
@@ -150,7 +164,8 @@ describe('a note done or deleted', () => {
 
     it('just added, is taken away by Undo for good', async () => {
         const { actions, port, toasts, shown } = inboxActions();
-        actions().toldAdded(WRITTEN, 'Inbox');
+        const place = { to: INBOX_BOOK, list: { kind: 'open' }, name: 'Inbox', listName: null };
+        actions().toldAdded(WRITTEN, place as Move);
         toasts[0].action?.run();
         await vi.waitFor(() => expect(port.deleteNote).toHaveBeenCalledWith(INBOX_BOOK, 'n1'));
         expect(shown()).toEqual([]);
@@ -158,17 +173,39 @@ describe('a note done or deleted', () => {
     });
 });
 
+describe('a note added', () => {
+    it('to a list made for it, takes its status before its images', async () => {
+        const { actions, port, shown } = inboxActions();
+        const add = vi.fn(async () => ({ ...WRITTEN, id: 'n2', status: 'question' as const }));
+        const { note, left } = await actions().addNote({
+            list: { kind: 'new', name: 'Later' },
+            text: 'bulbs',
+            status: 'question',
+            images: [droppedImages({ names: ['a.png'], add })],
+        });
+        expect(port.addList).toHaveBeenCalledWith(INBOX_BOOK, 'Later');
+        expect(port.addNote).toHaveBeenCalledWith(INBOX_BOOK, 'later', 'bulbs');
+        expect(port.setNoteStatus).toHaveBeenCalledWith(INBOX_BOOK, 'n2', 'question', null);
+        expect(port.setNoteStatus).toHaveBeenCalledBefore(add);
+        expect([note?.id, left]).toEqual(['n2', []]);
+        expect(shown().map(({ id, status }) => [id, status])).toEqual([
+            ['n1', 'todo'],
+            ['n2', 'question'],
+        ]);
+    });
+});
+
 describe('a note added with images', () => {
     /** Images waiting, and what they were added to; `fails` refuses them. */
-    const pending = (name: string, asked: ImageTarget[], fails = false): PendingImages => ({
-        names: [name],
-        previews: [],
-        add: async (target) => {
-            asked.push(target);
-            if (fails) throw new Error('not an image');
-            return { ...WRITTEN, id: target.kind === 'note' ? target.id : 'n3' };
-        },
-    });
+    const pending = (name: string, asked: ImageTarget[], fails = false) =>
+        droppedImages({
+            names: [name],
+            add: async (_book, target) => {
+                asked.push(target);
+                if (fails) throw new Error('not an image');
+                return { ...WRITTEN, id: target.kind === 'note' ? target.id : 'n3' };
+            },
+        });
 
     it('goes in with its text, then each image; one refused stays, with those after it', async () => {
         const { actions, toasts } = inboxActions();
@@ -176,7 +213,8 @@ describe('a note added with images', () => {
         const refused = pending('b.pdf', asked, true);
         const after = pending('c.png', asked);
         const images = [pending('a.png', asked), refused, after];
-        const { note, left } = await actions().addWithImages('inbox', 'bulbs', images);
+        const into = { list: INTO_INBOX, status: 'todo' } as const;
+        const { note, left } = await actions().addNote({ ...into, text: 'bulbs', images });
         expect([note?.id, left]).toEqual(['n2', [refused, after]]);
         expect(asked).toEqual([
             { kind: 'note', id: 'n2' },
@@ -189,7 +227,8 @@ describe('a note added with images', () => {
         const { actions, port } = inboxActions();
         const asked: ImageTarget[] = [];
         const images = [pending('a.png', asked), pending('b.png', asked)];
-        const { note, left } = await actions().addWithImages('inbox', ' ', images);
+        const into = { list: INTO_INBOX, status: 'todo' } as const;
+        const { note, left } = await actions().addNote({ ...into, text: ' ', images });
         expect([note?.id, left]).toEqual(['n3', []]);
         expect(asked).toEqual([
             { kind: 'new', list: 'inbox' },

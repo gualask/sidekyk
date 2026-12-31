@@ -21,7 +21,7 @@ export interface ProjectsPort {
     editProject(projectId: string, name: string, avatar: ProjectAvatar): Promise<ProjectList>;
     /** Puts a project on screen, or none (null): the Inbox's row selected. */
     activateProject(projectId: string | null): Promise<ProjectList>;
-    /** Forgets a project and deletes its notes; its repository is left as it is. */
+    /** Forgets a project and deletes its notes; its folders are left as they are. */
     removeProject(projectId: string): Promise<ProjectList>;
     /**
      * Asks for the folder a moved folder of a project is in now, and the project follows it there,

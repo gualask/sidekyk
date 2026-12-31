@@ -1,13 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 
-import {
-    PROJECTS_CHANGED_EVENT,
-    type ProjectsChangedEvent,
-    type ProjectsPort,
-} from '@/modules/projects';
+import { PROJECTS_CHANGED_EVENT, type ProjectsPort } from '@/modules/projects';
 import { onTauriEvent } from './events';
 
-/** Native projects adapter: commands in `src-tauri/src/projects/interfaces/`. */
+/** Native projects adapter; where each command is: `src-tauri/src/bootstrap/commands.rs`. */
 export const tauriProjects: ProjectsPort = {
     getProjects: () => invoke('get_projects'),
     takeOpened: () => invoke('take_opened'),
@@ -23,5 +19,5 @@ export const tauriProjects: ProjectsPort = {
         invoke('remove_project_folder', { projectId, folderId }),
     mergeProjects: (into, from) => invoke('merge_projects', { into, from }),
     onProjectsChanged: (listener) =>
-        onTauriEvent<ProjectsChangedEvent>(PROJECTS_CHANGED_EVENT, () => listener(), listener),
+        onTauriEvent(PROJECTS_CHANGED_EVENT, () => listener(), listener),
 };

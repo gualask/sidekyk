@@ -27,17 +27,17 @@ export function useReadFolderAgain(): (folderId: string) => void {
     );
 }
 
+/** Keeps what is shown of the folders as they are on disk, while the window shows and as it does. */
+export function useFolderChangeSubscription() {
+    useReadsOnChange();
+    useReadsOnShow();
+}
+
 /**
- * Refetches what is shown of a repository whenever the backend reports a change on disk in it. A
+ * Refetches what is shown of a folder whenever the backend reports a change on disk in it. A
  * summary that comes with the snapshot is not fetched: its snapshot refetches and brings it.
- *
- * While the window is minimized, hidden or covered, the backend reports nothing and no git runs.
- * When it shows again, what is on screen is read again if the watcher saw its folder change
- * meanwhile, or if it is older than 30 s: the other folders are not watched, and the watcher
- * cannot see everything (a repository on a network drive). Shown again within 30 s with nothing
- * changed, as when switching back and forth with the agent's terminal, nothing runs.
  */
-export function useRepositoryChangeSubscription() {
+function useReadsOnChange() {
     const port = useProjectFolderPort();
     const queryClient = useQueryClient();
     useEffect(
@@ -59,6 +59,18 @@ export function useRepositoryChangeSubscription() {
             }),
         [port, queryClient],
     );
+}
+
+/**
+ * While the window is minimized, hidden or covered, the backend reports nothing and no git runs.
+ * When it shows again, what is on screen is read again if the watcher saw its folder change
+ * meanwhile, or if it is old (`isOld`): the other folders are not watched, and the watcher cannot
+ * see everything (a folder on a network drive). Shown again soon with nothing changed, as when
+ * switching back and forth with the agent's terminal, nothing runs.
+ */
+function useReadsOnShow() {
+    const port = useProjectFolderPort();
+    const queryClient = useQueryClient();
     useEffect(() => {
         const report = async () => {
             const visible = !document.hidden;

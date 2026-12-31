@@ -20,11 +20,11 @@ use crate::project_folder::domain::{always_hidden, always_hidden_path, checked_p
 /// inside it: that would read every folder listed.
 pub fn load_ignored_directory(
     backend: &dyn FolderBackend,
-    repository: &FolderInfo,
+    folder: &FolderInfo,
     tree: &FileTree,
     path: &str,
 ) -> anyhow::Result<Directory> {
-    let root = existing_root(backend, repository)?;
+    let root = existing_root(backend, folder)?;
     let path = checked_path(path)?;
     let (mut folders, mut files): (Vec<TreeEntry>, Vec<TreeEntry>) = backend
         .entries(root, Path::new(path))

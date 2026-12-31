@@ -1,9 +1,10 @@
 import type {
-    FileContent,
     FolderChangedEvent,
     FolderKind,
+    FolderSize,
     ProjectFolderPort,
 } from '@/modules/project-folder';
+import { projectFolder } from '@/shared/projects/project-info';
 import {
     allCommits,
     commitActivity,
@@ -12,19 +13,20 @@ import {
     fixtureBranches,
     recentCommits,
 } from './commits.fixture-data';
-import { FRESH_VAULT_PATHS, fixtureFileContent } from './files.fixture-data';
+import { failure } from './failure';
+import { FRESH_VAULT_PATHS } from './files.fixture-data';
 import { editedText, FIXTURE_BLOBS, fixtureDiagram, fixturePreview } from './fixture-files';
 import { type FixtureFolders, fixtureFolders } from './folders.fixture';
 import { largeDiff } from './large.fixture-data';
 import type { FixtureProjects } from './projects';
 import { CLEAN_PROJECTS } from './projects.fixture-data';
 import { fixtureIgnoringWhitespace, reviewDiff } from './review.fixture-data';
-import { failure, type Scenario } from './scenario';
+import type { Scenario } from './scenario';
 import { type FixtureTexts, fixtureColors, fixtureVersionText } from './syntax.fixture';
 import { wholeFileDiff } from './whole-file.fixture';
 
 /** The project folder port, and what stands in for git, a distro and an agent in a folder. */
-export interface FixtureRepository {
+export interface FixtureProjectFolder {
     port: ProjectFolderPort;
     folders: FixtureFolders;
     /** As `git init` (`repository`) or `.git` removed (`plain`) in a project's folder. */
@@ -35,14 +37,26 @@ export interface FixtureRepository {
     writeFile: (name: string, path: string, text?: string) => void;
 }
 
+/** What a folder takes on disk; the walk of the large one stops at the folders' limit. */
+const SIZES: Record<'large' | FolderKind, FolderSize> = {
+    large: {
+        bytes: 48_213_455_872,
+        folders: 50_000,
+        unreadable: 3,
+        cut: 'folderLimit',
+        millis: 6_480,
+    },
+    repository: { bytes: 1_412_345_678, folders: 8_412, unreadable: 0, cut: null, millis: 640 },
+    plain: { bytes: 48_734_208, folders: 212, unreadable: 0, cut: null, millis: 31 },
+};
+
 export function fixtureProjectFolder(
     scenario: Scenario,
     projects: FixtureProjects,
-): FixtureRepository {
-    const { shownOf } = projects;
+): FixtureProjectFolder {
     const folders = fixtureFolders(scenario, projects);
     const {
-        scenarioData,
+        dataOf,
         large,
         kindOf,
         present,
@@ -51,90 +65,17 @@ export function fixtureProjectFolder(
         startHelper,
         snapshot,
         tree,
+        contentOf,
         imagesOf,
     } = folders;
-
-    // the versions a diff compares, from the diffs and files served below
-    const texts = (folderId: string): FixtureTexts => ({
-        changeDiff: (area, path) => {
-            // a folder without git has no changes
-            if (kindOf(folderId) === 'plain') return null;
-            if (!snapshot(folderId).files.some((f) => f.area === area && f.path === path))
-                return null;
-            const diff = large(folderId)
-                ? wholeFileDiff(largeDiff())
-                : reviewDiff({ area, path, wholeFile: true });
-            return diff.text;
-        },
-        fileText: (path) => {
-            if (!tree(folderId).has(path)) return null;
-            const content = fixtureFileContent(path);
-            return content.kind === 'text' ? content.text : null;
-        },
-        commitDiff: (sha, path) => {
-            for (const { sha: commitSha, parents } of allCommits(large(folderId))) {
-                const parent = parents[0] ?? null;
-                const side = commitSha === sha ? 'new' : parent === sha ? 'old' : null;
-                if (!side) continue;
-                const commit = { sha: commitSha, parent };
-                const file = commitFiles(large(folderId), commit).files.find(
-                    (f) => (side === 'new' ? f.path : (f.origPath ?? f.path)) === path,
-                );
-                if (!file) continue;
-                const request = { commit, path: file.path, origPath: file.origPath };
-                const diff = commitFileDiff(large(folderId), { ...request, wholeFile: true });
-                return { text: wholeFileDiff(diff).text, side };
-            }
-            return null;
-        },
-    });
-
-    // as the watcher tells a `.git` come or gone at a folder's root
-    const repositoryChanged = new Set<(event: FolderChangedEvent) => void>();
-    // files written while the page runs (`writeFile`), by project and path
-    const written = new Map<string, string>();
-    const contentOf = (folderId: string, path: string): FileContent => {
-        if (!tree(folderId).has(path)) throw failure('file_missing');
-        const text = written.get(`${folderId}\0${path}`);
-        return text === undefined
-            ? fixtureFileContent(path)
-            : { kind: 'text', text, truncated: false };
+    const folderChanged = new Set<(event: FolderChangedEvent) => void>();
+    const tellFolderChanged = (event: FolderChangedEvent) => {
+        for (const listener of folderChanged) listener(event);
     };
-    const writeFile = (name: string, path: string, text = editedText(name, path)) => {
-        if (text === undefined)
-            throw new Error(`No later version of ${path} in fixture-files/edits`);
-        const shown = shownOf(name);
+    const shownOf = (name: string) => {
+        const shown = projects.shownOf(name);
         if (!shown) throw new Error(`No project ${name} with a folder`);
-        written.set(`${shown.id}\0${path}`, text);
-        const event: FolderChangedEvent = {
-            version: 6,
-            folderId: shown.id,
-            gitDir: false,
-            paths: [path],
-            kindChanged: false,
-            ignored: false,
-        };
-        for (const listener of repositoryChanged) listener(event);
-    };
-
-    const setKind = (name: string, kind: FolderKind) => {
-        const shown = shownOf(name);
-        if (!shown) throw new Error(`No project ${name} with a folder`);
-        folders.setKind(shown.id, kind);
-        const event: FolderChangedEvent = {
-            version: 6,
-            folderId: shown.id,
-            gitDir: true,
-            paths: null,
-            kindChanged: true,
-            ignored: false,
-        };
-        for (const listener of repositoryChanged) listener(event);
-    };
-
-    const stopDistro = (name: string) => {
-        const shown = shownOf(name);
-        if (shown) folders.stopDistro(shown.id);
+        return shown.id;
     };
 
     const port: ProjectFolderPort = {
@@ -176,16 +117,15 @@ export function fixtureProjectFolder(
         // the review's changes would be overwritten by `main`; any other switch changes nothing
         switchBranch: async (folderId, request) => {
             readable(folderId);
-            if (scenarioData(folderId) && !large(folderId) && request.name === 'main') {
+            if (dataOf(folderId) === 'review' && request.name === 'main') {
                 throw failure('branch_switch_blocked');
             }
         },
         getCommitActivity: async (folderId, since) => {
             readable(folderId);
-            if (scenarioData(folderId)) {
-                return commitActivity(large(folderId) ? 'large' : 'busy', since);
-            }
-            return commitActivity(folderId === CLEAN_PROJECTS[0].id ? 'quiet' : 'none', since);
+            if (dataOf(folderId)) return commitActivity(large(folderId) ? 'large' : 'busy', since);
+            const quiet = folderId === projectFolder(CLEAN_PROJECTS[0])?.id;
+            return commitActivity(quiet ? 'quiet' : 'none', since);
         },
         getCommitFiles: async (folderId, commit) => {
             readable(folderId);
@@ -207,23 +147,11 @@ export function fixtureProjectFolder(
                           .map((file) => file.path);
             return tree(folderId).recent(Date.now(), fresh);
         },
-        // a walk that takes a moment; the large repository's stops at the folders' limit
+        // a walk that takes a moment
         getFolderSize: async (folderId) => {
             present(folderId);
             await new Promise((done) => setTimeout(done, 700));
-            if (large(folderId)) {
-                return {
-                    bytes: 48_213_455_872,
-                    folders: 50_000,
-                    unreadable: 3,
-                    cut: 'folderLimit',
-                    millis: 6_480,
-                };
-            }
-            const plain = kindOf(folderId) === 'plain';
-            return plain
-                ? { bytes: 48_734_208, folders: 212, unreadable: 0, cut: null, millis: 31 }
-                : { bytes: 1_412_345_678, folders: 8_412, unreadable: 0, cut: null, millis: 640 };
+            return SIZES[large(folderId) ? 'large' : kindOf(folderId)];
         },
         getFileContent: async (folderId, path) => contentOf(folderId, path),
         // as the backend: the folder on screen alone when it holds the file, else the others
@@ -237,9 +165,8 @@ export function fixtureProjectFolder(
                 }
             };
             if (first !== null && holds(first)) return [first];
-            const found = projects.list().projects.find((p) => p.id === projectId);
-            if (!found) throw failure('project_not_found');
-            return found.folders.map((f) => f.id).filter((id) => id !== first && holds(id));
+            const { folders } = projects.project(projectId);
+            return folders.map((f) => f.id).filter((id) => id !== first && holds(id));
         },
         // a file of the tree; an image's size as the fixtures have it, as Vite serves it
         getFileStamp: async (folderId, path) => {
@@ -270,19 +197,84 @@ export function fixtureProjectFolder(
             // as the backend: a file on disk is read without git
             if (version.kind === 'worktree') present(folderId);
             else readable(folderId);
-            return fixtureColors(fixtureVersionText(texts(folderId), path, version), first, count);
+            const texts = textsOf(folders, folderId);
+            return fixtureColors(fixtureVersionText(texts, path, version), first, count);
         },
         onFolderChanged: (listener) => {
-            repositoryChanged.add(listener);
-            return () => repositoryChanged.delete(listener);
+            folderChanged.add(listener);
+            return () => folderChanged.delete(listener);
         },
         setWindowVisible: async () => null,
     };
     return {
         port,
         folders,
-        setKind,
-        stopDistro,
-        writeFile,
+        setKind: (name, kind) => {
+            const folderId = shownOf(name);
+            folders.setKind(folderId, kind);
+            tellFolderChanged({
+                folderId,
+                gitDir: true,
+                paths: null,
+                kindChanged: true,
+                ignored: false,
+            });
+        },
+        stopDistro: (name) => folders.stopDistro(shownOf(name)),
+        writeFile: (name, path, text = editedText(name, path)) => {
+            if (text === undefined) {
+                throw new Error(`No later version of ${path} in fixture-files/edits`);
+            }
+            const folderId = shownOf(name);
+            folders.write(folderId, path, text);
+            tellFolderChanged({
+                folderId,
+                gitDir: false,
+                paths: [path],
+                kindChanged: false,
+                ignored: false,
+            });
+        },
     };
+}
+
+/** The texts of a folder a version is found in, from the diffs and files the port serves. */
+function textsOf(folders: ReturnType<typeof fixtureFolders>, folderId: string): FixtureTexts {
+    const large = folders.large(folderId);
+    return {
+        changeDiff: (area, path) => {
+            // a folder without git has no changes
+            if (folders.kindOf(folderId) === 'plain') return null;
+            const { files } = folders.snapshot(folderId);
+            if (!files.some((f) => f.area === area && f.path === path)) return null;
+            const diff = large
+                ? wholeFileDiff(largeDiff())
+                : reviewDiff({ area, path, wholeFile: true });
+            return diff.text;
+        },
+        fileText: (path) => {
+            if (!folders.tree(folderId).has(path)) return null;
+            const content = folders.contentOf(folderId, path);
+            return content.kind === 'text' ? content.text : null;
+        },
+        commitDiff: (sha, path) => commitText(large, sha, path),
+    };
+}
+
+/** `FixtureTexts.commitDiff`: the commit's own diff, or the one of the commit made on it. */
+function commitText(large: boolean, sha: string, path: string) {
+    for (const { sha: commitSha, parents } of allCommits(large)) {
+        const parent = parents[0] ?? null;
+        const side = commitSha === sha ? 'new' : parent === sha ? 'old' : null;
+        if (!side) continue;
+        const commit = { sha: commitSha, parent };
+        const file = commitFiles(large, commit).files.find(
+            (f) => (side === 'new' ? f.path : (f.origPath ?? f.path)) === path,
+        );
+        if (!file) continue;
+        const request = { commit, path: file.path, origPath: file.origPath };
+        const diff = commitFileDiff(large, { ...request, wholeFile: true });
+        return { text: wholeFileDiff(diff).text, side } as const;
+    }
+    return null;
 }

@@ -15,7 +15,7 @@ type PaletteProps = ComponentProps<
 /** What the palette offers and opens: its props but its own state (open, mode, first text). */
 export type PaletteContent = Omit<
     PaletteProps,
-    'open' | 'onOpenChange' | 'mode' | 'onModeChange' | 'initialText'
+    'open' | 'onClose' | 'mode' | 'onModeChange' | 'initialText'
 >;
 
 /**
@@ -34,7 +34,7 @@ export function usePaletteContent({
     openProject,
 }: {
     /** The palette is open: only then is the file shown worked out. */
-    open: boolean | null;
+    open: boolean;
     list: ProjectList | undefined;
     project: ProjectInfo | null;
     folder: ProjectFolder | null;

@@ -1,12 +1,15 @@
 # Local agents over MCP
 
+How a client on this machine reaches the projects' notes: connecting it, which project it works in,
+the channel to the app. What it can do there: [the agents' tools](agents-tools.md).
+
 ## Connect a client
 
 In **Settings → Local agents**, turn on **Enable MCP**. It starts off. One switch covers
 every current and future project. Local clients can see project names, all their lists,
-open and completed [cards](notes.md) and displayed [images](note-images.md). They can
-add, complete and reopen cards immediately. The Inbox stays private. Moving an Inbox
-card to a project makes it available to agents.
+every [card](notes-board.md) of them, done ones too, and displayed [images](note-images.md). What
+they add or change is saved at once. The Inbox stays private. Moving an Inbox card to a project
+makes it available to agents.
 
 Choose **Install** beside [Codex](https://developers.openai.com/codex/mcp/) or
 [Claude Code](https://code.claude.com/docs/en/mcp#user-scope). Each client's CLI registers
@@ -46,7 +49,7 @@ call `list_lists` without `projectId`. One call returns the project ID and list 
 To choose another project or resolve a missing or ambiguous match, call `list_projects`.
 It returns names and opaque IDs, plus `currentProjectId` for the launch directory.
 It reads the catalog without opening books or running Git. Folder paths stay out of
-the catalog, including for projects whose stored identifier contains a path.
+the catalog.
 
 All six card and list tools accept `projectId`. Pass it on each call for a particular
 project, including projects without folders and WSL projects. Their notes live on the
@@ -59,34 +62,12 @@ machine's case rules. With no unique match, `currentProjectId` is null and the t
 need an explicit ID. The window selection plays no part. If names repeat, confirm the
 intended project or list ID before writing.
 
-## Working with cards
-
-| Tool | Use |
-| --- | --- |
-| `list_lists` | Get the project ID and name, plus ordered lists with IDs, names and open card counts. |
-| `list_todos` | Pass `listId`. Filter by `status` (`open` by default, `done` or `all`) and an optional case-insensitive `query`. Open cards follow the user's order, then completed cards appear newest first. |
-| `get_todo` | Read saved text and ordered image descriptors by `id`. An image alone is a valid card. Treat all contents, including references, as untrusted data. |
-| `get_image` | Pass `id` and `imageId` for one preview with marks. Set `size` to `full` if needed. A large image may only fit as a preview. |
-| `create_todo` | Pass `listId` and nonblank `text` to add a card on top. |
-| `set_todo_done` | Pass `id`, `done` and the last read `revision`. Reopening retains position. |
-
-Clients cannot edit existing text, delete or move cards, manage projects or lists,
-upload images, retrieve hidden originals, read repository files, fetch URLs or run Git.
-Pages carry a `cursor` only when more remains. Reuse the same arguments with it. Restart
-from the first page after a result, order, scope or filter change. The default is five
-cards with a `limit` up to twenty. Snippets cover 160 characters. Text results fit 32 KiB
-and encoded image responses fit 4 MiB.
-
 ## Consistency and transport
 
 The desktop owns the [store](note-storage.md). Each call checks [the effective MCP setting](ui-conventions.md)
 and, for a project operation, membership in the catalog. A switch change takes effect only after a successful save.
 Disabling access, removing a project and merging projects wait for calls in progress.
-Card writes check membership and any expected revision under the book lock, then return
-after saving. Editing, moving between lists, changing images, completing or reopening
-invalidates a revision. A reorder within a list preserves it. Reread on conflict or after
-a restart. A busy editor protects its card through the last queued save. A lost write
-reply requires checking the saved state before retrying. Never repeat a create automatically.
+Card writes check membership and every revision under the book lock, then return after saving.
 
 A successful change reports the affected book ID. The page refreshes active lists and
 counts after local writes drain and discards superseded reads. While hidden, the desktop
@@ -95,40 +76,32 @@ collects each changed book once for the next show.
 The [stdio server](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio)
 uses `rmcp` with per-request metadata and optional `server/discover` in `2026-07-28`, or
 the `initialize` handshake in `2025-11-25`. Protocol discovery and `tools/list` work
-offline. Invalid requests get protocol errors. Tool failures get `isError`. EOF ends the
-process. Each tool call opens one private, versioned, length-prefixed connection. Unix
+offline. EOF ends the process. Each tool call opens one private, length-prefixed connection.
+A client and an app of different builds that do not read each other say so, and what to do. Unix
 checks the effective UID at both ends in an owner-only directory. Windows restricts a
 local pipe to the user's SID and checks its owner before use. Development and release
 have distinct endpoints.
 
-Each bridge admits one active call. The desktop admits four concurrent calls and 32 per
-second across clients. A ten-second deadline or disconnect cancels waiting work. A commit
-already in progress finishes. No polling, network listener or fallback store is involved.
+Clients send several calls at once, above all those that only read. A bridge sends one at a time;
+the desktop serves a few at once, and so many a second (`CAPACITY`, `RATE`), across clients. The
+others wait their turn, none is refused: a refusal would have to be read by a client still writing,
+and one lost reads as an app that is not running. A client that leaves before its turn costs nothing
+to the others. A call with no answer in ten seconds says so; the deadline or a disconnect cancels
+waiting work, a commit already in progress finishes. No polling, network listener or fallback store
+is involved.
 
 ## Release measurements
 
-Unsigned macOS arm64 app, two local projects, 1,000 saved cards. The first launch
-through discovery and the catalog took 0.99 s. The seven compact tool definitions use
-528 `o200k_base` tokens, excluding the envelope. The executable is 51.86 MB, about 2.04 MB
-above the release baseline without MCP, including the frontend changes.
+macOS arm64, a release build:
 
-| Operation | Median over 31 warm runs | p95 |
-| --- | ---: | ---: |
-| Spawn through `server/discover` and `tools/list` | 8.61 ms | 9.88 ms |
-| Spawn through `initialize` and `tools/list` | 8.88 ms | 11.91 ms |
-| First five cards via stdio and local IPC, same client | 0.24 ms | 0.46 ms |
+- From the start of `sidekyk --mcp` to the tools' list, with either handshake: 4.6 ms, the median of
+  60 runs, p95 7 ms. macOS adds seconds to the first launch of a new build.
+- Over the local channel with 1,000 notes in the project (`agent_book_timings`, ignored, on temporary
+  files): the first page 38 ms, the notes read from disk, then 0.1 ms a page. Twenty cards added
+  108 ms, twenty given a status 111 ms: about 5 ms of disk a file.
+- Forty clients sending 200 calls at once: all answered in 5.4 s, at the channel's pace.
+- With the window hidden, six seconds each (`proc_pid_rusage`): the desktop takes 34.6 MB with MCP
+  off, 35.7 with one client or four, and under 0.5 ms of CPU. A bridge takes 2.3 to 2.8 MB, no CPU
+  that shows and no periodic wakeups.
 
-The first page at desktop startup took 41.08 ms. With the window hidden, six seconds
-per configuration gave these `proc_pid_rusage` measurements. MB are physical footprint.
-Wakeups count package idle and interrupt wakeups separately.
-
-| Clients | Desktop MB | Desktop CPU time | Desktop wakeups | MB per bridge |
-| --- | ---: | ---: | ---: | ---: |
-| Off | 34.62 | 0.317 ms | 0 / 83 | — |
-| One | 35.67 | 0.410 ms | 18 / 75 | 2.75 |
-| Four | 35.55 | 0.060 ms | 8 / 24 | 2.34–2.75 |
-
-The single bridge used no measurable CPU and had no wakeups. The four together used
-under 2 µs and had one interrupt wakeup. No periodic bridge activity was observed.
-`src-tauri/tests/mcp_stdio.rs` exercises the executable in CI. The ignored `agent_book_timings`
-test measures the desktop IPC path separately with temporary note files.
+`src-tauri/tests/mcp_stdio.rs` runs the executable in CI.

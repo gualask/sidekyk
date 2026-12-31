@@ -11,7 +11,8 @@ import type { Destination } from './use-destination';
  */
 export function useChoice(open: boolean, { state, setState, chipNotes }: Destination) {
     const [choosing, setChoosing] = useState(false);
-    const before = useRef<MoveState>(state);
+    // the destination as the last choice found it; null before any
+    const before = useRef<MoveState | null>(null);
     const [wasOpen, setWasOpen] = useState(open);
     if (open !== wasOpen) {
         setWasOpen(open);
@@ -19,7 +20,7 @@ export function useChoice(open: boolean, { state, setState, chipNotes }: Destina
     }
     useEffect(() => {
         if (choosing) return;
-        const next = settled(state, before.current, chipNotes);
+        const next = settled(state, before.current ?? state, chipNotes);
         if (next !== state) setState(next);
     }, [choosing, state, chipNotes, setState]);
     return {
@@ -29,7 +30,9 @@ export function useChoice(open: boolean, { state, setState, chipNotes }: Destina
             setChoosing(true);
         },
         end: () => setChoosing(false),
-        restore: () => setState(before.current),
+        restore: () => {
+            if (before.current) setState(before.current);
+        },
     };
 }
 

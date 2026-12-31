@@ -1,28 +1,25 @@
 import { IconFileDiff } from '@tabler/icons-react';
 import { useTranslation } from '@/shared/i18n';
 import type { ProjectFolder } from '@/shared/projects/project-info';
-import { useRepositorySummaries, useRepositorySummary } from '../application/queries/snapshot';
+import { useRepositorySummaries, useSummaryOfSnapshot } from '../application/queries/snapshot';
 import { changedCount, changedLabel, trackedLinesChanged } from '../domain/history/summary';
 import type { RepositorySummary } from '../domain/project-folder.types';
 import { TrackedLines } from './LineCounts';
 import { BranchName } from './summary/BranchName';
 
 /**
- * The project's facts, next to its name in the breadcrumb: its branch, a click away from the
- * others (as VS Code's status bar), and what changed.
+ * The facts of the repository Files shows, next to the project's name in the breadcrumb: its
+ * branch, a click away from the others (as VS Code's status bar), and what changed.
  */
 export function ProjectFacts({
     folder,
-    fromSnapshot,
     onSwitchBranch,
 }: {
     /** The project's folder on screen. */
     folder: ProjectFolder;
-    /** Files shows the repository, and its snapshot brings the facts. */
-    fromSnapshot: boolean;
     onSwitchBranch: () => void;
 }) {
-    const summary = useRepositorySummary(folder.id, { fromSnapshot });
+    const summary = useSummaryOfSnapshot(folder.id);
     return summary.data ? <Facts summary={summary.data} onSwitchBranch={onSwitchBranch} /> : null;
 }
 
@@ -68,7 +65,7 @@ function Facts({
 }) {
     const { t } = useTranslation();
     return (
-        <span className="flex shrink-0 items-center gap-5 text-xs whitespace-nowrap text-ui-text-muted">
+        <span className="flex min-w-0 items-center gap-5 text-xs whitespace-nowrap text-ui-text-muted">
             <button
                 type="button"
                 aria-label={t('branch.switch')}
@@ -90,9 +87,9 @@ function ChangeCounts({ summary }: { summary: RepositorySummary }) {
     const { totals } = summary;
     const i18n = useTranslation();
     const label = changedLabel(summary, i18n);
-    if (totals.files === 0) return <span>{label}</span>;
+    if (totals.files === 0) return <span className="shrink-0">{label}</span>;
     return (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap" title={label}>
+        <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap" title={label}>
             <span className="inline-flex items-center gap-1" aria-hidden>
                 <IconFileDiff size={13} />
                 {changedCount(summary)}

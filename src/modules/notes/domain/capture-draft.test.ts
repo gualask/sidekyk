@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
     type CaptureDraft,
     canRemove,
-    chipsPlace,
     draftChanged,
     draftCrops,
     draftImageId,
@@ -11,14 +10,14 @@ import {
     enterAction,
     initialDestination,
     newDraft,
-    placeState,
     steppedTo,
     withCrop,
     withHistory,
     withoutCrop,
 } from './capture-draft';
 import { withStep } from './marks';
-import { INBOX_BOOK, type Mark, type Note, type NoteImage } from './notes.types';
+import { INBOX_BOOK, type Mark, type NoteImage } from './notes.types';
+import { testNote } from './testing';
 
 const mark = (text: string): Mark => ({ x: 10, y: 10, text, tail: null });
 const crop = (id: string) => ({ crop: id, width: 640, height: 400 });
@@ -32,15 +31,11 @@ const image = (id: string, marks: Mark[] | null): NoteImage => ({
     marked: marks ? { source: { id: `${id}-given`, kind: 'png', bytes: 900 }, marks } : null,
 });
 
-const note: Note = {
-    id: 'n1',
+const note = testNote('n1', {
     list: 'l1',
-    position: 0,
     text: 'the menu',
-    edited: 0,
-    done: null,
     images: [image('i1', [mark('A'), mark('B')])],
-};
+});
 
 const marked = (draft: CaptureDraft, index: number, marks: Mark[]) =>
     withHistory(draft, index, (history) => withStep(history, marks));
@@ -159,42 +154,5 @@ describe('enterAction', () => {
         expect(enterAction('text', keys(false, true))).toBe('newLine');
         expect(enterAction('image', keys(true, false, true))).toBe('writeAndCopy');
         expect(enterAction('text', keys(false, true, true))).toBe('writeAndCopy');
-    });
-});
-
-describe('the destination field', () => {
-    const books = [
-        { book: INBOX_BOOK, name: 'Inbox', folder: null },
-        { book: 'shop', name: 'shop', folder: null },
-    ];
-    const lists = [
-        { id: 'l1', name: 'General' },
-        { id: 'l2', name: 'Bugs' },
-    ];
-
-    it('starts on the place, its list once read', () => {
-        expect(placeState({ book: 'shop', list: 'l2' }, books, lists)).toEqual({
-            chip: books[1],
-            list: { kind: 'list', list: lists[1] },
-            query: '',
-        });
-        expect(placeState({ book: 'shop', list: 'l2' }, books, undefined).list).toBeNull();
-        expect(placeState({ book: 'gone', list: null }, books, lists).chip).toBeNull();
-        expect(placeState({ book: INBOX_BOOK, list: 'l1' }, books, lists)).toEqual({
-            chip: books[0],
-            list: null,
-            query: '',
-        });
-    });
-
-    it('sends a new note to the chips’ book and list, the open one without', () => {
-        expect(chipsPlace({ chip: books[1], list: null, query: '' })).toEqual({
-            book: 'shop',
-            list: { kind: 'open' },
-        });
-        expect(
-            chipsPlace({ chip: books[1], list: { kind: 'newList', name: 'Later' }, query: '' }),
-        ).toEqual({ book: 'shop', list: { kind: 'new', name: 'Later' } });
-        expect(chipsPlace({ chip: null, list: null, query: 'sh' })).toBeNull();
     });
 });

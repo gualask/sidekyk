@@ -12,6 +12,7 @@ import type {
     Note,
     NoteImage,
     NoteList,
+    NoteStatus,
     NotesCount,
     ProjectNotes,
 } from '../domain/notes.types';
@@ -35,7 +36,7 @@ export type ImageDrop =
 
 /**
  * The notes' runtime boundary: the native backend, or a fixture in browser dev mode. `book` is
- * `INBOX_BOOK` or a project's id; the Inbox refuses lists, done and order.
+ * `INBOX_BOOK` or a project's id; the Inbox refuses lists, statuses and order.
  */
 export interface NotesPort {
     getNotes(book: string): Promise<ProjectNotes>;
@@ -45,20 +46,29 @@ export interface NotesPort {
     /** Writes a new note on top of a list. */
     addNote(book: string, list: string, text: string): Promise<Note>;
     setNoteText(book: string, id: string, text: string): Promise<Note>;
-    setNoteDone(book: string, id: string, done: boolean): Promise<Note>;
-    /** Moves a note to `index` among the open notes of `list`; the notes whose place changed. */
-    placeNote(book: string, id: string, list: string, index: number): Promise<Note[]>;
+    /** Gives a note a status begun now (null), or at the start it had, when an undo gives it back. */
+    setNoteStatus(
+        book: string,
+        id: string,
+        status: NoteStatus,
+        since: number | null,
+    ): Promise<Note>;
+    /**
+     * Puts a note in `list` right after its note `after`, or on top (null); the notes whose place
+     * changed.
+     */
+    placeNote(book: string, id: string, list: string, after: string | null): Promise<Note[]>;
     /** Puts a note back as it was (undo). */
     restoreNote(book: string, note: Note): Promise<Note>;
     deleteNote(book: string, id: string): Promise<void>;
     /**
      * Moves a note to another book, or another list of its own, keeping its id: on top of the
-     * list's open notes; done stays done, but in the Inbox.
+     * list, with its status, but in the Inbox, which has none.
      */
     moveNote(from: string, id: string, to: string, list: ListTarget): Promise<MovedNote>;
     /**
-     * Puts a moved note back in the list and place `original` had in `home`, its text and images
-     * as they are by then, and takes it out of `at` (undo).
+     * Puts a moved note back in the list and place `original` had in `home`, the rest as it is by
+     * then, and takes it out of `at` (undo); from the Inbox, with the status of `original`.
      */
     unmoveNote(at: string, original: Note, home: string): Promise<Note>;
     /** Moves a list with its notes to another project: into its list of the same name, else last. */

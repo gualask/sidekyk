@@ -60,8 +60,8 @@ fn discovery_over_stdio_needs_no_desktop_and_exits_on_eof() {
             "list_todos",
             "get_todo",
             "get_image",
-            "create_todo",
-            "set_todo_done"
+            "create_todos",
+            "update_todos"
         ]
     );
     let mut error = [0];

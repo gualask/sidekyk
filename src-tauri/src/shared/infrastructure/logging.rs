@@ -2,8 +2,8 @@
 //!
 //! Development builds log every git command, watcher batch and command duration, also to stderr.
 //! Release builds compile everything below `info` out (`release_max_level_info`), so the hot
-//! paths cost nothing, and keep only what helps to report a problem: startup, the repository
-//! opened, failures and panics. Nothing is written while the app is idle.
+//! paths cost nothing, and keep only what is rare and helps to report a problem
+//! (`docs/architecture.md`, Logs). Nothing is written while the app is idle.
 
 use std::fs::File;
 use std::io::{self, Write};

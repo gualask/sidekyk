@@ -111,7 +111,7 @@ impl<'a> Notes<'a> {
 
     /// Writes a project's notes as Markdown at `path`, chosen by the user: with images, a folder,
     /// the Markdown file named after it, the images in `images/` inside it. Never inside a
-    /// project's folder: Sidekyk writes in none (`export_in_repository`). What is written is
+    /// project's folder: Sidekyk writes in none (`export_in_project_folder`). What is written is
     /// checked, not only the path chosen: an `images/` already there may link into a project's.
     pub fn export(
         &self,
@@ -126,7 +126,7 @@ impl<'a> Notes<'a> {
         let (markdown_file, images_folder) = export_paths(path, &project.name, !images.is_empty());
         let mut targets = std::iter::once(&markdown_file).chain(&images_folder);
         if targets.any(|target| self.projects.holds_host_path(target)) {
-            return Err(user_facing(UserFacingErrorCode::ExportInRepository));
+            return Err(user_facing(UserFacingErrorCode::ExportInProjectFolder));
         }
         let markdown = self.store.with_notes(self.storage, &book, |lists, notes| {
             to_markdown(&project.name, lists, notes, words)
@@ -223,7 +223,11 @@ mod tests {
     const WORDS: ExportWords = ExportWords {
         notes: "notes",
         no_notes: "none",
+        in_progress: "in progress",
+        review: "review",
         done: "done",
+        question: "question",
+        to_confirm: "to confirm",
     };
 
     /// The shop's project, with a note, and where the list is stored.
@@ -278,7 +282,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             user_facing_code(&refused),
-            Some(UserFacingErrorCode::ExportInRepository)
+            Some(UserFacingErrorCode::ExportInProjectFolder)
         );
         assert!(lock(&written.0).is_empty());
 
@@ -324,7 +328,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             user_facing_code(&refused),
-            Some(UserFacingErrorCode::ExportInRepository)
+            Some(UserFacingErrorCode::ExportInProjectFolder)
         );
         assert!(lock(&written.0).is_empty());
     }

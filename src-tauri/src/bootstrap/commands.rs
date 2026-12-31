@@ -44,7 +44,7 @@ pub(super) fn handler() -> impl Fn(::tauri::ipc::Invoke) -> bool + Send + Sync +
         crate::notes::interfaces::get_notes,
         crate::notes::interfaces::add_note,
         crate::notes::interfaces::set_note_text,
-        crate::notes::interfaces::set_note_done,
+        crate::notes::interfaces::set_note_status,
         crate::notes::interfaces::images::add_note_image_files,
         crate::notes::interfaces::images::add_note_image,
         crate::notes::interfaces::images::mark_note_image,

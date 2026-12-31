@@ -1,65 +1,106 @@
 import type { Translator } from '@/shared/i18n';
 import { timeAgo } from '@/shared/time/relative-time';
+import type { TextRange } from './entities';
 import type { Note, NoteImage, NoteList, ProjectNotes } from './notes.types';
-
-/** A card shows this many lines until it is opened. */
-const SHOWN_LINES = 4;
-
-/** The open notes of a list, from the top. */
-export function openNotes(notes: readonly Note[], list: string): Note[] {
-    return notes
-        .filter((note) => note.list === list && note.done === null)
-        .sort((a, b) => a.position - b.position);
-}
-
-/** The done notes of a list, the last done first. */
-export function doneNotes(notes: readonly Note[], list: string): Note[] {
-    return notes
-        .filter((note) => note.list === list && note.done !== null)
-        .sort((a, b) => (b.done ?? 0) - (a.done ?? 0));
-}
+import { isOpen } from './status';
 
 /** The list a book opens on; the first if the one remembered is gone. */
 export function openListOf(notes: ProjectNotes): NoteList {
     return notes.lists.find((list) => list.id === notes.openList) ?? notes.lists[0];
 }
 
-/** How many notes of each list are open, by list. */
-export function openCounts(notes: readonly Note[]): Map<string, number> {
-    const counts = new Map<string, number>();
-    for (const note of notes) {
-        if (note.done === null) counts.set(note.list, (counts.get(note.list) ?? 0) + 1);
-    }
-    return counts;
+/**
+ * Where a note's title and description are in its text: its first line that is not blank, and all
+ * from the next such line, without the blanks around them; null when there is none. The backend
+ * splits it the same way (`text_parts`, `src-tauri/crates/core/src/notes/domain/text.rs`).
+ */
+export function textParts(text: string): {
+    title: TextRange | null;
+    description: TextRange | null;
+} {
+    const start = text.search(/\S/);
+    if (start < 0) return { title: null, description: null };
+    const line = text.slice(start).split('\n', 1)[0];
+    const title = { start, end: start + line.trimEnd().length };
+    const next = text.slice(title.end).search(/\S/);
+    if (next < 0) return { title, description: null };
+    // from the start of its line: a list's first item keeps its indentation
+    const description = {
+        start: text.lastIndexOf('\n', title.end + next) + 1,
+        end: text.trimEnd().length,
+    };
+    return { title, description };
 }
 
-/** The lines of a note, trailing blank ones left out. */
-export function lineCount(text: string): number {
-    return text.trimEnd().split('\n').length;
-}
-
-/** A note's first line that is not blank: what names it in a row (reorder, the palette). */
+/** A note's title: what names it on one line (the Move dialog, the capture window). */
 export function noteTitle(text: string): string {
-    return (
-        text
-            .split('\n')
-            .map((line) => line.trim())
-            .find((line) => line !== '') ?? ''
-    );
+    const { title } = textParts(text);
+    return title ? text.slice(title.start, title.end) : '';
 }
 
-/** What a card says under its text: when it was written or done, and its length once cut. */
-export function noteMeta(note: Note, now: number, i18n: Translator): string {
-    const { t } = i18n;
-    const at = note.done ?? note.edited;
+/** What goes between a title and a description written apart: a blank line. */
+const PARAGRAPH = '\n\n';
+
+/** A note's text in the two fields that write it, and what goes between them. */
+export interface NoteParts {
+    title: string;
+    description: string;
+    between: string;
+}
+
+/** The parts of a note not written yet. */
+export const NO_PARTS: NoteParts = { title: '', description: '', between: PARAGRAPH };
+
+/** A note's text taken apart for its fields: joined again (`joinedText`), it is as it was. */
+export function noteParts(text: string): NoteParts {
+    const { title, description } = textParts(text);
+    if (!title) return NO_PARTS;
+    return {
+        title: text.slice(title.start, title.end),
+        description: description ? text.slice(description.start, description.end) : '',
+        between: description ? text.slice(title.end, description.start) : PARAGRAPH,
+    };
+}
+
+/** The text of a title and a description, the blanks around them left out; either may be empty. */
+export function joinedText({ title, description, between }: NoteParts): string {
+    // from the start of its first line: a list's first item keeps its indentation
+    const below = description.trimEnd().replace(/^\s*\n/, '');
+    return [title.trim(), below].filter((part) => part !== '').join(between);
+}
+
+/**
+ * The parts once `title` was written in the title's field. Of several lines, pasted there, the first
+ * is the title, the rest goes on top of the description.
+ */
+export function withTitle(parts: NoteParts, title: string): NoteParts {
+    if (!title.includes('\n')) return { ...parts, title };
+    const pasted = noteParts(title);
+    const lines = [pasted.description, parts.description].filter((part) => part !== '');
+    return { ...parts, title: pasted.title, description: lines.join('\n') };
+}
+
+/** The time a card tells: when its note was last changed, was started, or was done. */
+export function noteTime(note: Note, now: number, i18n: Translator): string {
+    if (note.status === 'in_progress') return startTime(note.since, now, i18n);
+    const at = isOpen(note) ? note.edited : note.since;
     const when = timeAgo(Math.floor(at / 1000), Math.floor(now / 1000), i18n);
-    const lines = lineCount(note.text);
-    return [
-        note.done === null ? when : t('notes.doneWhen', { when }),
-        lines > SHOWN_LINES ? t('notes.lines', { count: lines }) : '',
-    ]
-        .filter(Boolean)
-        .join(', ');
+    return isOpen(note) ? when : i18n.t('notes.doneWhen', { when });
+}
+
+/** Since when work goes on, the hour today and the day before: never for how long, as it passes. */
+function startTime(since: number, now: number, { t, formatTag }: Translator): string {
+    const start = new Date(since);
+    if (start.toDateString() === new Date(now).toDateString()) {
+        const time = new Intl.DateTimeFormat(formatTag, { hour: 'numeric', minute: '2-digit' });
+        return t('notes.sinceTime', { time: time.format(start) });
+    }
+    const day = new Intl.DateTimeFormat(formatTag, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+    });
+    return t('notes.sinceDay', { day: day.format(start) });
 }
 
 /** The notes with those changed in place; one no longer there stays gone. */
@@ -91,17 +132,25 @@ export function withoutNote(project: ProjectNotes, id: string): ProjectNotes {
 }
 
 /**
- * The position a note takes at `index` among the open notes of a list, as the backend gives it:
- * between its new neighbors. Shown at once, before the backend answers.
+ * The position a note takes in `list` right after its note `after`, or on top (null): between its
+ * new neighbors, done ones included. Shown at once, before the backend answers with the one it
+ * gives (`position_between`, `src-tauri/crates/core/src/notes/domain/book/notes.rs`).
  */
-export function positionAt(open: readonly Note[], id: string, index: number): number {
-    const others = open.filter((note) => note.id !== id);
-    const at = Math.max(0, Math.min(index, others.length));
-    const before = others[at - 1]?.position;
-    const after = others[at]?.position;
-    if (before === undefined) return after === undefined ? 0 : after - 1;
-    if (after === undefined) return before + 1;
-    return (before + after) / 2;
+export function positionAfter(
+    notes: readonly Note[],
+    id: string,
+    list: string,
+    after: string | null,
+): number {
+    const others = notes
+        .filter((note) => note.list === list && note.id !== id)
+        .sort((a, b) => a.position - b.position);
+    const at = others.findIndex((note) => note.id === after) + 1;
+    const above = others[at - 1]?.position;
+    const below = others[at]?.position;
+    if (above === undefined) return below === undefined ? 0 : below - 1;
+    if (below === undefined) return above + 1;
+    return (above + below) / 2;
 }
 
 /**

@@ -489,22 +489,22 @@ fn agent_timings() {
         });
     println!("{}: {} changed files", info.root, snapshot.files.len());
     let both: [(&str, &dyn Folders); 2] = [("direct", &*local), ("helper", &agent)];
-    for (name, repositories) in both {
+    for (name, folders) in both {
         let snapshot = median(10, || {
-            repositories.snapshot(&info).unwrap();
+            folders.snapshot(&info).unwrap();
         });
         let directory = median(50, || {
-            repositories.directory(&info, "", &[]).unwrap();
+            folders.directory(&info, "", &[]).unwrap();
         });
         let files = median(20, || {
-            repositories.search_files(&info, "srcmod");
+            folders.search_files(&info, "srcmod");
         });
         let diff = largest.as_ref().map_or_else(
             || "none".to_string(),
             |request| {
-                let bytes = repositories.file_diff(&info, request).unwrap().text.len();
+                let bytes = folders.file_diff(&info, request).unwrap().text.len();
                 let time = median(20, || {
-                    repositories.file_diff(&info, request).unwrap();
+                    folders.file_diff(&info, request).unwrap();
                 });
                 format!("{time:?} ({bytes} bytes)")
             },

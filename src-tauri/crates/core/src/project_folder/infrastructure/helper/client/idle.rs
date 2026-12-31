@@ -1,24 +1,23 @@
 //! A helper that watches nothing is closed once asked nothing for a while, by a thread that
 //! sleeps until then or until something changes.
 
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::connection::Connection;
-use super::Kept;
+use super::kept::Kept;
 use crate::shared::sync::lock;
 
 /// How long a helper that watches nothing lives after its last request: a pause, or the projects'
-/// cards read again, never waits for a new one; a WSL distro it keeps running for that long is
-/// fine (`docs/features/wsl.md`, Lifecycle).
+/// rows read again, never waits for a new one; a WSL distro it keeps running for that long is
+/// fine (`docs/features/wsl-helper.md`).
 pub(super) const IDLE_EXIT: Duration = Duration::from_secs(10 * 60);
 
 /// When the helper was last asked something, for the thread that closes it once idle.
 pub(super) struct Idle {
     after: Duration,
     pub(super) state: Mutex<IdleState>,
-    /// Told when a request ends, the repository watched changes, or the client goes.
+    /// Told when a request ends, the folder watched changes, or the client goes.
     changed: Condvar,
 }
 
@@ -90,9 +89,7 @@ pub(super) fn close_when_idle(idle: &Idle, slot: &Mutex<Option<Arc<Connection>>>
 
 /// Whether a helper runs that watches nothing and waits on no request.
 fn closable(slot: &Mutex<Option<Arc<Connection>>>, kept: &Kept, state: &IdleState) -> bool {
-    let running = lock(slot)
-        .as_ref()
-        .is_some_and(|c| !c.replies.stopped.load(Ordering::Relaxed));
+    let running = lock(slot).as_ref().is_some_and(|c| c.is_running());
     let watching = lock(&kept.watched).is_some();
     running && !watching && state.busy == 0
 }

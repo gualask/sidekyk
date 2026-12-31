@@ -264,7 +264,7 @@ mod tests {
             "move a note: {:?}",
             median(50, || {
                 store
-                    .place_note(&files, &book, &ids[0], &list, 500)
+                    .place_note(&files, &book, &ids[0], &list, Some(&ids[500]))
                     .unwrap();
             })
         );

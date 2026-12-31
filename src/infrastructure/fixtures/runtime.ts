@@ -7,7 +7,7 @@ import { fixtureSearchPort } from './search';
 import { fixtureSettings } from './settings';
 import { fixtureWindow } from './window';
 
-/** The fixtures' runtime: the ports, and what stands in for the command line. */
+/** What stands in for what comes from outside the page, in the console as `sidekykDev`. */
 interface BrowserActions {
     /**
      * As `sidekyk <folder>` (`open_folder`): the project of that name, else one added for a folder
@@ -18,7 +18,7 @@ interface BrowserActions {
     gitInit: (name: string) => void;
     /** As its `.git` removed. */
     gitRemove: (name: string) => void;
-    /** Simulate a saved MCP create in a project. */
+    /** As an agent adding a card to the project of that name; refused while its access is off. */
     agentCreate: (name: string, text: string) => Promise<void>;
     /** As `wsl --shutdown` of the distro of the project of that name: started again by a read. */
     stopDistro: (name: string) => void;

@@ -27,23 +27,3 @@ export function useNotesSettings(): NotesSettings {
     }
     return settings;
 }
-
-/**
- * The keys a note's text field takes besides typing: `⌥Z` switches how long lines show, as in VS
- * Code. Matched on the key's place (`code`): `⌥Z` types a character on macOS.
- */
-export function onNoteFieldKey(
-    event: {
-        altKey: boolean;
-        metaKey: boolean;
-        ctrlKey: boolean;
-        code: string;
-        preventDefault: () => void;
-    },
-    settings: NotesSettings,
-): boolean {
-    if (!event.altKey || event.metaKey || event.ctrlKey || event.code !== 'KeyZ') return false;
-    event.preventDefault();
-    settings.setLines(settings.lines === 'wrap' ? 'scroll' : 'wrap');
-    return true;
-}

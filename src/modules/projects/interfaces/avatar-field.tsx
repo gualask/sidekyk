@@ -3,8 +3,6 @@ import { useTranslation } from '@/shared/i18n';
 import { AVATAR_COLORS, avatarColor, avatarLetters } from '@/shared/projects/avatar';
 import { ProjectAvatar } from '@/shared/projects/ProjectAvatar';
 
-const COLORS = Array.from({ length: AVATAR_COLORS }, (_, i) => i + 1);
-
 /**
  * A project's avatar as its dialog edits it: the avatar as it will show, the letters the user
  * writes (blank, the name's, shown in their place) and its color, one of the theme's.
@@ -53,7 +51,7 @@ export function AvatarField({
                     onChange={(event) => onLetters(event.target.value)}
                 />
                 <div className="flex flex-wrap gap-1.5">
-                    {COLORS.map((number) => (
+                    {AVATAR_COLORS.map((number) => (
                         <input
                             key={number}
                             type="radio"
