@@ -32,8 +32,7 @@ idle when it sits in the background.
 
 ## Docs
 
-What is left to build: [ROADMAP.md](ROADMAP.md). How Sidekyk works and why it is built that way:
-[docs/](docs/README.md).
+How Sidekyk works and why it is built that way: [docs/](docs/README.md).
 
 ## Install
 

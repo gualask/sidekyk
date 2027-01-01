@@ -60,7 +60,7 @@ will reuse it (`../../.cflow/plans/remote-projects.md`); tried on the Mac in one
 - Shipped, not downloaded: one small static binary, offline and behind proxies; Zed and VS Code
   download theirs to serve any OS over SSH. App and helper from one commit: no version matrix.
 - JSON over protobuf (a second schema) or a binary serde format (a dependency): a real
-  2 MiB diff +3.0% bytes, encode 2.5 ms, decode 2.4 ms; under the 20 ms threshold. To measure again
+  2 MiB diff +3.0% bytes, encode 2.5 ms, decode 2.4 ms; under the 20 ms threshold. Not measured
   through `wsl.exe`.
 - 10 min idle (the maintainer): a pause or level 0 never waits for a new helper; Zed
   10 min after a disconnect, VS Code 5 min, opt-in.

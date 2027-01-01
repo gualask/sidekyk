@@ -46,10 +46,10 @@ Instant when shown, near-zero CPU, memory and battery in the background. This ou
 
 - In English, for people and coding agents: terse facts, decisions with their reason, measures, sources; no narrative, nothing the code already says.
 - The current state, not a changelog: no dates, no "was X", no "tried then dropped"; a changed design rewrites its bullets in place and drops the decision it replaces. History is git's.
-- One file per area, about 500-1,200 words (`docs/README.md` lists them and says where things go): neither one file that explains a bit of everything nor a tree of small files. One fact in one file; the others point to it.
-- `ROADMAP.md` holds only what is left, by theme, not a timeline; `**After:**` marks a technical dependency. A built item leaves it, and its plan, for `docs/features/` in the same commit.
-- Plans and specs are local, not versioned: `.cflow/plans/`, `.cflow/specs/`. A plan wholly built is deleted.
-- Tracked files never cite another app's source nor name an app studied for ideas: those notes live in `.local/references/` (local, one file per app), a decision they led to stated on its own. A familiar editor's behavior may be named ("as VS Code's explorer").
+- One file per area, about 500-1,200 words (`docs/README.md` lists them): neither one file that explains a bit of everything nor a tree of small files. One fact in one file; the others point to it.
+- Work left, open questions included, is a card on the project's board in Sidekyk (MCP `sidekyk`), in Italian as the others, where the maintainer follows it, naming its plan when it has one; never in a tracked file. A built item leaves its plan for `docs/features/` in the same commit.
+- Plans, designs agreed but not built, and the specs made from them are local, not versioned: `.cflow/plans/`, `.cflow/specs/`. A plan wholly built is deleted.
+- Facts about other tools cite their documentation. Tracked files never cite another app's source nor name an app studied for ideas: those notes live in `.local/references/` (local, one file per app), a decision they led to stated on its own. A familiar editor's behavior may be named ("as VS Code's explorer").
 
 ## Invariants
 

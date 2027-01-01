@@ -1,8 +1,7 @@
 # WSL projects
 
 A folder in a WSL distro, read by a helper of Sidekyk's inside the distro (`wsl-helper.md`): what the
-user sees, how a folder finds its machine, what starts a distro. Not tried on Windows yet
-(`../../ROADMAP.md`).
+user sees, how a folder finds its machine, what starts a distro. Not tried on Windows yet.
 
 ## Behaviour
 

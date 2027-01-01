@@ -63,13 +63,10 @@ agent edits files ─▶ watcher of the project on screen (notify, 250 ms quiet 
   capture's), the scenarios' data in `*.fixture-data.ts`; `app/` picks one, `DevModePage.tsx` the
   fixtures in a chunk loaded only in dev builds. `shared/`: tokens, primitives, session state (`useSessionState`),
   keys, errors, i18n, the panel contract, the project type.
-- Rules (`pnpm boundaries:check`): `app` composes and owns no workflow state; `modules` never import
-  `app`, `infrastructure` or another module; outside a module only its `index.ts`; inside one,
-  `domain` imports neither `application` nor `interfaces`, `application` not `interfaces`;
-  `infrastructure` never imports `app`; `shared` imports only `shared`; `@tauri-apps/*` only in
-  `infrastructure/tauri/`; `infrastructure/fixtures/` only from `app/DevModePage.tsx`; only
-  `shared/projects/` reads a location's variant (`project-place.ts`), the fixtures aside. A
-  relative import meets the rules of the `@/` path it names.
+- Rules (`pnpm boundaries:check`), beside those of `AGENTS.md`, Code: `app` composes and owns no
+  workflow state; `infrastructure` never imports `app`; `infrastructure/fixtures/` only from
+  `app/DevModePage.tsx`; only `shared/projects/` reads a location's variant (`project-place.ts`),
+  the fixtures aside. A relative import meets the rules of the `@/` path it names.
 - Panels: `PanelDefinition` and `PanelProps` (`shared/panels/panel.ts`): what a module gives the
   app, and what the app gives a panel, each field documented there. The panel remounts per
   project, folder and zoom; what must survive lives in `useSessionState`.

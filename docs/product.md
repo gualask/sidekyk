@@ -45,7 +45,7 @@ focus and text in a scaled layer, every panel live when zoomed out. Approved moc
   follow the project whose files changed last.
 - In the viewer: several commented hunks copied as a batch; side by side; unchanged
   regions expanded on demand; opening the editor at a line; a setting for context lines.
-- Glass blur (GPU), rich-text editors. Open: a `PRODUCT.md`.
+- Glass blur (GPU), rich-text editors.
 - Input from anywhere: selected text captured in any app (Windows accessibility,
   not terminals), double-tap modifiers (a global keyboard hook), link previews, backgrounds.
 - For captures: drawing tools beyond annotations, a board, presentation mode (our own

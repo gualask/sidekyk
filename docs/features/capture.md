@@ -1,8 +1,7 @@
 # Capture
 
 An area of the screen captured from any app, the crop for a card or a sub-task in the capture window
-(`capture-window.md`). Built on macOS (14 at least); Windows and Linux next
-(`../../ROADMAP.md`).
+(`capture-window.md`). Built on macOS alone (14 at least).
 
 ## Behaviour
 

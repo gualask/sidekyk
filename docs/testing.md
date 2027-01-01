@@ -47,8 +47,7 @@ platforms before a release. Actions pinned to a commit, the version in a comment
 
 ## Trying it on Windows and Linux
 
-What the Mac cannot show (ROADMAP, Verify on the packaged app), tried by hand; the log comes back
-for reading.
+What the Mac cannot show, tried by hand; the log comes back for reading.
 
 - On Windows, use the installer from `build.yml` to test the packaged app with WSL projects.
   On Linux x64, download the package for your distribution from the
@@ -72,7 +71,7 @@ for reading.
 ## Browser fixtures
 
 `pnpm dev`, `http://localhost:1420/?dev=app&scenario=…` (`src/app/DevModePage.tsx` on `src/infrastructure/fixtures/`, dev builds only): the app on
-in-memory ports. UI changes are checked there, light and dark.
+in-memory ports.
 
 - Scenarios: `review` (changes, commits, notes, long files changed in many places; a WSL clone
   whose helper takes 1.5 s to start), `clean`, `no-repo`, `large`, `problems` (a missing
@@ -101,7 +100,8 @@ in-memory ports. UI changes are checked there, light and dark.
 
 ## Timing tests
 
-Ignored by default, run in release with `--ignored --nocapture`:
+A performance question is measured once it is a problem, with a temporary setup that leaves no code
+in the app. What stays is tests, ignored by default, run in release with `--ignored --nocapture`:
 
 - `backend_timings` (`SIDEKYK_BENCH_REPO=<repo>`): snapshot, summary, tree and its walk without
   git, the palette's search over it, the largest Markdown file's preview (read, parsed, as JSON),

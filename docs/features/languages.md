@@ -54,5 +54,5 @@ The UI in English and Italian: the frontend's text, and what the backend writes 
   2023-08). For two languages and a few hundred strings none adds what we need; the check gives
   unused-key safety. Pattern from Fyler, English as source.
 - `navigator.languages` over a Rust locale crate: WKWebView reports the system's
-  languages inside an `.app` with or without `CFBundleLocalizations` (a Swift harness). WebKitGTK
-  and WebView2: to try (`ROADMAP.md`).
+  languages inside an `.app` with or without `CFBundleLocalizations` (a Swift harness). Not tried in
+  WebKitGTK and WebView2.

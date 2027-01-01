@@ -87,4 +87,4 @@ hashes): `../product.md`, Not taken.
   across files.
 - Suggestions from the folder on screen, its paths relative to it: what the agent
   working there reads.
-- No way yet to say "not a reference": a tint does nothing until clicked; decided once tried.
+- No way to say "not a reference": a tint does nothing until clicked.

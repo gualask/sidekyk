@@ -1,10 +1,9 @@
 # Quick note
 
 A note written from any app, for the Inbox unless another place is chosen: a global shortcut
-shrinks Sidekyk's window to a field, `↵` adds the note and the window goes back as it was (macOS;
-Windows and Linux in `../../ROADMAP.md`). The window shrunk and back: `compact-window.md`. The Inbox,
-and the field that says where a note goes: `notes.md`. The box that writes a card inside the app:
-`note-box.md`.
+shrinks Sidekyk's window to a field, `↵` adds the note and the window goes back as it was (macOS
+alone). The window shrunk and back: `compact-window.md`. The Inbox, and the field that says where a
+note goes: `notes.md`. The box that writes a card inside the app: `note-box.md`.
 
 ## Behaviour
 

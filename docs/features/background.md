@@ -53,5 +53,5 @@ hidden.
   on Linux (single instance).
 - A plain tray: no change count, no dot for hidden changes (always on while an agent
   works).
-- Open: the default shortcut (`⌃⌥Space` is "next input source" with two input sources; `⌥Space` is
-  Raycast's and Alfred's).
+- `⌃⌥Space` by default, though with two input sources it is macOS's "next input source" (the app
+  warns); `⌥Space` is Raycast's and Alfred's.

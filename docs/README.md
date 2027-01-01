@@ -1,8 +1,8 @@
 # Docs
 
-For people and coding agents working on Sidekyk. Terse: facts, decisions with their reason,
-numbers, sources; the current state, not a changelog (no dates, no history). One fact in one file;
-the others point to it.
+For people and coding agents working on Sidekyk. How these files are written, and where the rest
+goes (work left, plans, what was read of other tools): `AGENTS.md`, Docs. Paths in them are relative
+to the file; `AGENTS.md` is at the root.
 
 - `product.md`: what Sidekyk is for, guardrails, layout, what is not taken, out of scope.
 - `architecture.md`: data flow, the frontend's map and layer rules, logs.
@@ -53,14 +53,3 @@ the others point to it.
   - `updates.md`: the app's own updates, the release workflow, signatures, macOS's first launch.
 - `testing.md`: what the checks, the browser fixtures and the timing tests cover.
 - `container-fixture.md`: the Linux container that stands in for a WSL distro on the Mac.
-- Plans, designs agreed but not built, are local and not versioned: `../.cflow/plans/`; specs
-  made from them in `../.cflow/specs/`.
-
-## Where things go
-
-- To do: one line in `ROADMAP.md`, with a link to its plan when it has one.
-- Built: the item leaves `ROADMAP.md`; what it does and why goes into `features/`, in the same
-  commit, and leaves the plan. A plan wholly built is deleted.
-- A decision states its reason; facts about other tools cite their documentation, never an app's code
-  (`AGENTS.md`, Docs): what was read there is noted in `../.local/references/`, local.
-- Paths in `docs/` are relative to the file; `AGENTS.md` and `ROADMAP.md` are at the root.

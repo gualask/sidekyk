@@ -1,8 +1,7 @@
 # The compact window
 
 Sidekyk's window shrunk to one small view over any app, then back as it was: what the quick note
-(`quick-note.md`) and the capture window (`capture-window.md`) share. Built on macOS; Windows and
-Linux: `../../ROADMAP.md`.
+(`quick-note.md`) and the capture window (`capture-window.md`) share. Built on macOS alone.
 
 ## Behaviour
 
