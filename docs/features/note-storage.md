@@ -9,7 +9,8 @@ store in memory, moves between books, export, a project's removal. What they sho
 - Books: the notes of a project or of the Inbox. On the wire a string, the project's
   id or `inbox` (`INBOX_BOOK`, never a project id), made a `Book` (`Inbox | Project { id, name }`)
   in the interface. The store refuses on the Inbox what only a project's notes have (statuses, an
-  order): programming errors, not user-facing codes. A note there is to do, whatever brings it.
+  order): programming errors, not user-facing codes. A note there is to do, whatever brings it: the
+  book in memory decides it, not who asks (`NoteBook::begun`).
 - Storage: `<app data>/notes/<name>-<6 hex>/` per project (named when first written) and
   `notes/inbox/`, never in a project's folder: `project.json` (the project's id), one `<id>.json` per
   note (`Note`: text, position, edited, statuses, images, sub-tasks), and its images' files. Ids are
@@ -34,9 +35,9 @@ store in memory, moves between books, export, a project's removal. What they sho
   read again at the next call. Safe because only the app writes there (single instance, every
   change through the store); a sync must write through it too.
 - What receives is written first, so a failure between two files leaves what moves in both, never in
-  neither: of two books the one that takes (`NotesStore::exchange`), of two notes the one a sub-task or
-  a card goes into, and a sub-task made a note before its card. Reading keeps one (`NoteBook::mended`:
-  the note over the sub-task, of two sub-tasks the first in order), and the next change writes it.
+  neither: of two books the one that takes (`NotesStore::exchange`), of two notes the one that gets the
+  sub-task, and a sub-task made a note before its card. Reading keeps one (`NoteBook::mended`: the note
+  over the sub-task, of two sub-tasks the first in order), and the next change writes it.
 - Moving: a note (`move_note`) keeps its id, its record and its sub-tasks, and goes on top of the
   target. `unmove_note` undoes: back to its place as it is by then (`NoteBook::take_back`; with the
   record it had before, if it was in the Inbox), or as it was once gone from there. The book moved to

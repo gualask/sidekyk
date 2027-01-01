@@ -60,7 +60,7 @@ impl NotesStore {
             }
             let notes = &mut kept.notes;
             let now = now();
-            let (part, mut touched) = target_part(book, notes, target, text, now)?;
+            let (part, mut touched) = target_part(notes, target, text, now)?;
             touched.extend(notes.add_images(&part, written.added, now)?.1);
             for (replaced, image) in written.remarked {
                 touched.extend(notes.replace_image(&part, &replaced, image, now)?.1);

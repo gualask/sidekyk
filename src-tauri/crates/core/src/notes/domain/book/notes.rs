@@ -10,7 +10,8 @@ use super::{above, below, checked_note, checked_text, missing, NoteBook, Touched
 const MIN_GAP: f64 = 1e-9;
 
 impl NoteBook {
-    /// A note written on top of the others with its sub-tasks, its record begun with `status`.
+    /// A note written on top of the others with its sub-tasks, its record begun with `status`
+    /// (`begun`).
     pub(in crate::notes::domain) fn add(
         &mut self,
         id: String,
@@ -27,7 +28,7 @@ impl NoteBook {
             position: self.top_position(None),
             text,
             edited: now,
-            statuses: Statuses::begun(status, now),
+            statuses: Statuses::begun(self.begun(status), now),
             images: Vec::new(),
             subtasks,
         };
@@ -110,8 +111,8 @@ impl NoteBook {
         Ok(touched)
     }
 
-    /// Puts a note that was deleted, or made a sub-task, back in the place it had, with the record
-    /// it had (undo, `take_back`).
+    /// Puts a note that was deleted, moved or made a sub-task back in the place it had, with the
+    /// record it had (undo, `take_back`, `entering`).
     pub(in crate::notes::domain) fn restore(
         &mut self,
         was: Note,
@@ -119,6 +120,7 @@ impl NoteBook {
     ) -> anyhow::Result<Vec<Touched>> {
         checked_note(&was)?;
         let (note, gave) = self.take_back(was, false, now);
+        let note = self.entering(note, now);
         let mut touched = vec![self.replace(note)];
         touched.extend(gave);
         Ok(touched)
@@ -166,19 +168,20 @@ impl NoteBook {
         Ok(touched)
     }
 
-    /// Takes in a note moved from another book, with its id: on top of the others.
+    /// Takes in a note moved from another book, with its id: on top of the others (`entering`).
     pub(in crate::notes::domain) fn receive(
         &mut self,
         note: Note,
+        now: u64,
     ) -> anyhow::Result<(Note, Vec<Touched>)> {
         checked_note(&note)?;
         let position = self.top_position(Some(&note.id));
-        let note = Note { position, ..note };
+        let note = self.entering(Note { position, ..note }, now);
         let touched = vec![self.replace(note.clone())];
         Ok((note, touched))
     }
 
-    /// Takes in every note of another book, below its own in their order.
+    /// Takes in every note of another project, below its own in their order.
     pub(in crate::notes::domain) fn put_below(
         &mut self,
         mut notes: Vec<Note>,
@@ -361,7 +364,7 @@ mod tests {
 
     #[test]
     fn a_missing_note_is_named_as_such() {
-        let mut book = NoteBook::default();
+        let mut book = empty();
         for error in [
             book.undo_status("gone", 1).unwrap_err(),
             book.set_status("gone", NoteStatus::Done, 1).unwrap_err(),
@@ -430,7 +433,7 @@ mod tests {
         let mut giving = with_notes(&["one", "two", "three"]);
         let two = id_of(&giving, "two");
         giving.set_status(&two, NoteStatus::Done, 5).unwrap();
-        let mut taking = NoteBook::default();
+        let mut taking = empty();
         taking
             .add(id(9), "theirs".into(), NoteStatus::Todo, Vec::new(), 1)
             .unwrap();

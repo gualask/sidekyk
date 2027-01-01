@@ -69,7 +69,7 @@ impl NotesStore {
             Some(folder) => read_folder(storage, folder)?,
             None => FolderFiles::default(),
         };
-        let (notes, pending) = NoteBook::mended(notes);
+        let (notes, pending) = NoteBook::mended(book, notes);
         if let Some(folder) = folder.as_deref() {
             self.sweep_once(storage, book, folder, &notes, &images);
         }

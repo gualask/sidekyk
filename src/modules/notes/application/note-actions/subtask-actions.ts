@@ -1,6 +1,5 @@
 import { noteName } from '../../domain/notes';
-import type { Note, NoteStatus, Subtask, SubtaskStatus } from '../../domain/notes.types';
-import { begunIn } from '../../domain/status';
+import type { Note, Subtask, SubtaskStatus } from '../../domain/notes.types';
 import {
     withNested,
     withoutSubtask,
@@ -19,7 +18,6 @@ export function subtaskActions(changes: NoteChanges) {
     const { book, port, i18n, update, updated, send, restore, toldWithUndo } = changes;
     const { t } = i18n;
 
-    const nested = ({ text }: Note) => t('subtasks.nested', { title: noteName(text, i18n) });
     /** Puts a sub-task of `note` back where it was, from wherever it is by then. */
     const putBack = (note: Note, was: Subtask) => {
         const index = note.subtasks.findIndex(({ id }) => id === was.id);
@@ -50,21 +48,14 @@ export function subtaskActions(changes: NoteChanges) {
                 updated,
             );
         },
-        /**
-         * Puts a sub-task in `into`, its own note or another, right after one there, or on top
-         * (null). In another it says so.
-         */
-        placeSubtask: async (note: Note, subtask: Subtask, into: Note, after: string | null) => {
-            const { id } = subtask;
-            update((notes) => withSubtaskPlaced(notes, note.id, id, into.id, after, Date.now()));
-            const placed = await send(
+        /** Puts a sub-task right after another of its note, or on top (null): it shows by itself. */
+        placeSubtask: (note: Note, { id }: Subtask, after: string | null) => {
+            update((notes) => withSubtaskPlaced(notes, note.id, id, after, Date.now()));
+            void send(
                 t('subtasks.moveFailed'),
-                () => port.placeSubtask(book, note.id, id, into.id, after),
+                () => port.placeSubtask(book, note.id, id, after),
                 updated,
             );
-            if (placed && into.id !== note.id) {
-                toldWithUndo(nested(into), () => putBack(note, subtask));
-            }
         },
         /** Makes a note the last sub-task of another. */
         nest: async (note: Note, into: Note) => {
@@ -74,15 +65,15 @@ export function subtaskActions(changes: NoteChanges) {
                 () => port.nestNote(book, note.id, into.id),
                 updated,
             );
-            if (done) toldWithUndo(nested(into), () => restore(note));
+            const title = noteName(into.text, i18n);
+            if (done) toldWithUndo(t('subtasks.nested', { title }), () => restore(note));
         },
-        /** Makes a sub-task a note with a status, right after another, or on top (null). */
-        takeOut: async (note: Note, subtask: Subtask, status: NoteStatus, after: string | null) => {
-            const begun = begunIn(book, status);
-            update((notes) => withTakenOut(notes, note.id, subtask, begun, after, Date.now()));
+        /** Makes a sub-task a note right below its own, with its status. */
+        takeOut: async (note: Note, subtask: Subtask) => {
+            update((notes) => withTakenOut(notes, note.id, subtask, book, Date.now()));
             const done = await send(
                 t('subtasks.moveFailed'),
-                () => port.takeSubtaskOut(book, note.id, subtask.id, begun, after),
+                () => port.takeSubtaskOut(book, note.id, subtask.id),
                 updated,
             );
             if (done) toldWithUndo(t('subtasks.becameNote'), () => putBack(note, subtask));

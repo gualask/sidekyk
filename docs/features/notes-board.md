@@ -27,11 +27,10 @@ parts: `sub-tasks.md`; the box a card is written in: `note-box.md`.
   without cards says in To do which key adds one.
 - By hand a card is dragged with the mouse, from any point, its images and links included, once it
   has moved 5 px: less is a click, which opens what it is on. A copy a little tilted follows the
-  pointer and a line shows where the card would land, none where the drop changes nothing. Over
-  Done, folded too, the whole column lights up, since its order is its own. The board's sides and a
-  column's ends scroll as the pointer nears them. `Esc` gives up; a touch scrolls.
-- Held over another for a third of a second, in the middle half of its height, a card goes into it
-  (`sub-tasks.md`): that card lights up, and the copy says so. Passed over sooner, it is between two.
+  pointer and a line shows where the card would land, above or below the one it is over, none where
+  the drop changes nothing. Over Done, folded too, the whole column lights up, since its order is its
+  own. The board's sides and a column's ends scroll as the pointer nears them. `Esc` gives up; a touch
+  scrolls.
 - Brought to Review a card is to confirm, and dragged within it keeps its tag: that it is a question
   is told from its ⋯.
 - From the keyboard, a card's ⋯ gives the five statuses, then Move to top; `⌥↑` and `⌥↓`, with the
@@ -52,13 +51,14 @@ parts: `sub-tasks.md`; the box a card is written in: `note-box.md`.
 - A drag (`interfaces/board/card-drag/`), of a card or of a sub-task's row, keeps its state in
   `CardDrag`, not in the board, which would render every card at each frame. `use-card-drag.ts`
   follows the pointer, listening on the board and not on each card; `landing.ts` says what is under
-  it, `hold.ts` a card held over from one passed over, its timer running only then, `drop.ts` what a
-  drop changes, `edge-scroll.ts` scrolls. `trackPress` (`shared/ui/pointer-drag.ts`) keeps a press a
-  click until it moves. Pointer events, not the browser's drag and drop: on Windows that one needs
-  Tauri's native file drop off (`dragDropEnabled`), which images dropped on cards use
-  (`note-images.md`).
-- A drop, a status from the ⋯ and an agent's change end in the same two rules of the core: a status
-  with its start, a place in the order (`note-storage.md`).
+  it: where it lands and what scrolls, the board's sides for a card alone, since a row stays in its
+  card; `edge-scroll.ts` scrolls it, `drop.ts` makes the change. `trackPress`
+  (`shared/ui/pointer-drag.ts`) keeps a press a click until it moves. Pointer events, not the
+  browser's drag and drop: on Windows that one needs Tauri's native file drop off
+  (`dragDropEnabled`), which images dropped on cards use (`note-images.md`).
+- A card's drop, a status from its ⋯ and an agent's change end in the same two rules of the core: a
+  status with its start, a place in the order (`note-storage.md`). A row's drop ends in the order
+  inside its card (`sub-tasks.md`).
 - Measured on a built page with 1,000 cards, in Chromium (WebKit, to the next frame): the board opened
   46 ms (38), a card done 33 (29), sixty steps of the wheel 430, a frame of a drag 1, 2.5 while an edge
   scrolls, none while the pointer is still, a drop 23. The same with five sub-tasks and ten statuses a
@@ -72,11 +72,13 @@ parts: `sub-tasks.md`; the box a card is written in: `note-box.md`.
   no folder.
 - No circle to tick on a card: the column says the status, a circle would say Done a second time. No
   buttons either (the maintainer: on every card they are a weight to read): a card is text.
+- A drag gives a place and a column, nothing else (the maintainer): a drop that made a card a sub-task,
+  or the reverse, would happen by mistake. Each has that in its ⋯ (`sub-tasks.md`).
 - No priority and no free labels: the order says what matters, a column the stage.
 - No Backlog and no Cancelled: what is not work yet is in the Inbox, what will not be done is deleted.
   Nothing clears Done by itself.
 - When a card in progress began, never for how long: a duration needs a timer to stay true.
-- The drag is ours, under 700 lines. `@atlaskit/pragmatic-drag-and-drop` (4.0.2) is the browser's own
+- The drag is ours, under 550 lines. `@atlaskit/pragmatic-drag-and-drop` (4.0.2) is the browser's own
   drag; `@hello-pangea/dnd` (18.0.1) scrolls one parent, and a column has the board too;
   `@dnd-kit/core` (6.3.1) has no more releases and `@dnd-kit/react` (0.5.4) is before 1.0. Sixty steps
-  of a drag over 33 cards: 23 ms ours, 75-107 theirs, for 0.5 kB compressed against 16-38.
+  of a drag over 33 cards: 23 ms ours, 75-107 theirs, for 2.2 kB compressed against 16-38.

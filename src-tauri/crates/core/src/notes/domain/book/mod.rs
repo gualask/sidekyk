@@ -11,7 +11,7 @@ use std::collections::HashSet;
 pub(super) use subtasks::CannotNest;
 pub use subtasks::MAX_SUBTASKS;
 
-use super::contracts::{Note, NoteImage, NotesCount, Subtask};
+use super::contracts::{Book, Note, NoteImage, NoteStatus, NotesCount, Subtask};
 use super::status::by_place;
 use crate::shared::error::{user_facing, UserFacingErrorCode};
 use crate::shared::id::is_id;
@@ -40,10 +40,12 @@ impl Touched {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) struct NoteBook {
     /// In no particular order.
     pub(super) notes: Vec<Note>,
+    /// Whether they have a status (`Book::has_statuses`); else each is to do.
+    has_statuses: bool,
 }
 
 pub(super) fn missing() -> anyhow::Error {
@@ -103,25 +105,46 @@ fn below(last: Option<f64>) -> f64 {
 }
 
 impl NoteBook {
-    /// A book's notes as read whole, made consistent: an id is in it once. A note stays over a
+    /// The notes of `book` as read whole, made consistent: an id is in it once. A note stays over a
     /// sub-task of the same id, of two sub-tasks the first in the user's order does: a change that
     /// wrote the note receiving one and not the note giving it left it in both. What it had to
     /// mend is touched, so the next write stores it.
-    pub(super) fn mended(mut notes: Vec<Note>) -> (Self, Vec<Touched>) {
+    pub(super) fn mended(book: &Book, notes: Vec<Note>) -> (Self, Vec<Touched>) {
+        let mut read = Self {
+            notes,
+            has_statuses: book.has_statuses(),
+        };
         let mut touched = Vec::new();
-        if notes.iter().all(|n| n.subtasks.is_empty()) {
-            return (Self { notes }, touched);
+        if read.notes.iter().all(|n| n.subtasks.is_empty()) {
+            return (read, touched);
         }
-        notes.sort_by(by_place);
-        let mut seen: HashSet<String> = notes.iter().map(|n| n.id.clone()).collect();
-        for note in &mut notes {
+        read.notes.sort_by(by_place);
+        let mut seen: HashSet<String> = read.notes.iter().map(|n| n.id.clone()).collect();
+        for note in &mut read.notes {
             let before = note.subtasks.len();
             note.subtasks.retain(|s| seen.insert(s.id.clone()));
             if note.subtasks.len() < before {
                 touched.push(Touched::Note(note.id.clone()));
             }
         }
-        (Self { notes }, touched)
+        (read, touched)
+    }
+
+    /// The status a note begins with here, written or moved in with `status`: to do where notes
+    /// have none. The page decides it the same way (`begunIn`,
+    /// `src/modules/notes/domain/status.ts`).
+    fn begun(&self, status: NoteStatus) -> NoteStatus {
+        if self.has_statuses {
+            status
+        } else {
+            NoteStatus::Todo
+        }
+    }
+
+    /// `note` as it comes in from another book, its record going on.
+    fn entering(&self, mut note: Note, now: u64) -> Note {
+        note.statuses.give(self.begun(note.status()), now);
+        note
     }
 
     /// How many of its notes are open, how many done.
@@ -141,7 +164,7 @@ impl NoteBook {
     pub(super) fn has_id(&self, id: &str) -> bool {
         self.notes
             .iter()
-            .any(|n| n.id == id || n.held_at(id).is_some())
+            .any(|n| n.id == id || n.subtask(id).is_some())
     }
 
     /// The notes `touched` names, each once, as they are now; one gone is left out.
@@ -212,7 +235,7 @@ pub(super) mod tests {
     use super::*;
     use crate::notes::domain::status::Statuses;
     use crate::notes::domain::{
-        test_note, test_subtask, ImageKind, MarkedImage, NoteStatus, SourceImage, Subtask,
+        test_note, test_subtask, ImageKind, MarkedImage, Place, SourceImage, SubtaskStatus,
     };
 
     pub(crate) fn id(n: u32) -> String {
@@ -228,8 +251,22 @@ pub(super) mod tests {
             .collect()
     }
 
+    /// A project's book as read from its files.
+    fn read(notes: Vec<Note>) -> (NoteBook, Vec<Touched>) {
+        let project = Book::Project {
+            id: id(0),
+            name: "shop".into(),
+        };
+        NoteBook::mended(&project, notes)
+    }
+
+    /// A project's book without notes.
+    pub(crate) fn empty() -> NoteBook {
+        read(Vec::new()).0
+    }
+
     pub(crate) fn with_notes(texts: &[&str]) -> NoteBook {
-        let mut book = NoteBook::default();
+        let mut book = empty();
         // added bottom first, so they read top to bottom as given
         for (n, text) in texts.iter().rev().enumerate() {
             let id = id(n as u32 + 1);
@@ -254,13 +291,44 @@ pub(super) mod tests {
 
     #[test]
     fn a_count_tells_open_and_done_notes_apart() {
-        assert_eq!(NoteBook::default().count(), NotesCount::default());
+        assert_eq!(empty().count(), NotesCount::default());
         let mut book = with_notes(&["a", "b", "c"]);
         book.set_status(&id_of(&book, "a"), NoteStatus::Done, 10)
             .unwrap();
         book.set_status(&id_of(&book, "b"), NoteStatus::ToConfirm, 10)
             .unwrap();
         assert_eq!(book.count(), NotesCount { open: 2, done: 1 });
+    }
+
+    #[test]
+    fn where_notes_have_no_status_one_is_to_do_however_it_comes_in() {
+        let (mut inbox, _) = NoteBook::mended(&Book::Inbox, Vec::new());
+        let begun = |book: &NoteBook, n: u32| book.find(&id(n)).unwrap().statuses.clone();
+        let parts = vec![Subtask {
+            status: SubtaskStatus::InProgress,
+            ..subtask(2, "part")
+        }];
+        inbox
+            .add(id(1), "written".into(), NoteStatus::ToConfirm, parts, 3)
+            .unwrap();
+        inbox
+            .take_subtask_out(&id(1), &id(2), &Place::Top, 4)
+            .unwrap();
+        assert_eq!(begun(&inbox, 1), Statuses::begun(NoteStatus::Todo, 3));
+        assert_eq!(begun(&inbox, 2), Statuses::begun(NoteStatus::Todo, 4));
+
+        // from a project, moved or moved back, its record goes on
+        let done = |n: u32| Note {
+            statuses: Statuses::begun(NoteStatus::Done, 1),
+            ..test_note(&id(n), "done")
+        };
+        inbox.receive(done(5), 7).unwrap();
+        inbox.restore(done(6), 8).unwrap();
+        for (n, since) in [(5, 7), (6, 8)] {
+            let mut record = done(n).statuses;
+            record.give(NoteStatus::Todo, since);
+            assert_eq!(begun(&inbox, n), record);
+        }
     }
 
     #[test]
@@ -303,7 +371,7 @@ pub(super) mod tests {
             let note = book.find(&id(n)).unwrap();
             note.subtasks.iter().map(|s| s.text.clone()).collect()
         };
-        let (book, touched) = NoteBook::mended(vec![
+        let (book, touched) = read(vec![
             card(1, 2.0, vec![subtask(4, "given"), subtask(5, "kept")]),
             card(2, 1.0, vec![subtask(3, "a card too"), subtask(4, "taken")]),
             card(3, 3.0, Vec::new()),
@@ -314,7 +382,7 @@ pub(super) mod tests {
         assert_eq!(touched, [Touched::Note(id(2)), Touched::Note(id(1))]);
 
         let once = vec![card(1, 0.0, vec![subtask(2, "part")]), card(3, 1.0, vec![])];
-        let (book, touched) = NoteBook::mended(once.clone());
+        let (book, touched) = read(once.clone());
         assert_eq!((book.notes, touched), (once, Vec::new()));
     }
 

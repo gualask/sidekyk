@@ -49,7 +49,7 @@ const BEFORE = [
 describe('the sub-tasks of a note', () => {
     it('go back with Undo where they were, taken out or deleted', async () => {
         const { actions, port, toasts, board } = dinnerActions();
-        const out = actions().takeOut(DINNER, ICE, 'in_progress', 'dinner');
+        const out = actions().takeOut(DINNER, ICE);
         // before the backend answers
         expect(board()).toEqual([
             ['dinner', 'in_progress', ['bread']],
@@ -57,13 +57,7 @@ describe('the sub-tasks of a note', () => {
             ['trip', 'todo', []],
         ]);
         await out;
-        expect(port.takeSubtaskOut).toHaveBeenCalledWith(
-            'shop',
-            'dinner',
-            'ice',
-            'in_progress',
-            'dinner',
-        );
+        expect(port.takeSubtaskOut).toHaveBeenCalledWith('shop', 'dinner', 'ice');
         toasts[0].action?.run();
         expect(board()).toEqual(BEFORE);
         await actions().removeSubtask(DINNER, BREAD);
@@ -79,22 +73,19 @@ describe('the sub-tasks of a note', () => {
     });
 
     it('in the Inbox become notes to do, however far they were', async () => {
-        const { actions, port, board } = dinnerActions(INBOX_BOOK);
-        await actions().takeOut(DINNER, ICE, 'in_progress', null);
-        expect(board()[0]).toEqual(['ice', 'todo', []]);
-        expect(port.takeSubtaskOut).toHaveBeenCalledWith(INBOX_BOOK, 'dinner', 'ice', 'todo', null);
+        const { actions, board } = dinnerActions(INBOX_BOOK);
+        await actions().takeOut(DINNER, ICE);
+        expect(board()[1]).toEqual(['ice', 'todo', []]);
     });
 
-    it('say where they went only in another note', async () => {
-        const { actions, toasts, board } = dinnerActions();
-        await actions().placeSubtask(DINNER, ICE, DINNER, null);
+    it('take another place in their note, saying nothing', async () => {
+        const { actions, port, toasts, board } = dinnerActions();
+        actions().placeSubtask(DINNER, ICE, null);
         expect(board()[0]).toEqual(['dinner', 'in_progress', ['ice', 'bread']]);
+        await vi.waitFor(() =>
+            expect(port.placeSubtask).toHaveBeenCalledWith('shop', 'dinner', 'ice', null),
+        );
         expect(toasts).toEqual([]);
-        await actions().placeSubtask(DINNER, ICE, TRIP, null);
-        expect(board()[1]).toEqual(['trip', 'todo', ['ice']]);
-        expect(toasts.map(({ title }) => title)).toEqual(['Now a sub-task of “trip”']);
-        toasts[0].action?.run();
-        expect(board()[1]).toEqual(['trip', 'todo', []]);
     });
 
     it('are told one that could not be added, for its field to keep it', async () => {

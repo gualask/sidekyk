@@ -1,5 +1,4 @@
 import {
-    begunIn,
     canNest,
     hasStatuses,
     INBOX_BOOK,
@@ -201,12 +200,11 @@ function subtaskCommands({ book }: FixtureBooks) {
             subtaskOf(b, note, id);
             return changed(b, withSubtaskStatus(b.notes, note, id, status, Date.now()));
         },
-        placeSubtask: async (key, note, id, into, after) => {
+        placeSubtask: async (key, note, id, after) => {
             const b = book(key);
             subtaskOf(b, note, id);
-            noteOf(b, into);
-            if (after !== null) subtaskOf(b, into, after);
-            return changed(b, withSubtaskPlaced(b.notes, note, id, into, after, Date.now()));
+            if (after !== null) subtaskOf(b, note, after);
+            return changed(b, withSubtaskPlaced(b.notes, note, id, after, Date.now()));
         },
         nestNote: async (key, id, into) => {
             const b = book(key);
@@ -215,12 +213,10 @@ function subtaskCommands({ book }: FixtureBooks) {
             if (id === into || !canNest(note)) throw failure('unknown');
             return changed(b, withNested(b.notes, note, into, Date.now()));
         },
-        takeSubtaskOut: async (key, note, id, status, after) => {
+        takeSubtaskOut: async (key, note, id) => {
             const b = book(key);
             const was = subtaskOf(b, note, id);
-            if (after !== null) noteOf(b, after);
-            const begun = begunIn(key, status);
-            return changed(b, withTakenOut(b.notes, note, was, begun, after, Date.now()));
+            return changed(b, withTakenOut(b.notes, note, was, key, Date.now()));
         },
         deleteSubtask: async (key, note, id) => {
             const b = book(key);

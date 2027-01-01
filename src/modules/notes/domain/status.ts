@@ -54,8 +54,8 @@ export function hasStatuses(book: string): boolean {
 }
 
 /**
- * The status a note begins with in a book: to do where notes have none. The backend's `begun_in`
- * (`src-tauri/crates/core/src/notes/domain/store/notes.rs`).
+ * The status a note begins with in a book: to do where notes have none. The backend's
+ * `NoteBook::begun` (`src-tauri/crates/core/src/notes/domain/book/mod.rs`).
  */
 export function begunIn(book: string, status: NoteStatus): NoteStatus {
     return hasStatuses(book) ? status : 'todo';
@@ -114,6 +114,11 @@ export function doneNotes(notes: readonly Note[]): Note[] {
     return notes
         .filter((note) => !isOpen(note))
         .sort((a, b) => statusNow(b).since - statusNow(a).since);
+}
+
+/** Whether a column's cards are in the user's order: Done has its own, the last done first. */
+export function inUserOrder(column: Column): boolean {
+    return column !== 'done';
 }
 
 /** A board's notes column by column, each in its order. */

@@ -63,7 +63,7 @@ fn card_of<'a>(book: &'a NoteBook, id: &str) -> Result<&'a Note, Failure> {
         return Ok(note);
     }
     let mut notes = book.notes.iter();
-    let holder = notes.find(|n| n.subtasks.iter().any(|s| s.id == id));
+    let holder = notes.find(|n| n.subtask(id).is_some());
     Err(match holder {
         Some(card) => Failure::invalid(format!(
             "{id} is a sub-task of card {}, use its ID",

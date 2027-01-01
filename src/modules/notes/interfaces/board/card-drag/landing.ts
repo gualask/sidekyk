@@ -1,5 +1,5 @@
 import type { NotePart } from '../../../domain/notes.types';
-import { COLUMNS, type Column } from '../../../domain/status';
+import { COLUMNS, type Column, inUserOrder } from '../../../domain/status';
 import { CARD_ATTRIBUTE, CARDS_ATTRIBUTE, cardElement } from '../../cards/card-attributes';
 import { rowElement, SUBTASK_ATTRIBUTE } from '../../subtasks/subtask-attributes';
 
@@ -27,35 +27,37 @@ export interface Box {
 export interface Taken extends NotePart {
     /** The column its card is in. */
     from: Column;
-    /** Whether another card can take it in. */
-    nests: boolean;
 }
 
 /**
- * Where something dropped lands: in a column, as a card, right after another there or on top
- * (null); in another card, as its last sub-task; in its own card, for a sub-task, right after
- * another there or on top.
+ * Where something dropped lands: a card in a column, at a place of it, right after another or on
+ * top (null), or in all of it, when it has its own order; a sub-task at a place of its own card. No
+ * drop makes one the other.
  */
 export type Landing = {
-    /** What shows it, as much as is on screen: a line between two, or all of what takes it. */
+    /** What shows it, as much as is on screen: a line between two, or the whole column. */
     mark: Box | null;
 } & (
-    | { kind: 'column'; column: Column; after: string | null }
-    | { kind: 'card'; note: string }
+    | { kind: 'place'; column: Column; after: string | null }
+    | { kind: 'column'; column: Column }
     | { kind: 'row'; after: string | null }
 );
 
-/** What is under something being dragged. */
-export interface Under {
-    /** Where it goes in the order there; null where that changes nothing. */
-    place: Landing | null;
-    /** The card that takes it in, held there long enough (`holding`). */
-    taker: Extract<Landing, { kind: 'card' }> | null;
+/** What a column has under something dragged over it. */
+interface Over {
+    /** Where it lands if dropped; null where that changes nothing. */
+    landing: Landing | null;
     /** What scrolls the cards there. */
     scroller: HTMLElement | null;
 }
 
-const NOTHING: Under = { place: null, taker: null, scroller: null };
+const NOTHING: Over = { landing: null, scroller: null };
+
+/** What is under something being dragged. */
+export interface Under extends Over {
+    /** What scrolls sideways, to the other columns; null where it goes to none. */
+    sides: HTMLElement | null;
+}
 
 /** The cards of a column on screen. */
 interface ColumnView {
@@ -69,21 +71,24 @@ interface ColumnView {
 }
 
 /**
- * What is under the pointer at `at`, for something dragged over `board`. Above the board is
- * nothing; below it is still the column there, as the pointer goes past the window's edge to
- * scroll.
+ * What is under the pointer, for something dragged over `board`. Above the board is nothing; below
+ * it is still the column there, as the pointer goes past the window's edge to scroll.
  */
 export function underPointer(board: HTMLElement, taken: Taken, { x, y }: Point): Under {
     const around = board.getBoundingClientRect();
     const over = x >= around.left && x < around.right && y >= around.top;
     const column = over ? COLUMNS.find((name) => x < rightOf(board, name)) : undefined;
     const section = column && sectionOf(board, column);
-    if (!column || !section) return NOTHING;
-    const view = viewOf(section, around, y);
-    const own = view && amongRows(view, taken);
-    if (own) return own;
-    if (column === 'done') return overDone(section.getBoundingClientRect(), around, taken);
-    return view ? amongCards(view, column, taken) : NOTHING;
+    const view = section ? viewOf(section, around, y) : null;
+    const { note, subtask, from } = taken;
+    if (subtask !== null) {
+        // it stays in its card: the board scrolled sideways would only carry that off
+        return { sides: null, ...(view ? amongRows(view, note, subtask) : NOTHING) };
+    }
+    if (section && !inUserOrder(column)) {
+        return { sides: board, ...overWhole(section, around, column, from) };
+    }
+    return { sides: board, ...(column && view ? amongCards(view, column, note) : NOTHING) };
 }
 
 /** Null for a column folded. */
@@ -95,55 +100,45 @@ function viewOf(section: Element, around: DOMRect, y: number): ColumnView | null
     return { cards, scroller, cuts: [inside, around], y: clamp(y, inside.top, inside.bottom) };
 }
 
-/** Over its own card a sub-task goes among the others there; null anywhere else. */
-function amongRows(
-    { cards, scroller, cuts, y }: ColumnView,
-    { note, subtask }: Taken,
-): Under | null {
-    if (subtask === null) return null;
+/** Over its own card a sub-task goes among the others there; anywhere else it goes nowhere. */
+function amongRows(view: ColumnView, note: string, subtask: string): Over {
+    const { cards, scroller, y } = view;
     const card = cardElement(cards, note)?.getBoundingClientRect();
     const rows = rowElement(cards, subtask)?.parentElement;
-    if (!card || !rows || y < card.top || y >= card.bottom) return null;
-    const room = rows.getBoundingClientRect();
-    const place = placeAmong(spansOf(rows, SUBTASK_ATTRIBUTE), room, subtask, y);
-    const mark = place && lineAcross(room, place.middle, cuts);
-    return {
-        place: place && { kind: 'row', after: place.after, mark },
-        taker: null,
-        scroller,
-    };
+    if (!card || !rows || y < card.top || y >= card.bottom) return NOTHING;
+    const gap = gapIn(rows, SUBTASK_ATTRIBUTE, subtask, view);
+    return { landing: gap && { kind: 'row', ...gap }, scroller };
 }
 
-/** Over the cards of a column: among them, or into the one there. */
-function amongCards(
-    { cards, scroller, cuts, y }: ColumnView,
-    column: Column,
-    { note, subtask, nests }: Taken,
-): Under {
-    const room = cards.getBoundingClientRect();
-    const spans = spansOf(cards, CARD_ATTRIBUTE);
-    const place = placeAmong(spans, room, subtask ?? note, y);
-    const mark = place && lineAcross(room, place.middle, cuts);
-    const taker = nests ? takerAmong(spans, note, y) : null;
-    return {
-        place: place && { kind: 'column', column, after: place.after, mark },
-        taker: taker && {
-            kind: 'card',
-            note: taker.id,
-            mark: visible(
-                new DOMRect(room.left, taker.top, room.width, taker.bottom - taker.top),
-                ...cuts,
-            ),
-        },
-        scroller,
-    };
+/** Over the cards of a column a card goes among them. */
+function amongCards(view: ColumnView, column: Column, note: string): Over {
+    const gap = gapIn(view.cards, CARD_ATTRIBUTE, note, view);
+    return { landing: gap && { kind: 'place', column, ...gap }, scroller: view.scroller };
 }
 
-/** Done has its own order: all of it takes what comes from elsewhere. */
-function overDone(column: DOMRect, around: DOMRect, { subtask, from }: Taken): Under {
-    if (subtask === null && from === 'done') return NOTHING;
-    const mark = visible(column, around);
-    return { ...NOTHING, place: { kind: 'column', column: 'done', after: null, mark } };
+/** All of a column with its own order takes a card that comes from another. */
+function overWhole(section: Element, around: DOMRect, column: Column, from: Column): Over {
+    if (from === column) return NOTHING;
+    const mark = visible(section.getBoundingClientRect(), around);
+    return { landing: { kind: 'column', column, mark }, scroller: null };
+}
+
+/**
+ * The gap `dragged` goes in among what is told by `attribute` in some room of a column: after
+ * which, and the line across it that shows it. Null beside itself.
+ */
+function gapIn(
+    room: HTMLElement,
+    attribute: string,
+    dragged: string,
+    { cuts: [inside, around], y }: ColumnView,
+): { after: string | null; mark: Box | null } | null {
+    const { left, top, width, bottom } = room.getBoundingClientRect();
+    const place = placeAmong(spansOf(room, attribute), { top, bottom }, dragged, y);
+    if (!place) return null;
+    // at the end of the column, for a gap past it
+    const line = clamp(place.middle - LINE / 2, inside.top, inside.bottom - LINE);
+    return { after: place.after, mark: visible(new DOMRect(left, line, width, LINE), around) };
 }
 
 /** The part on screen of the place something has on `board`; null when none is. */
@@ -182,18 +177,6 @@ export function placeAmong(
     return { after: above?.id ?? null, middle };
 }
 
-/**
- * The one of `cards` that takes in what is held at `y`: in the middle half of its height, as nearer
- * its ends is a place beside it. Never its own card, `note`.
- */
-export function takerAmong(cards: readonly Span[], note: string, y: number): Span | null {
-    const over = cards.find(({ top, bottom }) => {
-        const end = (bottom - top) / 4;
-        return y >= top + end && y < bottom - end;
-    });
-    return over && over.id !== note ? over : null;
-}
-
 function sectionOf(board: HTMLElement, column: Column): Element | null {
     return board.querySelector(`[${COLUMN_ATTRIBUTE}="${column}"]`);
 }
@@ -209,16 +192,6 @@ function spansOf(room: HTMLElement, attribute: string): Span[] {
         const { top, bottom } = element.getBoundingClientRect();
         return { id: element.getAttribute(attribute) ?? '', top, bottom };
     });
-}
-
-/** A line across a room with its middle at `middle`, or at the end of the column it is past. */
-function lineAcross(
-    room: DOMRect,
-    middle: number,
-    [inside, around]: ColumnView['cuts'],
-): Box | null {
-    const top = clamp(middle - LINE / 2, inside.top, inside.bottom - LINE);
-    return visible(new DOMRect(room.left, top, room.width, LINE), around);
 }
 
 /** The part of a box inside all of `within`; null when none is. */

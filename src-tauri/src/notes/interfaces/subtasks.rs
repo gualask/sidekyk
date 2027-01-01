@@ -2,7 +2,7 @@
 //! that went is not among them.
 
 use crate::notes::interfaces::access::with_notes;
-use sidekyk_core::notes::domain::{Note, NoteStatus, Subtask, SubtaskStatus};
+use sidekyk_core::notes::domain::{Note, Subtask, SubtaskStatus};
 use sidekyk_core::shared::error::AppError;
 
 #[tauri::command]
@@ -37,18 +37,16 @@ pub(crate) async fn set_subtask_status(
 }
 
 #[tauri::command]
-/// Puts a sub-task of `note` in `into`, that note or another, right after its sub-task `after`, or
-/// on top.
+/// Puts a sub-task of `note` right after another there, `after`, or on top.
 pub(crate) async fn place_subtask(
     app: tauri::AppHandle,
     book: String,
     note: String,
     id: String,
-    into: String,
     after: Option<String>,
 ) -> Result<Vec<Note>, AppError> {
     with_notes("place_subtask", app, book, move |store, files, book| {
-        store.place_subtask(files, book, &note, &id, &into, after.as_deref())
+        store.place_subtask(files, book, &note, &id, after.as_deref())
     })
     .await
 }
@@ -68,17 +66,15 @@ pub(crate) async fn nest_note(
 }
 
 #[tauri::command]
-/// Makes a sub-task of `note` a note begun with `status`, right after the note `after`, or on top.
+/// Makes a sub-task of `note` a note right below it, with its status.
 pub(crate) async fn take_subtask_out(
     app: tauri::AppHandle,
     book: String,
     note: String,
     id: String,
-    status: NoteStatus,
-    after: Option<String>,
 ) -> Result<Vec<Note>, AppError> {
     with_notes("take_subtask_out", app, book, move |store, files, book| {
-        store.take_subtask_out(files, book, &note, &id, status, after.as_deref())
+        store.take_subtask_out(files, book, &note, &id)
     })
     .await
 }

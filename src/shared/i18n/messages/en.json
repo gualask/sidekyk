@@ -337,8 +337,6 @@
     "subtasks.more": "More for this sub-task",
     "subtasks.toNote": "Turn into a note",
     "subtasks.backToNote": "Back to the note",
-    "subtasks.nesting": "Becomes a sub-task of “{title}”",
-    "subtasks.becomingNote": "Becomes a note of its own",
     "subtasks.nested": "Now a sub-task of “{title}”",
     "subtasks.becameNote": "Now a note of its own",
     "subtasks.deleted": "Sub-task deleted",

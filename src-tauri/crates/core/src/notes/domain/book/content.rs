@@ -2,7 +2,7 @@
 //! a change of its note. A change that changes nothing touches nothing.
 
 use super::super::contracts::{Note, NoteImage, NotePart};
-use super::{checked_image, checked_text, NoteBook, Touched};
+use super::{checked_image, checked_text, missing, NoteBook, Touched};
 
 impl NoteBook {
     pub(in crate::notes::domain) fn set_text(
@@ -97,7 +97,7 @@ impl NoteBook {
         let note = self.find(&part.note)?;
         let images = match &part.subtask {
             None => &note.images,
-            Some(id) => &note.subtasks[note.subtask_at(id)?].images,
+            Some(id) => &note.subtask(id).ok_or_else(missing)?.images,
         };
         let found = images.iter().find(|i| i.id == image);
         found.ok_or_else(|| no_image(image))
@@ -168,7 +168,7 @@ mod tests {
         let (text, images) = match &part.subtask {
             None => (&note.text, &note.images),
             Some(id) => {
-                let subtask = note.subtasks.iter().find(|s| &s.id == id).unwrap();
+                let subtask = note.subtask(id).unwrap();
                 (&subtask.text, &subtask.images)
             }
         };

@@ -80,11 +80,9 @@ export const tauriNotes: NotesPort = {
     addSubtask: (book, note, text) => invoke('add_subtask', { book, note, text }),
     setSubtaskStatus: (book, note, id, status) =>
         invoke('set_subtask_status', { book, note, id, status }),
-    placeSubtask: (book, note, id, into, after) =>
-        invoke('place_subtask', { book, note, id, into, after }),
+    placeSubtask: (book, note, id, after) => invoke('place_subtask', { book, note, id, after }),
     nestNote: (book, id, into) => invoke('nest_note', { book, id, into }),
-    takeSubtaskOut: (book, note, id, status, after) =>
-        invoke('take_subtask_out', { book, note, id, status, after }),
+    takeSubtaskOut: (book, note, id) => invoke('take_subtask_out', { book, note, id }),
     deleteSubtask: (book, note, id) => invoke('delete_subtask', { book, note, id }),
     restoreSubtask: (book, note, was, index) =>
         invoke('restore_subtask', { book, note, was, index }),

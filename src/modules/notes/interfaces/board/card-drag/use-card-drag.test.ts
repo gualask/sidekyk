@@ -12,12 +12,11 @@ function boardWith(inside: string) {
     board.innerHTML = `<article ${CARD_ATTRIBUTE}="n1">${inside}</article><p>free</p>`;
     document.body.append(board);
     // it fits: its edges have nothing to scroll
-    Object.defineProperty(board, 'scrollLeft', { get: () => 0, set: () => undefined });
+    const sideways = vi.fn();
+    Object.defineProperty(board, 'scrollLeft', { get: () => 0, set: sideways });
     const ref = { current: board };
     const onTake = vi.fn();
-    const { result } = renderHook(() =>
-        useCardDrag(ref, { nests: () => false, onTake, onDrop: vi.fn() }),
-    );
+    const { result } = renderHook(() => useCardDrag(ref, { onTake, onDrop: vi.fn() }));
     const at = (type: string, x: number, init: PointerEventInit = {}) =>
         new PointerEvent(type, {
             clientX: x,
@@ -44,14 +43,14 @@ function boardWith(inside: string) {
     /** The same, and what was taken, as the next frame shows it. */
     const taken = async (selector: string) => {
         move(selector);
-        const { note, subtask, nests } = await vi.waitFor(() => {
+        const { note, subtask } = await vi.waitFor(() => {
             if (!result.current) throw new Error('nothing is dragged');
             return result.current.taken;
         });
         stop();
-        return { note, subtask, nests };
+        return { note, subtask };
     };
-    return { takes, taken, dragged: () => result.current };
+    return { takes, taken, sideways, dragged: () => result.current };
 }
 
 describe('useCardDrag', () => {
@@ -67,13 +66,23 @@ describe('useCardDrag', () => {
         expect(dragged()).toBeNull();
     });
 
-    it('takes a sub-task by its row, which another card can take in', async () => {
+    it('takes a sub-task by its row', async () => {
         const { taken, dragged } = boardWith(
             `<p>text</p><ul><li ${SUBTASK_ATTRIBUTE}="s1"><b>bread</b></li></ul>`,
         );
-        expect(await taken('b')).toEqual({ note: 'n1', subtask: 's1', nests: true });
-        expect(await taken('p')).toEqual({ note: 'n1', subtask: null, nests: false });
+        expect(await taken('b')).toEqual({ note: 'n1', subtask: 's1' });
+        expect(await taken('p')).toEqual({ note: 'n1', subtask: null });
         expect(dragged()).toBeNull();
+    });
+
+    it('scrolls the board sideways for a card, never for a sub-task, which stays in its own', async () => {
+        const { taken, sideways } = boardWith(
+            `<p>text</p><ul><li ${SUBTASK_ATTRIBUTE}="s1">bread</li></ul>`,
+        );
+        await taken('li');
+        expect(sideways).not.toHaveBeenCalled();
+        await taken('p');
+        expect(sideways).toHaveBeenCalled();
     });
 
     it('leaves a field its own press, which selects text', () => {

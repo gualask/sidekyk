@@ -26,13 +26,12 @@ and its drag: `notes-board.md`; the box they are written in: `note-box.md`; thei
   | | Status | Place |
   | --- | --- | --- |
   | A card into a card | In progress and Done stay, any other is To do | Last |
-  | A sub-task made a card | The column's it is dropped on, to confirm in Review; from ⋯ its own; in the Inbox To do | Where dropped; from ⋯, and in Done, right below its card |
+  | A sub-task made a card | Its own; in the Inbox To do | Right below its card |
 
-- A card with sub-tasks goes into no other. One without goes into the card it is held over while
-  dragged, or from its ⋯ into the card above it in its column ("Move into the note above"); neither in
-  Done, whose order is not the user's.
-- Dragged by its row, a sub-task goes to another place in its card, into another card, or to a column,
-  where it is a card.
+- Both from the ⋯, never by a drag (`notes-board.md`): dragged by its row, a sub-task takes another
+  place in its card.
+- A card with sub-tasks goes into no other. One without goes into the card above it in its column
+  ("Move into the note above"), not in Done, whose order is not the user's.
 - Into a card, out of it, deleted: a toast with Undo, which puts it back where it was with what was
   written in it since, and leaves the rest as it is by then. A status shows none.
 - What changes in a sub-task changes its card: its time, and its revision for agents. What counts

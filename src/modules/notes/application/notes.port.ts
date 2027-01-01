@@ -79,30 +79,15 @@ export interface NotesPort {
         id: string,
         status: SubtaskStatus,
     ): Promise<Note[]>;
-    /**
-     * Puts a sub-task of `note` in `into`, that note or another, right after its sub-task `after`,
-     * or on top (null).
-     */
-    placeSubtask(
-        book: string,
-        note: string,
-        id: string,
-        into: string,
-        after: string | null,
-    ): Promise<Note[]>;
+    /** Puts a sub-task of `note` right after another there, `after`, or on top (null). */
+    placeSubtask(book: string, note: string, id: string, after: string | null): Promise<Note[]>;
     /** Makes a note the last sub-task of `into`: `restoreNote` undoes it. */
     nestNote(book: string, id: string, into: string): Promise<Note[]>;
     /**
-     * Makes a sub-task of `note` a note begun with `status` (to do in the Inbox), right after the
-     * note `after`, or on top (null): `restoreSubtask` undoes it.
+     * Makes a sub-task of `note` a note right below it, with its status (to do in the Inbox):
+     * `restoreSubtask` undoes it.
      */
-    takeSubtaskOut(
-        book: string,
-        note: string,
-        id: string,
-        status: NoteStatus,
-        after: string | null,
-    ): Promise<Note[]>;
+    takeSubtaskOut(book: string, note: string, id: string): Promise<Note[]>;
     deleteSubtask(book: string, note: string, id: string): Promise<Note[]>;
     /**
      * Puts a sub-task of `note` that was deleted, or made a note, back at `index` among those there

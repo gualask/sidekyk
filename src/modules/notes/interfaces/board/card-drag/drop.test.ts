@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { NoteActions } from '../../../application/note-actions/note-actions';
 import type { Subtask } from '../../../domain/notes.types';
 import { begun, testNote } from '../../../domain/testing';
@@ -28,49 +28,23 @@ function dropped(note: string, subtask: string | null, where: Where) {
     return asked;
 }
 
-describe('a card dropped', () => {
-    it('in a column takes its status, then its place; in Done, which has its own order, no place', () => {
-        expect(dropped('trip', null, { kind: 'column', column: 'todo', after: 'dinner' })).toEqual([
-            ['setStatus', TRIP, 'todo'],
-            ['place', TRIP, 'dinner'],
-        ]);
-        expect(dropped('trip', null, { kind: 'column', column: 'done', after: null })).toEqual([
-            ['setStatus', TRIP, 'done'],
-        ]);
-    });
-
-    it('goes into another', () => {
-        expect(dropped('trip', null, { kind: 'card', note: 'dinner' })).toEqual([
-            ['nest', TRIP, DINNER],
-        ]);
-    });
+it('gives a card the status of its column, then the place it lands at, if at one', () => {
+    expect(dropped('trip', null, { kind: 'place', column: 'todo', after: 'dinner' })).toEqual([
+        ['setStatus', TRIP, 'todo'],
+        ['place', TRIP, 'dinner'],
+    ]);
+    expect(dropped('trip', null, { kind: 'column', column: 'done' })).toEqual([
+        ['setStatus', TRIP, 'done'],
+    ]);
 });
 
-describe('a sub-task dropped', () => {
-    it('takes its place in its card, or the last of another', () => {
-        expect(dropped('dinner', 'ice', { kind: 'row', after: null })).toEqual([
-            ['placeSubtask', DINNER, ICE, DINNER, null],
-        ]);
-        expect(dropped('dinner', 'ice', { kind: 'card', note: 'trip' })).toEqual([
-            ['placeSubtask', DINNER, ICE, TRIP, null],
-        ]);
-    });
-
-    it('in a column is a card with its status: to confirm in Review, below its card in Done', () => {
-        const inColumn = (column: 'in_progress' | 'review' | 'done', after: string | null) =>
-            dropped('dinner', 'ice', { kind: 'column', column, after });
-        expect(inColumn('in_progress', null)).toEqual([
-            ['takeOut', DINNER, ICE, 'in_progress', null],
-        ]);
-        expect(inColumn('review', 'trip')).toEqual([
-            ['takeOut', DINNER, ICE, 'to_confirm', 'trip'],
-        ]);
-        expect(inColumn('done', null)).toEqual([['takeOut', DINNER, ICE, 'done', 'dinner']]);
-    });
+it('gives a sub-task its place in its card', () => {
+    expect(dropped('dinner', 'ice', { kind: 'row', after: null })).toEqual([
+        ['placeSubtask', DINNER, ICE, null],
+    ]);
 });
 
 it('changes nothing for what is gone by then', () => {
-    expect(dropped('gone', null, { kind: 'card', note: 'trip' })).toEqual([]);
+    expect(dropped('gone', null, { kind: 'place', column: 'todo', after: null })).toEqual([]);
     expect(dropped('dinner', 'gone', { kind: 'row', after: null })).toEqual([]);
-    expect(dropped('trip', null, { kind: 'card', note: 'gone' })).toEqual([]);
 });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Note, NoteStatus, Subtask, SubtaskStatus } from './notes.types';
+import {
+    INBOX_BOOK,
+    type Note,
+    type NoteStatus,
+    type Subtask,
+    type SubtaskStatus,
+} from './notes.types';
 import {
     canNest,
     takenBack,
@@ -47,18 +53,17 @@ describe('sub-tasks', () => {
         expect(withSubtaskStatus(done, 'card', 'two', 'done', 9)[0]).toBe(done[0]);
     });
 
-    it('puts one after another or on top, in its note or in another', () => {
-        const place = (id: string, into: string, after: string | null) =>
-            withSubtaskPlaced(book, 'card', id, into, after, 7);
-        expect(parts(place('one', 'card', 'two')).card).toEqual(['two', 'one', 'three']);
-        expect(parts(place('three', 'card', null)).card).toEqual(['three', 'one', 'two']);
+    it('puts one after another or on top, which changes its note alone', () => {
+        const place = (id: string, after: string | null) =>
+            withSubtaskPlaced(book, 'card', id, after, 7);
+        const moved = place('one', 'two');
+        expect(parts(moved).card).toEqual(['two', 'one', 'three']);
+        expect(moved[0].edited).toBe(7);
+        expect(moved[1]).toBe(other);
+        expect(parts(place('three', null)).card).toEqual(['three', 'one', 'two']);
         // where it is already
-        expect(place('two', 'card', 'one')[0]).toBe(card);
-        expect(place('one', 'card', null)[0]).toBe(card);
-
-        const moved = place('two', 'other', 'theirs');
-        expect(parts(moved)).toEqual({ card: ['one', 'three'], other: ['theirs', 'two'] });
-        expect(moved.map(({ edited }) => edited)).toEqual([7, 7]);
+        expect(place('two', 'one')[0]).toBe(card);
+        expect(place('one', null)[0]).toBe(card);
     });
 
     it('lets into another only a note without sub-tasks', () => {
@@ -85,27 +90,29 @@ describe('sub-tasks', () => {
         }
     });
 
-    it('makes a sub-task a note from then on, where it is put', () => {
+    it('makes a sub-task a note from then on, right below its own, with its status', () => {
         const one = part('one', { text: 'say', images: [image], status: 'done' });
         const notes = [testNote('card', { subtasks: [one] }), other];
-        const out = withTakenOut(notes, 'card', one, 'to_confirm', 'card', 7);
+        const out = withTakenOut(notes, 'card', one, 'shop', 7);
         expect(parts(out)).toEqual({ card: [], other: ['theirs'], one: [] });
         expect(find(out, 'one')).toEqual(
             testNote('one', {
                 position: 0.5,
                 text: 'say',
                 edited: 7,
-                statuses: begun('to_confirm', 7),
+                statuses: begun('done', 7),
                 images: [image],
             }),
         );
-        expect(find(withTakenOut(notes, 'card', one, 'todo', null, 7), 'one')?.position).toBe(-1);
+        // where notes have no status
+        const inbox = withTakenOut(notes, 'card', one, INBOX_BOOK, 7);
+        expect(find(inbox, 'one')?.statuses).toEqual(begun('todo', 7));
     });
 
     it('puts a sub-task back in its place with what was written since', () => {
         const was = part('two', { status: 'in_progress' });
         const notes = [{ ...card, subtasks: [card.subtasks[0], was, card.subtasks[2]] }, other];
-        const out = withTakenOut(notes, 'card', was, 'done', 'card', 7);
+        const out = withTakenOut(notes, 'card', was, 'shop', 7);
         const written = out.map((note) =>
             note.id === 'two' ? { ...note, text: 'more', images: [image] } : note,
         );
@@ -113,8 +120,10 @@ describe('sub-tasks', () => {
         expect(parts(back)).toEqual({ card: ['one', 'two', 'three'], other: ['theirs'] });
         expect(back[0].subtasks[1]).toEqual({ ...was, text: 'more', images: [image] });
 
-        // from the note it is in by then, or as it was once gone
-        const elsewhere = withSubtaskPlaced(notes, 'card', 'two', 'other', null, 8);
+        // from the note it was put into by then, or as it was once gone
+        const [made] = out.filter(({ id }) => id === 'two');
+        const elsewhere = withNested(out, made, 'other', 8);
+        expect(parts(elsewhere).other).toEqual(['theirs', 'two']);
         expect(parts(withSubtaskBack(elsewhere, 'card', was, 1, 9))).toEqual(parts(notes));
         const gone = [testNote('card')];
         expect(withSubtaskBack(gone, 'card', was, 2, 9)[0].subtasks).toEqual([was]);

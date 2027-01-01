@@ -15,20 +15,9 @@ pub(super) fn new_note_id(book: &NoteBook) -> String {
     new_id_unused(|id| book.has_id(id))
 }
 
-/// The status a note written in `book`, or moved there, begins with: to do in a book without
-/// statuses. The page decides it the same way (`begunIn`, `src/modules/notes/domain/status.ts`).
-pub(super) fn begun_in(book: &Book, status: NoteStatus) -> NoteStatus {
-    if book.has_statuses() {
-        status
-    } else {
-        NoteStatus::Todo
-    }
-}
-
-/// The part `target` names in `notes`, the notes of `book`: a new note's own, on top, written with
-/// `text`, or one there, given `text` when some. What it touched comes back too.
+/// The part `target` names in `notes`: a new note's own, on top, written with `text`, or one
+/// there, given `text` when some. What it touched comes back too.
 pub(super) fn target_part(
-    book: &Book,
     notes: &mut NoteBook,
     target: ImageTarget,
     text: Option<String>,
@@ -37,7 +26,6 @@ pub(super) fn target_part(
     match target {
         ImageTarget::New { status } => {
             let id = new_note_id(notes);
-            let status = begun_in(book, status);
             let part = NotePart::own(&id);
             let text = text.unwrap_or_default();
             let (_, touched) = notes.add(id, text, status, Vec::new(), now)?;
@@ -64,7 +52,6 @@ impl NotesStore {
         status: NoteStatus,
         subtasks: Vec<NewSubtask>,
     ) -> anyhow::Result<Note> {
-        let status = begun_in(book, status);
         self.change(storage, book, |notes| {
             let new = |subtask| new_subtask(notes, subtask);
             let subtasks = subtasks.into_iter().map(new).collect();
@@ -151,9 +138,7 @@ impl NotesStore {
         to: &Book,
     ) -> anyhow::Result<MovedNote> {
         let note = self.exchange(storage, from, to, |giving, taking| {
-            let mut note = giving.find(id)?.clone();
-            note.statuses.give(begun_in(to, note.status()), now());
-            let (note, took) = taking.receive(note)?;
+            let (note, took) = taking.receive(giving.find(id)?.clone(), now())?;
             Ok((note, giving.take_out(id), took))
         })?;
         Ok(MovedNote {
@@ -172,11 +157,11 @@ impl NotesStore {
         home: &Book,
     ) -> anyhow::Result<Note> {
         self.exchange(storage, at, home, |giving, taking| {
+            let id = original.id.clone();
             // a book without statuses added one to the record: it goes with the move
-            let (mut note, gave) = giving.take_back(original, at.has_statuses(), now());
-            note.statuses.give(begun_in(home, note.status()), now());
-            let took = taking.restore(note.clone(), now())?;
-            Ok((note, gave, took))
+            let (note, gave) = giving.take_back(original, at.has_statuses(), now());
+            let took = taking.restore(note, now())?;
+            Ok((taking.find(&id)?.clone(), gave, took))
         })
     }
 

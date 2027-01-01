@@ -37,9 +37,8 @@ export function NoteSubtasks({
     const rows: RowActions<Subtask> = {
         open: ({ id }) => onOpen(id),
         setStatus: (subtask, status) => actions.setSubtaskStatus(note, subtask, status),
-        place: (subtask, after) => void actions.placeSubtask(note, subtask, note, after),
-        // right below its note, as far as it is
-        takeOut: (subtask) => void actions.takeOut(note, subtask, subtask.status, note.id),
+        place: (subtask, after) => actions.placeSubtask(note, subtask, after),
+        takeOut: (subtask) => void actions.takeOut(note, subtask),
         remove: (subtask) => void actions.removeSubtask(note, subtask),
         menuClosed: onMenuClosed,
     };

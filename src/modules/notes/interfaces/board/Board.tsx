@@ -2,7 +2,14 @@ import { useMemo, useRef, useState } from 'react';
 import type { NoteActions } from '../../application/note-actions/note-actions';
 import { afterAt } from '../../domain/notes';
 import type { Note, NotePart } from '../../domain/notes.types';
-import { COLUMNS, type Column, columnOf, columnsOf, statusNow } from '../../domain/status';
+import {
+    COLUMNS,
+    type Column,
+    columnOf,
+    columnsOf,
+    inUserOrder,
+    statusNow,
+} from '../../domain/status';
 import type { CardPlace } from '../cards/CardColumn';
 import { NoteCard } from '../cards/note-card/NoteCard';
 import type { NoteOrder } from '../cards/note-card/NoteMenu';
@@ -51,9 +58,8 @@ export function Board({
     if (revealing === 'done' && !doneShown) setDoneShown(true);
     const doneFold = { shown: doneShown, onToggle: () => setDoneShown((shown) => !shown) };
 
-    /** A note's place in its column, and what gives it another; none in Done, which has its order. */
-    const orderOf = (column: Column, note: Note, { index, show }: CardPlace): NoteOrder | null => {
-        if (column === 'done') return null;
+    /** A note's place in its column, and what gives it another. */
+    const orderOf = (column: Column, note: Note, { index, show }: CardPlace): NoteOrder => {
         const moveTo = (to: number) => {
             const after = afterAt(columns[column], note.id, to);
             if (after === undefined) return;
@@ -62,15 +68,18 @@ export function Board({
         };
         return { index, moveTo };
     };
-    const cardIn = (column: Column) => (note: Note, place: CardPlace) => (
-        <NoteCard
-            // Done has its own order: no card there is above another by the user's choice
-            {...cardOf(note, column === 'done' ? null : place.above)}
-            flash={place.flash}
-            order={orderOf(column, note, place)}
-            onMove={() => onMove(note)}
-        />
-    );
+    const cardIn = (column: Column) => (note: Note, place: CardPlace) => {
+        // in an order of its own no card is above another by the user's choice, nor can be moved
+        const ordered = inUserOrder(column);
+        return (
+            <NoteCard
+                {...cardOf(note, ordered ? place.above : null)}
+                flash={place.flash}
+                order={ordered ? orderOf(column, note, place) : null}
+                onMove={() => onMove(note)}
+            />
+        );
+    };
 
     return (
         <div ref={root} className="flex min-h-0 flex-1 flex-col">
@@ -96,7 +105,6 @@ export function Board({
             </div>
             <CardDrag
                 board={board}
-                notes={notes}
                 onTake={closeWhole}
                 onDrop={(taken, landing) => drop(notes, actions, taken, landing)}
             />

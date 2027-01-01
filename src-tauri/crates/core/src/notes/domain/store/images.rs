@@ -44,7 +44,7 @@ impl NotesStore {
             }
             let notes = &mut kept.notes;
             let now = now();
-            let (part, mut touched) = target_part(book, notes, target, None, now)?;
+            let (part, mut touched) = target_part(notes, target, None, now)?;
             let (note, more) = notes.add_images(&part, added, now)?;
             touched.extend(more);
             Ok((note, touched))

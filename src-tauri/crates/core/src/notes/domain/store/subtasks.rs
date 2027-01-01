@@ -2,12 +2,10 @@
 //! Each answers with the notes it changed, as they are then; one that went is not among them. The
 //! Inbox takes them all: what it has none of is its notes' (`Book::has_statuses`).
 
-use super::notes::{begun_in, new_note_id};
+use super::notes::new_note_id;
 use super::{now, NotesStore};
 use crate::notes::domain::book::NoteBook;
-use crate::notes::domain::contracts::{
-    Book, NewSubtask, Note, NoteStatus, Place, Subtask, SubtaskStatus,
-};
+use crate::notes::domain::contracts::{Book, NewSubtask, Note, Place, Subtask, SubtaskStatus};
 use crate::notes::domain::ports::NotesStorage;
 
 /// `new` as a sub-task to add in `book`, with an id of its own there.
@@ -49,19 +47,17 @@ impl NotesStore {
         })
     }
 
-    /// Puts a sub-task of `note` in `into`, that note or another, right after its sub-task `after`,
-    /// or on top.
+    /// Puts a sub-task of `note` right after another there, `after`, or on top.
     pub fn place_subtask(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
         note: &str,
         id: &str,
-        into: &str,
         after: Option<&str>,
     ) -> anyhow::Result<Vec<Note>> {
         self.change_notes(storage, book, |notes| {
-            notes.place_subtask(note, id, into, after, now())
+            notes.place_subtask(note, id, after, now())
         })
     }
 
@@ -77,21 +73,17 @@ impl NotesStore {
         self.change_notes(storage, book, |notes| notes.nest(id, into, now()))
     }
 
-    /// Makes a sub-task of `note` a note begun with `status`, right after the note `after` or on
-    /// top; to do in the Inbox. `restore_subtask` undoes it.
+    /// Makes a sub-task of `note` a note right below it, with its status; to do in the Inbox.
+    /// `restore_subtask` undoes it.
     pub fn take_subtask_out(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
         note: &str,
         id: &str,
-        status: NoteStatus,
-        after: Option<&str>,
     ) -> anyhow::Result<Vec<Note>> {
-        let status = begun_in(book, status);
-        let place = Place::right_after(after);
         self.change_notes(storage, book, |notes| {
-            notes.take_subtask_out(note, id, status, &place, now())
+            notes.take_subtask_out(note, id, &Place::After(note.into()), now())
         })
     }
 
@@ -127,8 +119,9 @@ mod tests {
     use super::super::images::tests::{files_of, screenshot};
     use super::super::tests::*;
     use super::*;
+    use crate::notes::domain::board_order;
     use crate::notes::domain::book::MAX_NOTE_BYTES;
-    use crate::notes::domain::contracts::{ImageTarget, NotePart};
+    use crate::notes::domain::contracts::{ImageTarget, NotePart, NoteStatus};
     use crate::notes::domain::files::note_file;
     use crate::notes::domain::images::image_file;
     use crate::shared::error::{user_facing_code, UserFacingErrorCode};
@@ -184,6 +177,9 @@ mod tests {
         let store = NotesStore::default();
         let (card, _) = split(&store, &storage);
         let single = written(&store, &storage, &shop(), "single");
+        let single = store
+            .set_note_status(&storage, &shop(), &single.id, NoteStatus::Done)
+            .unwrap();
         let changed = store
             .nest_note(&storage, &shop(), &single.id, &card.id)
             .unwrap();
@@ -191,14 +187,7 @@ mod tests {
         assert_eq!(changed[0].subtasks[1].id, single.id);
 
         let changed = store
-            .take_subtask_out(
-                &storage,
-                &shop(),
-                &card.id,
-                &single.id,
-                NoteStatus::Done,
-                Some(&card.id),
-            )
+            .take_subtask_out(&storage, &shop(), &card.id, &single.id)
             .unwrap();
         let ids: Vec<&str> = changed.iter().map(|n| n.id.as_str()).collect();
         assert_eq!(ids, [&single.id, &card.id]);
@@ -229,14 +218,7 @@ mod tests {
             .set_subtask_status(&storage, &Book::Inbox, &list.id, milk, SubtaskStatus::Done)
             .unwrap();
         let changed = store
-            .place_subtask(
-                &storage,
-                &Book::Inbox,
-                &list.id,
-                milk,
-                &list.id,
-                Some(bread),
-            )
+            .place_subtask(&storage, &Book::Inbox, &list.id, milk, Some(bread))
             .unwrap();
         assert_eq!(changed[0].subtasks[1].status, SubtaskStatus::Done);
 
@@ -250,14 +232,7 @@ mod tests {
             .unwrap();
 
         let out = store
-            .take_subtask_out(
-                &storage,
-                &Book::Inbox,
-                &list.id,
-                milk,
-                NoteStatus::Done,
-                Some(&list.id),
-            )
+            .take_subtask_out(&storage, &Book::Inbox, &list.id, milk)
             .unwrap();
         assert_eq!(out[0].status(), NoteStatus::Todo);
         assert_eq!(texts(&store, &storage, &Book::Inbox), ["groceries", "milk"]);
@@ -274,7 +249,7 @@ mod tests {
             let failed = if nested {
                 store.nest_note(&storage, &shop(), &other.id, &card.id)
             } else {
-                store.place_subtask(&storage, &shop(), &card.id, &part.id, &other.id, None)
+                store.take_subtask_out(&storage, &shop(), &card.id, &part.id)
             };
             assert!(failed.is_err());
             storage.works_again();
@@ -291,10 +266,11 @@ mod tests {
             store
                 .set_text(&storage, &shop(), &NotePart::own(&card.id), "again".into())
                 .unwrap();
-            assert_eq!(
-                read_again(&storage),
-                store.notes(&storage, &shop()).unwrap()
-            );
+            let mut kept = store.notes(&storage, &shop()).unwrap();
+            let mut read = read_again(&storage);
+            kept.sort_by(board_order);
+            read.sort_by(board_order);
+            assert_eq!(read, kept);
         }
     }
 
@@ -352,15 +328,8 @@ mod tests {
         next.notes(&storage, &shop()).unwrap();
         assert_eq!(files_of(&storage, &image).len(), 2);
         // out of its note, then moved with it to another book
-        next.take_subtask_out(
-            &storage,
-            &shop(),
-            &card.id,
-            &part.id,
-            NoteStatus::Todo,
-            None,
-        )
-        .unwrap();
+        next.take_subtask_out(&storage, &shop(), &card.id, &part.id)
+            .unwrap();
         assert!(served(&next, &shop()));
         next.nest_note(&storage, &shop(), &part.id, &card.id)
             .unwrap();

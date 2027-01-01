@@ -6,7 +6,7 @@
  */
 import { positionAfter, withItemAfter, withItemAt, withoutNote } from './notes';
 import type { Note, NoteStatus, Subtask, SubtaskStatus } from './notes.types';
-import { statusNow } from './status';
+import { begunIn, statusNow } from './status';
 
 /** The statuses of a sub-task, in the order of its life. */
 export const SUBTASK_STATUSES: readonly SubtaskStatus[] = ['todo', 'in_progress', 'done'];
@@ -75,22 +75,18 @@ export function withoutSubtask(
     return withSubtasks(notes, note, now, (subtasks) => subtasks.filter((each) => each.id !== id));
 }
 
-/**
- * The notes with a sub-task of `note` in `into`, that note or another, right after its sub-task
- * `after`, or on top (null).
- */
+/** The notes with a sub-task of `note` right after another there, `after`, or on top (null). */
 export function withSubtaskPlaced(
     notes: readonly Note[],
     note: string,
     id: string,
-    into: string,
     after: string | null,
     now: number,
 ): Note[] {
-    const moved = notes.find((each) => each.id === note)?.subtasks.find((each) => each.id === id);
-    if (!moved) return [...notes];
-    const without = into === note ? notes : withoutSubtask(notes, note, id, now);
-    return withSubtasks(without, into, now, (subtasks) => withItemAfter(subtasks, moved, after));
+    return withSubtasks(notes, note, now, (subtasks) => {
+        const moved = subtasks.find((each) => each.id === id);
+        return moved ? withItemAfter(subtasks, moved, after) : subtasks;
+    });
 }
 
 /** The notes with one made the last sub-task of `into`: under way or done as it was, else to do. */
@@ -105,23 +101,22 @@ export function withNested(
 }
 
 /**
- * The notes with a sub-task of `note` made a note, its record begun with `status`, right after the
- * note `after`, or on top (null).
+ * The notes of `book` with a sub-task of `note` made a note right below it, its record begun with
+ * the status it has (`begunIn`).
  */
 export function withTakenOut(
     notes: readonly Note[],
     note: string,
-    { id, text, images }: Subtask,
-    status: NoteStatus,
-    after: string | null,
+    { id, text, status, images }: Subtask,
+    book: string,
     now: number,
 ): Note[] {
     const made: Note = {
         id,
-        position: positionAfter(notes, id, after),
+        position: positionAfter(notes, id, note),
         text,
         edited: now,
-        statuses: [{ status, since: now }],
+        statuses: [{ status: begunIn(book, status), since: now }],
         images,
         subtasks: [],
     };
@@ -139,7 +134,7 @@ function takenAway(notes: readonly Note[], id: string, now: number) {
 }
 
 /**
- * The notes with a sub-task of `note` that was deleted, or went elsewhere, back at `index` with the
+ * The notes with a sub-task of `note` that was deleted, or made a note, back at `index` with the
  * status it had (undo): with what was written since where it is by now, which goes; as it was, once
  * gone.
  */

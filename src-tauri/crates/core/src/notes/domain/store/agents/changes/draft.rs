@@ -66,7 +66,7 @@ impl Draft {
         for change in card.subtasks {
             self.change_subtask(&id, &change)?;
             if change.take_out {
-                self.take_out(&id, &change.id, &place)?;
+                self.make(|notes| notes.take_subtask_out(&id, &change.id, &place, now()))?;
                 place = Place::After(change.id.clone());
                 left.push(change.id);
             }
@@ -94,12 +94,6 @@ impl Draft {
             self.make(|notes| notes.set_subtask_status(card, id, status, now()))?;
         }
         Ok(())
-    }
-
-    /// Makes a sub-task a card with the status it has.
-    fn take_out(&mut self, card: &str, id: &str, place: &Place) -> anyhow::Result<()> {
-        let status = self.subtask(card, id)?.status.into();
-        self.make(|notes| notes.take_subtask_out(card, id, status, place, now()))
     }
 
     /// Puts cards into another, last and in their order.
@@ -139,9 +133,7 @@ impl Draft {
 
     /// The sub-task `id` of a card, or the refusal that says it is not there.
     fn subtask(&self, card: &str, id: &str) -> anyhow::Result<&Subtask> {
-        let mut its_own = self.notes.find(card)?.subtasks.iter();
-        let found = its_own.find(|s| s.id == id);
-        found.ok_or_else(|| {
+        self.notes.find(card)?.subtask(id).ok_or_else(|| {
             let rule = format!("card {card} has no sub-task {id}, read it again");
             Failure::invalid(rule).into()
         })
