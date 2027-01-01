@@ -37,8 +37,8 @@ jobs:
           workspaces: src-tauri
       - run: pnpm install --frozen-lockfile
       # only this build and release.yml's ship the helper: any other (cargo test, clippy,
-      # tauri dev) builds without it
-      - run: pnpm tauri build --config src-tauri/tauri.helper.conf.json
+      # tauri dev) builds without it. `-p`: the app alone (release-build.yml)
+      - run: pnpm tauri build --config src-tauri/tauri.helper.conf.json -- -p sidekyk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sidekyk-windows-x64

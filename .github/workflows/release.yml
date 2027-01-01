@@ -1,12 +1,11 @@
-# A release on a tag `vX.Y.Z`, the workspace Cargo.toml's version (docs/features/updates.md):
-# macOS (universal), Linux and Windows x64 built into a draft release while the checks (ci.yml)
-# run; once both pass, latest.json is made from the draft's installers and the draft published.
-# A failed build or check leaves the draft unpublished.
+# A release of the workspace Cargo.toml's version, started by hand on `main`
+# (docs/features/updates.md): macOS (universal), Linux and Windows x64 built into a draft release
+# while the checks (ci.yml) run; once both pass, latest.json is made from the draft's installers
+# and the draft published. A failed build or check leaves the draft unpublished.
 name: Release
 
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,25 +18,32 @@ jobs:
   version:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.workspace.outputs.tag }}
     steps:
+      # the caches another branch writes are lost to the next release
+      - name: Refuse any branch but main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::a release starts from main, not from $GITHUB_REF_NAME"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: The tag names the workspace's version
+      - name: The tag is the workspace's version
+        id: workspace
         run: |
           version=$(cargo metadata --no-deps --format-version 1 \
             --manifest-path src-tauri/Cargo.toml \
             | jq -r '.packages[] | select(.name == "sidekyk") | .version')
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME, but src-tauri/Cargo.toml is at $version"
-            exit 1
-          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
       # Published, a release becomes the latest one, whose latest.json every installed copy
       # reads: a prerelease would reach them all, an older version hide the newest.
       - name: The tag is a stable version above the latest release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.workspace.outputs.tag }}
         run: |
-          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::tag $GITHUB_REF_NAME is not vX.Y.Z"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::src-tauri/Cargo.toml is at ${TAG#v}, not a plain X.Y.Z"
             exit 1
           fi
           # none before the first release; any other failure stops the release
@@ -47,9 +53,9 @@ jobs:
             latest=
           fi
           if [ -n "$latest" ]; then
-            highest=$(printf '%s\n%s\n' "${latest#v}" "${GITHUB_REF_NAME#v}" | sort -V | tail -n1)
-            if [ "$latest" = "$GITHUB_REF_NAME" ] || [ "$highest" != "${GITHUB_REF_NAME#v}" ]; then
-              echo "::error::tag $GITHUB_REF_NAME is not above the latest release, $latest"
+            highest=$(printf '%s\n%s\n' "${latest#v}" "${TAG#v}" | sort -V | tail -n1)
+            if [ "$latest" = "$TAG" ] || [ "$highest" != "${TAG#v}" ]; then
+              echo "::error::src-tauri/Cargo.toml is at ${TAG#v}, not above the latest release, $latest"
               exit 1
             fi
           fi
@@ -70,13 +76,21 @@ jobs:
       contents: write
     outputs:
       id: ${{ steps.create.outputs.id }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
-      - id: create
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # Now, not when the draft is published: GitHub lets no workflow's token tag a commit whose
+      # workflow files differ from main's, and main may have moved by then.
+      - name: Tag the commit
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+      - name: Create the draft
+        id: create
         run: |
           id=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
-            -f tag_name="$GITHUB_REF_NAME" -f name="Sidekyk ${GITHUB_REF_NAME#v}" \
+            -f tag_name="$TAG" -f name="Sidekyk ${TAG#v}" \
             -F draft=true -F generate_release_notes=true --jq .id)
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
@@ -123,7 +137,7 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
   publish:
-    needs: [draft, unix, windows, checks]
+    needs: [version, draft, unix, windows, checks]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -131,12 +145,13 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE: repos/${{ github.repository }}/releases/${{ needs.draft.outputs.id }}
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Generate the updater manifest from the draft
         run: |
           gh api "$RELEASE" > draft.json
-          python3 .github/scripts/updater-manifest.py draft.json "$GITHUB_REF_NAME" > latest.json
+          python3 .github/scripts/updater-manifest.py draft.json "$TAG" > latest.json
       - name: Upload and verify the manifest before publishing
         run: |
           previous=$(jq -r '.assets[] | select(.name == "latest.json") | .id' draft.json)

@@ -1,5 +1,5 @@
-# The AGENTS.md checks, on every platform: run on demand before a release, not on every push.
-# Day to day the checks run on the machine at hand.
+# The AGENTS.md checks on Linux and Windows, on demand and in a release, not on every push. On
+# macOS they run day to day, on the maintainer's machine (docs/testing.md, CI).
 name: CI
 
 on:
@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:

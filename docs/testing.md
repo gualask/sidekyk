@@ -30,19 +30,20 @@ tried in: `container-fixture.md`.
 
 ## CI
 
-On demand only (Actions, Run workflow), or a release's tag: the checks run on the Mac day to
-day, every platform before a release. Actions pinned to a commit, the version in a comment.
+On demand only (Actions, Run workflow): the checks run on the Mac day to day, on the other
+platforms before a release. Actions pinned to a commit, the version in a comment.
 
-- `ci.yml`: the frontend checks and rustfmt on Linux; clippy and `cargo test` on Linux, macOS and
+- `ci.yml`: the frontend checks and rustfmt on Linux; clippy and `cargo test` on Linux and
   Windows, so `#[cfg]` code and each real watcher are built and tried. The Mac cannot type-check
-  for Windows (`onig_sys` builds C).
+  for Windows (`onig_sys` builds C). Not on macOS: the maintainer's Mac runs them, and in a release
+  they would take a Mac its build may then wait for (`features/updates.md`, Release).
 - `build.yml`: an unsigned Windows x64 build, NSIS and MSI as artifacts (14 days; SmartScreen
   warns). `helper.yml` builds the static x64 helper for the installer (musl, `musl-gcc` for
   its C). An independent arm64 job builds the helper natively for the container fixture.
   Both this workflow and `release.yml` bundle the x64 helper in their Windows installers
   through `src-tauri/tauri.helper.conf.json`.
-- `release.yml`: on a `v*` tag, `ci.yml` and every platform's build into a release
-  (`features/updates.md`).
+- `release.yml`: `ci.yml` and every platform's build into a release; `release-retry.yml` starts it
+  again when GitHub had no machine for it (`features/updates.md`, Release).
 
 ## Trying it on Windows and Linux
 

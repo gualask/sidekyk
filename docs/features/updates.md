@@ -1,6 +1,6 @@
 # Updates and releases
 
-The app updates itself from GitHub Releases; a tag builds and publishes a release.
+The app updates itself from GitHub Releases; `release.yml`, started by hand, makes them.
 
 ## Behaviour
 
@@ -33,26 +33,31 @@ The app updates itself from GitHub Releases; a tag builds and publishes a releas
 
 ## Release
 
-- To release, commit the version in `src-tauri/Cargo.toml` and `Cargo.lock`, then push the
-  matching `vX.Y.Z` tag. The release queue runs one tag at a time and holds up to 100 pending
-  runs. After the version check, `release.yml` creates a draft with generated notes.
-- macOS and Linux can build as soon as the draft exists. Windows also needs the x64 WSL helper.
-  Each build uploads its installers and signatures to that draft while `ci.yml` runs. Checks
-  alongside, not first: the builds are the long part, and a failed check costs only their runner
-  time.
-- The version check fails before draft creation if the tag and workspace version differ, if
-  the tag is not a plain `vX.Y.Z` (a prerelease would become the latest release, offered to every
-  copy), or if it is not above the latest release's (an older one would hide the newest). Correct
-  the mismatch and push the matching tag. To reuse a tag after a failed release,
-  delete any draft for that tag and the tag itself before pushing it again.
+- To release, commit the version in `src-tauri/Cargo.toml` and `Cargo.lock` to `main`, then start
+  `release.yml` there (Actions, Release, Run workflow). Releases run one at a time.
+- Not on a pushed tag: a run reads the caches of its own branch or tag and of `main` alone, so a
+  tag's are lost to the next release, and the libraries compiled again are 12 of the Mac's 40
+  minutes. GitHub drops a cache unread for 7 days, and the oldest past 10 GB (a release saves 5).
+- The version must be a plain `X.Y.Z` (a prerelease would become the latest release, offered to
+  every copy) above the latest release's (an older one would hide the newest).
+- The commit gets its tag, `vX.Y.Z`, then a draft with generated notes. Not at publication: GitHub
+  lets no workflow's token tag a commit whose workflow files differ from `main`'s, which may have
+  moved. To release a version again after a failure, first remove both: `gh release delete vX.Y.Z
+  --cleanup-tag`.
+- macOS and Linux build as soon as the draft exists; Windows also needs the x64 WSL helper. Each
+  uploads its installers and signatures to the draft while `ci.yml` runs: the builds are the long
+  part, and a failed check costs only their runner time.
+- GitHub is short of Macs: a job it finds no machine for within 15 minutes is cancelled, and the
+  release fails. `release-retry.yml` (it works from `main` alone) starts again the jobs that never
+  ran, up to ten attempts; one that ran and failed is left to us.
 - Builds: macOS one universal `.dmg` and `.app.tar.gz` (`--target universal-apple-darwin`); Linux on
   Ubuntu 24.04, the oldest runner GitHub is not retiring, for the oldest glibc (2.39: not Ubuntu
   22.04 nor Debian 12): AppImage, `.deb`, `.rpm`; Windows x64, NSIS and MSI with the helper. Each
-  update has its `.sig`. Only the app's binary is compiled (`-- --bin sidekyk`): cargo would build
-  every default member, `sidekyk-agent` among them.
-- Duration, v0.1.0 with cold caches and the checks first: 48 min from the tag. Checks and helper
-  8 min; builds, release profile (LTO, one codegen unit), Linux 16, Windows 24, macOS 39 (arm64
-  19.8 and x86_64 16.0 compiling, one after the other), under its 60-minute limit.
+  update has its `.sig`. Only the app is compiled, not the workspace's `sidekyk-agent`
+  (`-- -p sidekyk`).
+- Duration with cold caches: Linux 16 min, Windows 25, macOS 40 (arm64, then x86_64), under the
+  60-minute limit; about half is whole-program optimization, on one core. It stays: thin LTO takes
+  201 s instead of 477, for an app 11% larger, and the app comes before its build time.
 - `tauri.release.conf.json` turns `createUpdaterArtifacts` on for releases only: no other build
   has the updater's private key, and the bundler refuses a public key without it.
 - After all builds and checks pass, `publish` generates `latest.json` from the draft's uploaded
@@ -106,6 +111,9 @@ The app updates itself from GitHub Releases; a tag builds and publishes a releas
 
 ## Sources
 
+- GitHub's caches: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching;
+  tags made by a workflow: https://docs.github.com/en/rest/releases/releases#create-a-release; the
+  lack of Macs: https://github.com/actions/runner-images/issues/15291
 - Tauri, macOS code signing: https://v2.tauri.app/distribute/sign/macos/
 - Updater install per system: tauri-apps/plugins-workspace, `plugins/updater/src/updater.rs`;
   `latest.json`'s keys: tauri-apps/tauri-action, `src/upload-version-json.ts`;

@@ -89,8 +89,9 @@ jobs:
           uploadUpdaterJson: false
           releaseId: ${{ inputs.release-id }}
           # the app alone: cargo would build the workspace's default members, `sidekyk-agent`
-          # among them, which ships prebuilt from helper.yml
-          args: ${{ inputs.args }} -- --bin sidekyk
+          # among them, which ships prebuilt from helper.yml. By package: Tauri's CLI adds
+          # `--bins`, which overrides any `--bin`.
+          args: ${{ inputs.args }} -- -p sidekyk
       # Screen Recording outlives an update only if the designated requirement pins our leaf
       # certificate: the draft stays unpublished otherwise.
       - name: Check the signature
