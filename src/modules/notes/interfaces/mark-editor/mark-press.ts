@@ -26,7 +26,7 @@ export interface PressContext {
     image: { width: number; height: number };
     scale: number;
     selected: number | null;
-    /** The marks of the note's other images: a new letter comes after theirs too. */
+    /** The marks of the images beside it: a new letter comes after theirs too. */
     taken: readonly Mark[];
     /** A pointer's place in the image's pixels. */
     toImage: (event: { clientX: number; clientY: number }) => MarkPoint;

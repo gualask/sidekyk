@@ -11,7 +11,8 @@ pub mod note_references;
 mod project_removal;
 
 use crate::notes::domain::{
-    image_file, to_markdown, Book, ExportWords, NotesStorage, NotesStore, EXPORT_IMAGES, INBOX_BOOK,
+    copy_text, image_file, to_markdown, Book, ExportWords, Note, NotesStorage, NotesStore,
+    EXPORT_IMAGES, INBOX_BOOK,
 };
 use crate::project_folder::application::ports::Start;
 use crate::projects::application::Projects;
@@ -67,12 +68,12 @@ impl<'a> Notes<'a> {
         Ok(project_book(&self.projects.project(id)?))
     }
 
-    /// What a note's copy puts on the clipboard: its text, then where each image is, a line each,
-    /// as the project's agents name it: as its machine names the notes' files (in a WSL distro,
-    /// its own path). May start that machine (`docs/features/wsl.md`).
+    /// What a note's copy puts on the clipboard (`copy_text`), each image where the project's
+    /// agents find it: as its machine names the notes' files (in a WSL distro, its own path). May
+    /// start that machine (`docs/features/wsl.md`).
     pub fn copy(&self, book: &str, id: &str) -> anyhow::Result<String> {
         let book = self.book(book)?;
-        let (text, images) = self.store.note_copy(self.storage, &book, id)?;
+        let (note, images) = self.store.note_copy(self.storage, &book, id)?;
         let images = match self.place_of(&book)? {
             Some(place) => images
                 .iter()
@@ -83,7 +84,7 @@ impl<'a> Notes<'a> {
                 .collect::<anyhow::Result<_>>()?,
             None => images,
         };
-        Ok(copy_text(&text, &images))
+        Ok(copy_text(&note, &images))
     }
 
     /// Where a book's project's folders are: its first's place, all of them on one machine. None
@@ -128,8 +129,8 @@ impl<'a> Notes<'a> {
         if targets.any(|target| self.projects.holds_host_path(target)) {
             return Err(user_facing(UserFacingErrorCode::ExportInProjectFolder));
         }
-        let markdown = self.store.with_notes(self.storage, &book, |lists, notes| {
-            to_markdown(&project.name, lists, notes, words)
+        let markdown = self.store.with_notes(self.storage, &book, |notes| {
+            to_markdown(&project.name, notes, words)
         })?;
         files.write_whole(&markdown_file, markdown.as_bytes())?;
         match images_folder {
@@ -158,10 +159,11 @@ impl<'a> Notes<'a> {
 
     /// The files of a book's images, every note's.
     fn images(&self, book: &Book) -> anyhow::Result<Vec<String>> {
-        self.store.with_notes(self.storage, book, |_, notes| {
+        self.store.with_notes(self.storage, book, |notes| {
             notes
                 .iter()
-                .flat_map(|note| note.images.iter().map(image_file))
+                .flat_map(Note::every_image)
+                .map(image_file)
                 .collect()
         })
     }
@@ -183,25 +185,13 @@ fn export_paths(path: &Path, project_name: &str, with_images: bool) -> (PathBuf,
     )
 }
 
-/// A note's text, then its images' paths, a line each; without images, the text as it is.
-fn copy_text(text: &str, images: &[String]) -> String {
-    if images.is_empty() {
-        return text.to_string();
-    }
-    let paths = images.join("\n");
-    match text.trim_end() {
-        "" => paths,
-        text => format!("{text}\n\n{paths}"),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::{Arc, Mutex};
 
     use super::fake::Shelf;
     use super::*;
-    use crate::notes::domain::{ImageKind, ImageTarget, PreparedImage};
+    use crate::notes::domain::{ImageKind, ImageTarget, NoteStatus, PreparedImage};
     use crate::projects::application::fake::{Kept, Told};
     use crate::projects::application::tests::{projects, shop};
     use crate::projects::domain::AvatarColor;
@@ -223,11 +213,16 @@ mod tests {
     const WORDS: ExportWords = ExportWords {
         notes: "notes",
         no_notes: "none",
+        todo: "to do",
         in_progress: "in progress",
         review: "review",
         done: "done",
         question: "question",
         to_confirm: "to confirm",
+    };
+
+    const NEW: ImageTarget = ImageTarget::New {
+        status: NoteStatus::Todo,
     };
 
     /// The shop's project, with a note, and where the list is stored.
@@ -239,9 +234,8 @@ mod tests {
         };
         let (projects, storage) = projects(list, &Arc::new(Told::default()));
         let book = project_book(&shop);
-        let open = store.notes(shelf, &book).unwrap().open_list;
         store
-            .add_note(shelf, &book, &open, "try it".into())
+            .add_note(shelf, &book, "try it".into(), NoteStatus::Todo, Vec::new())
             .unwrap();
         (projects, shop, storage)
     }
@@ -310,7 +304,6 @@ mod tests {
             })
             .unwrap();
         let book = project_book(&shop);
-        let open = store.notes(&shelf, &book).unwrap().open_list;
         let image = PreparedImage {
             kind: ImageKind::Png,
             width: 1,
@@ -318,9 +311,7 @@ mod tests {
             original: vec![1],
             thumb: vec![1],
         };
-        store
-            .add_images(&shelf, &book, ImageTarget::New { list: open }, vec![image])
-            .unwrap();
+        store.add_images(&shelf, &book, NEW, vec![image]).unwrap();
         let notes = Notes::new(&projects, &store, &shelf);
         let written = Written::default();
         let refused = notes
@@ -338,7 +329,6 @@ mod tests {
         let (store, shelf) = (NotesStore::default(), Shelf::default());
         let (projects, shop, _) = shop_with_a_note(&store, &shelf);
         let book = project_book(&shop);
-        let open = store.notes(&shelf, &book).unwrap().open_list;
         let image = PreparedImage {
             kind: ImageKind::Png,
             width: 1,
@@ -346,9 +336,7 @@ mod tests {
             original: vec![1],
             thumb: vec![1],
         };
-        store
-            .add_images(&shelf, &book, ImageTarget::New { list: open }, vec![image])
-            .unwrap();
+        store.add_images(&shelf, &book, NEW, vec![image]).unwrap();
         // the image's files deleted by hand from the notes' folder
         let folders = shelf.folders().unwrap();
         let pngs = folders.iter().flat_map(|folder| {
@@ -364,13 +352,5 @@ mod tests {
             .export(&shop.id, Path::new("/home/me/notes"), &WORDS, &written)
             .unwrap_err();
         assert!(format!("{failed:#}").contains("is missing"), "{failed:#}");
-    }
-
-    #[test]
-    fn a_copy_is_the_text_then_a_line_per_image() {
-        let images = ["/n/a.png".to_string(), "/n/b.jpg".to_string()];
-        assert_eq!(copy_text("look\n", &images), "look\n\n/n/a.png\n/n/b.jpg");
-        assert_eq!(copy_text("  \n", &images[..1]), "/n/a.png");
-        assert_eq!(copy_text("only text\n", &[]), "only text\n");
     }
 }

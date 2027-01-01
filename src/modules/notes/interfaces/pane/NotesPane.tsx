@@ -8,7 +8,7 @@ import { ProjectNotes } from './ProjectNotes';
 
 /**
  * The notes of the row selected at all projects, right of the projects: a project's, or the Inbox's
- * (`project` null). What the app asks of them (a list, a note, the Inbox's field) comes as a target.
+ * (`project` null). What the app asks of them (a note, the Inbox's field) comes as a target.
  */
 export function NotesPane({
     project,
@@ -25,14 +25,14 @@ export function NotesPane({
     const { t } = useTranslation();
     return (
         <section
-            aria-label={project ? t('notes.of', { name: project.name }) : t('inbox.title')}
+            aria-label={project ? t('notes.of', { name: project.name }) : t('common.inbox')}
             className="flex h-full min-w-80 flex-1 bg-ui-surface font-sans"
             // the zoom turns it into the file shown
             style={{ viewTransitionName: ZOOM_NAMES.content }}
         >
             <div className="flex w-full min-w-0 flex-col">
                 {project ? (
-                    // another project's notes start as left: no list being named
+                    // another project's board starts with Done folded and no box open
                     <ProjectNotes
                         key={project.id}
                         project={project}

@@ -1,8 +1,9 @@
 # Images in notes
 
 A note holds text and, below it, images: pasted or dropped, shown as thumbnails, copied out as
-paths for an agent. The notes themselves: `notes.md`; the letters and arrows drawn on an image:
-`note-marks.md`. What comes next (capture on every system): `../../.cflow/plans/capture.md`.
+paths for an agent. So does a sub-task (`sub-tasks.md`). The notes themselves: `notes.md`; the letters
+and arrows drawn on an image: `note-marks.md`. What comes next (capture on every system):
+`../../.cflow/plans/capture.md`.
 
 ## Behaviour
 
@@ -10,7 +11,8 @@ paths for an agent. The notes themselves: `notes.md`; the letters and arrows dra
   the middle beyond), in the order they came in. A note may be images alone: its card reads
   "Add a title…" and closing it empty keeps it; without images an empty note still goes (Undo).
 - In, pasted or dropped:
-  - On a card, or in the box of one already there (`note-box.md`): they join it at once.
+  - On a card, its sub-tasks' rows included, or in the box of one already there (`note-box.md`): they
+    join it at once. In a sub-task's box they are the sub-task's; its row on the card shows none.
   - In a new card's box: they wait with its text (a pasted image's preview, else the names, × leaves
     one out).
   - Off the cards of a board: a card of them alone on top of To do, lit up while they pass, whose
@@ -24,18 +26,19 @@ paths for an agent. The notes themselves: `notes.md`; the letters and arrows dra
 - A click on a thumbnail opens the image large over the app, never scaled up: size and weight, `←`
   `→` through the note's images, "Copy image" (PNG), `Esc` or a click outside closes. On hover a
   × takes an image out; its Undo puts back the image alone, the text as it is by then.
-- Copy: the note's text, then each image's absolute path on a line of its own, so an agent reads
-  the file (Claude Code and Codex read it pasted bare, `Application Support`'s space included,
-  outside their folder). A WSL project's note gives the paths as its distro names
-  them. Without images, the text as it is.
+- Copy (`notes.md`): under the text they are of, each image's absolute path on a line of its own, so
+  an agent reads the file (Claude Code and Codex read it pasted bare, `Application Support`'s space
+  included, outside their folder). A WSL project's note gives the paths as its distro names them.
 - Export: a project with images exports a folder, named in the dialog: the Markdown file named
-  after it, the images in `images/`, linked below their note's text (`![](images/<file>)`).
+  after it, the images in `images/`, linked below the text they are of (`![](images/<file>)`).
 
 ## How it is built
 
 - Files beside the notes, in the book's folder (`note-storage.md`, Storage): `<image>.<ext>` as given,
   `<image>.thumb.png` its thumbnail; the note's JSON holds only `images: [{ id, kind, width,
-  height, bytes, marked }]` (`marked`: `note-marks.md`), so the books in memory hold no pixels.
+  height, bytes, marked }]` (`marked`: `note-marks.md`), its sub-tasks' too, so the books in memory
+  hold no pixels. Every walk over a note's images is one, its sub-tasks' included
+  (`Note::every_image`): one left out would lose its files at the next start.
   Ids are 16 hex digits, as notes'.
 - `notes/domain/images.rs` (core, `image` crate): the kind from the bytes, a decode bounded by
   `Limits` (the declared size checked before any pixel), the orientation the file states applied,

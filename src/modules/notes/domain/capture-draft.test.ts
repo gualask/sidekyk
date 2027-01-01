@@ -16,6 +16,7 @@ import {
     withoutCrop,
 } from './capture-draft';
 import { withStep } from './marks';
+import { ownPart } from './notes';
 import { INBOX_BOOK, type Mark, type NoteImage } from './notes.types';
 import { testNote } from './testing';
 
@@ -32,7 +33,6 @@ const image = (id: string, marks: Mark[] | null): NoteImage => ({
 });
 
 const note = testNote('n1', {
-    list: 'l1',
     text: 'the menu',
     images: [image('i1', [mark('A'), mark('B')])],
 });
@@ -41,40 +41,41 @@ const marked = (draft: CaptureDraft, index: number, marks: Mark[]) =>
     withHistory(draft, index, (history) => withStep(history, marks));
 
 const toShop: CaptureDraft = newDraft(
-    { kind: 'place', place: { book: 'shop', list: null } },
+    { book: 'shop', target: { kind: 'new', status: 'todo' } },
     null,
     crop('c1'),
 );
 
+/** A draft that goes to `note`. */
+const toNote: CaptureDraft = newDraft(
+    { book: 'shop', target: { kind: 'part', part: ownPart('n1') } },
+    note,
+    crop('c1'),
+);
+
 describe('initialDestination', () => {
-    it('goes where its entry says, else the last place, else the project on screen, else the Inbox', () => {
-        const last = { book: 'docs', list: 'l2' };
+    it('goes where its entry says, else the last book, else the project on screen, else the Inbox', () => {
+        for (const target of [
+            { kind: 'part', part: ownPart('n1') },
+            { kind: 'new', status: 'question' },
+        ] as const) {
+            expect(
+                initialDestination({ kind: 'into', book: 'shop', target }, 'docs', null),
+            ).toEqual({ book: 'shop', target });
+        }
+        const places = [
+            ['docs', 'shop'],
+            [null, 'shop'],
+            [null, null],
+        ] as const;
         expect(
-            initialDestination(
-                { kind: 'into', book: 'shop', target: { kind: 'note', id: 'n1' } },
-                last,
-                'shop',
-            ),
-        ).toEqual({ kind: 'note', book: 'shop', note: 'n1' });
-        expect(
-            initialDestination(
-                { kind: 'into', book: INBOX_BOOK, target: { kind: 'new', list: 'l0' } },
-                last,
-                'shop',
-            ),
-        ).toEqual({ kind: 'place', place: { book: INBOX_BOOK, list: 'l0' } });
-        expect(initialDestination({ kind: 'last' }, last, 'shop')).toEqual({
-            kind: 'place',
-            place: last,
-        });
-        expect(initialDestination({ kind: 'last' }, null, 'shop')).toEqual({
-            kind: 'place',
-            place: { book: 'shop', list: null },
-        });
-        expect(initialDestination({ kind: 'last' }, null, null)).toEqual({
-            kind: 'place',
-            place: { book: INBOX_BOOK, list: null },
-        });
+            places.map(([last, onScreen]) => initialDestination({ kind: 'last' }, last, onScreen)),
+        ).toEqual(
+            ['docs', 'shop', INBOX_BOOK].map((book) => ({
+                book,
+                target: { kind: 'new', status: 'todo' },
+            })),
+        );
     });
 });
 
@@ -82,11 +83,10 @@ describe('a draft', () => {
     it("starts with its crop selected, after a note's images and with its text", () => {
         expect(toShop.images.map((i) => i.kind)).toEqual(['crop']);
         expect(toShop.selected).toBe(0);
-        const added = newDraft({ kind: 'note', book: 'shop', note: 'n1' }, note, crop('c1'));
-        expect(added.images.map((i) => i.kind)).toEqual(['image', 'crop']);
-        expect(added.selected).toBe(1);
-        expect(added.text).toBe('the menu');
-        expect(added.images[0].history.present).toEqual([mark('A'), mark('B')]);
+        expect(toNote.images.map((i) => i.kind)).toEqual(['image', 'crop']);
+        expect(toNote.selected).toBe(1);
+        expect(toNote.text).toBe('the menu');
+        expect(toNote.images[0].history.present).toEqual([mark('A'), mark('B')]);
     });
 
     it('takes more crops, each selected as it comes, and goes round its images', () => {
@@ -99,8 +99,7 @@ describe('a draft', () => {
     });
 
     it("names a crop by itself and a note's image by its id", () => {
-        const added = newDraft({ kind: 'note', book: 'shop', note: 'n1' }, note, crop('c1'));
-        expect(added.images.map(draftImageId)).toEqual(['i1', 'c1']);
+        expect(toNote.images.map(draftImageId)).toEqual(['i1', 'c1']);
     });
 
     it("lets a crop go, but never a note's own image nor a new note's only crop", () => {
@@ -113,19 +112,17 @@ describe('a draft', () => {
         const fewer = withoutCrop(three, 0);
         expect(draftCrops(fewer)).toEqual(['c2', 'c3']);
         expect(fewer.selected).toBe(1);
-        const added = newDraft({ kind: 'note', book: 'shop', note: 'n1' }, note, crop('c1'));
-        expect(canRemove(added, 0)).toBe(false);
-        expect(canRemove(added, 1)).toBe(true);
+        expect(canRemove(toNote, 0)).toBe(false);
+        expect(canRemove(toNote, 1)).toBe(true);
     });
 });
 
 describe('what a draft writes', () => {
     it("writes every crop, and a note's images only when their marks changed", () => {
-        const added = newDraft({ kind: 'note', book: 'shop', note: 'n1' }, note, crop('c1'));
-        expect(draftImages(added)).toEqual([{ kind: 'crop', crop: 'c1', marks: [], drawn: null }]);
-        expect(draftText(added)).toBeNull();
-        expect(draftChanged(added)).toBe(false);
-        const remarked = marked(added, 0, [mark('A')]);
+        expect(draftImages(toNote)).toEqual([{ kind: 'crop', crop: 'c1', marks: [], drawn: null }]);
+        expect(draftText(toNote)).toBeNull();
+        expect(draftChanged(toNote)).toBe(false);
+        const remarked = marked(toNote, 0, [mark('A')]);
         expect(draftImages(remarked)[0]).toEqual({
             kind: 'image',
             id: 'i1',
@@ -133,7 +130,7 @@ describe('what a draft writes', () => {
             drawn: null,
         });
         expect(draftChanged(remarked)).toBe(true);
-        expect(draftText({ ...added, text: 'two menus' })).toBe('two menus');
+        expect(draftText({ ...toNote, text: 'two menus' })).toBe('two menus');
     });
 
     it('has changed once marked or written in', () => {

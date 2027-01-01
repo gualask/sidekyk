@@ -2,7 +2,7 @@ import { type ComponentProps, useCallback } from 'react';
 import { INBOX_BOOK, notesTarget } from '@/modules/notes';
 import { filesPanel, fileTarget, useShownFile } from '@/modules/project-folder';
 import type { ProjectList } from '@/modules/projects';
-import type { loadCommandPalette, PaletteActions, PaletteBook } from '@/modules/search';
+import type { loadCommandPalette, PaletteActions } from '@/modules/search';
 import { useTranslation } from '@/shared/i18n';
 import type { ProjectFolder, ProjectInfo } from '@/shared/projects/project-info';
 import { remoteMachine } from '@/shared/projects/project-place';
@@ -51,15 +51,12 @@ export function usePaletteContent({
     const { level, toPanel, toNotes } = nav;
     // the file shown, whose lines found come first: worked out only while the palette is open
     const shownFile = useShownFile(level > 0 ? (folder?.id ?? null) : null);
-    // the books of the lists and notes the palette finds at all projects
-    const books = useCallback(
-        (book: string): PaletteBook =>
+    // for the notes the palette finds at all projects
+    const bookName = useCallback(
+        (book: string) =>
             book === INBOX_BOOK
-                ? { name: i18n.t('inbox.title'), inbox: true }
-                : {
-                      name: list?.projects.find((p) => p.id === book)?.name ?? '',
-                      inbox: false,
-                  },
+                ? i18n.t('common.inbox')
+                : (list?.projects.find((p) => p.id === book)?.name ?? ''),
         [list, i18n],
     );
     const actions: PaletteActions = {
@@ -69,9 +66,9 @@ export function usePaletteContent({
             if (hasFiles) toPanel(filesPanel, fileTarget(path, find ?? null));
         },
         // at all projects, the row of their book selected: the Inbox's, or the project's
-        openNotes: (book, notesList, note) => {
+        openNote: (book, note, subtask) => {
             select(book === INBOX_BOOK ? null : book);
-            toNotes(book, notesTarget(notesList, note));
+            toNotes(book, notesTarget({ note, subtask }));
         },
     };
 
@@ -82,7 +79,7 @@ export function usePaletteContent({
         // the distro to start before the project's files are searched, while it is stopped
         stoppedDistro: stopped && folder ? remoteMachine(folder) : null,
         currentFile: open ? shownFile() : null,
-        books,
+        bookName,
         actions,
     };
 }

@@ -9,12 +9,12 @@ use crate::search::domain::{
     self as search, search_every_book, search_notes, SearchRequest, SearchResults,
 };
 
-/// What was typed in the palette, ranked against the projects and the note lists and notes of the
-/// Inbox and every project at all projects, or the files, note lists and notes of the project on
-/// screen. The files are the folder on screen's alone, when it is the project asked for's, ranked
-/// where its files are kept: none while its WSL distro is stopped, which only its Start button
-/// starts. Git runs only to list the files, when its tree is not read yet; the notes are read from
-/// disk only when not already in memory; a book that does not read gives none.
+/// What was typed in the palette, ranked against the projects and the notes of the Inbox and every
+/// project at all projects, or the files and notes of the project on screen. The files are the
+/// folder on screen's alone, when it is the project asked for's, ranked where its files are kept:
+/// none while its WSL distro is stopped, which only its Start button starts. Git runs only to list
+/// the files, when its tree is not read yet; the notes are read from disk only when not already in
+/// memory; a book that does not read gives none.
 pub fn search(
     projects: &Projects,
     store: &NotesStore,
@@ -31,8 +31,8 @@ pub fn search(
     let notes_of = |id: &str| {
         let project = list.find(id).ok()?;
         store
-            .with_notes(storage, &project_book(project), |lists, found| {
-                search_notes(query, &project.id, lists, found)
+            .with_notes(storage, &project_book(project), |found| {
+                search_notes(query, &project.id, found)
             })
             .inspect_err(
                 |error| tracing::debug!(error = %format!("{error:#}"), "no notes to search"),

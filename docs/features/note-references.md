@@ -1,7 +1,7 @@
 # Note references
 
 Files of the project and web addresses in a note's text, recognized as it is typed; `@` suggests
-the files. Notes: `notes.md`. What is not a reference on purpose (a capture's markers, `#list`, commit
+the files. Notes: `notes.md`. What is not a reference on purpose (a capture's markers, `#project`, commit
 hashes): `../product.md`, Not taken.
 
 ## Behaviour
@@ -22,8 +22,8 @@ hashes): `../product.md`, Not taken.
 - Files only in the notes of the project on screen (at level 0 its row selected), while its folder
   shows in Files (not in the Inbox, nor while its WSL distro is stopped); addresses in every note.
 - A card shows them in the accent's color, underlined under the pointer, the tooltip saying where
-  each leads. A click opens it; a click elsewhere opens the card's box (`note-box.md`). In a card's
-  box and in the Inbox's field they are tinted; `⌘`-click (Ctrl elsewhere) opens one, `⌥↵` (Alt+Enter)
+  each leads. A click opens it; a click elsewhere opens the card's box (`note-box.md`). A sub-task's
+  title on the card is plain text. In the box and in the Inbox's field they are tinted; `⌘`-click (Ctrl elsewhere) opens one, `⌥↵` (Alt+Enter)
   the one at the caret, from the keyboard (in the Shortcuts help).
 - `@` and a letter list the folder's files ranked as the palette ranks them, at most 8, under the
   `@` (above it where there is no room): the name, its folder muted, the letters typed in bold.

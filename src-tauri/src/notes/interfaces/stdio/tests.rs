@@ -57,7 +57,7 @@ async fn session(modern: bool) {
     let bridge = Bridge::new(None, |request: Request| async move {
         match request.operation {
             Operation::ListProjects { .. } => Ok(Reply::Text("catalog".into())),
-            Operation::ListLists { .. } => request
+            Operation::ListTodos { .. } => request
                 .project_id
                 .map(Reply::Text)
                 .ok_or(Failure::Unavailable),
@@ -89,7 +89,7 @@ async fn session(modern: bool) {
     }
     let catalog = client.request("tools/list", json!({})).await;
     let tools = catalog["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 7);
+    assert_eq!(tools.len(), 6);
     for tool in tools {
         assert_eq!(
             tool["inputSchema"]["properties"]["projectId"].is_object(),
@@ -101,11 +101,11 @@ async fn session(modern: bool) {
     assert_eq!(invalid["error"]["code"], -32602);
     for (name, arguments, reason) in [
         (
-            "list_lists",
+            "list_todos",
             json!({"projectId":5}),
             "projectId is a string",
         ),
-        ("list_todos", json!({}), "missing field `listId`"),
+        ("get_todo", json!({}), "missing field `todoId`"),
     ] {
         let params = json!({"name":name, "arguments":arguments});
         let reply = client.request("tools/call", params).await;
@@ -117,7 +117,7 @@ async fn session(modern: bool) {
     }
     let projects = client.call("list_projects").await;
     assert_eq!(projects["result"]["content"][0]["text"], "catalog");
-    let missing = client.call("list_lists").await;
+    let missing = client.call("list_todos").await;
     assert_eq!(missing["result"]["isError"], true);
     assert_eq!(
         missing["result"]["content"][0]["text"],
@@ -127,7 +127,7 @@ async fn session(modern: bool) {
         let reply = client
             .request(
                 "tools/call",
-                json!({"name":"list_lists", "arguments":{"projectId":id}}),
+                json!({"name":"list_todos", "arguments":{"projectId":id}}),
             )
             .await;
         assert_eq!(reply["result"]["content"][0]["text"], id);
@@ -151,7 +151,7 @@ async fn both_protocols_allow_project_selection_per_call_and_stop_at_eof() {
 fn advertised_arguments_match_the_operation_contract() {
     let tools = catalog();
     let names: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name.as_ref()).collect();
-    assert_eq!(names.len(), 7);
+    assert_eq!(names.len(), 6);
     for tool in &tools {
         let schema = Value::Object(tool.input_schema.as_ref().clone());
         let decoded = |arguments: &Value| {
@@ -236,6 +236,7 @@ fn sample(schema: &Value) -> Value {
             .as_array()
             .map_or_else(|| json!("sample"), |values| values[0].clone()),
         "integer" => schema["default"].clone(),
+        "boolean" => json!(true),
         "array" => json!([sample(&schema["items"])]),
         "object" => {
             let properties = schema["properties"].as_object().unwrap().iter();

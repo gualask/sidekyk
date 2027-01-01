@@ -9,7 +9,7 @@ use crate::projects::infrastructure::projects_store::ProjectsStore;
 use crate::shared::infrastructure::settings_file::SettingsFile;
 use serde_json::{json, Value};
 use sidekyk_core::notes::application::{project_book, Notes};
-use sidekyk_core::notes::domain::NotesStore;
+use sidekyk_core::notes::domain::{NoteStatus, NotesStore};
 use sidekyk_core::project_folder::application::reader::LocalFolders;
 use sidekyk_core::project_folder::infrastructure::{
     git_cli::LocalFolderBackend, watcher::LocalFolderWatcher,
@@ -19,21 +19,25 @@ use sidekyk_core::projects::domain::{Location, Project};
 use sidekyk_core::projects::infrastructure::machines::local::LocalMachine;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
-fn lists() -> Request {
+/// A reading of the cards of a project.
+fn todos() -> Request {
     Request {
         directory: None,
         project_id: Some(new_id()),
-        operation: Operation::ListLists { cursor: None },
+        operation: list_todos(),
     }
+}
+
+fn list_todos() -> Operation {
+    operation("list_todos", json!({}))
 }
 
 fn operation(name: &str, arguments: Value) -> Operation {
     serde_json::from_value(json!({"name":name,"arguments":arguments})).unwrap()
 }
 
-fn create(list: &str, title: &str) -> Operation {
-    let arguments = json!({"listId":list,"todos":[{"title":title}]});
-    operation("create_todos", arguments)
+fn create(title: &str) -> Operation {
+    operation("create_todos", json!({"todos":[{"title":title}]}))
 }
 
 #[tokio::test]
@@ -44,14 +48,14 @@ async fn a_private_listener_rejects_bad_frames_and_the_same_client_can_reconnect
         tokio::spawn(accept(
             listener,
             Arc::new(|request, _| {
-                assert!(matches!(request.operation, Operation::ListLists { .. }));
+                assert!(matches!(request.operation, Operation::ListTodos { .. }));
                 Ok(Reply::Text("{}".into()))
             }),
         ))
     };
     let task = serve(listener);
     assert!(matches!(
-        call_at(&new_id(), lists()).await,
+        call_at(&new_id(), todos()).await,
         Err(Failure::Offline)
     ));
     let mut pipe = system::connect(&name).await.unwrap();
@@ -64,18 +68,18 @@ async fn a_private_listener_rejects_bad_frames_and_the_same_client_can_reconnect
     let answer = exchange(&mut pipe, other).await.unwrap();
     assert!(matches!(answer, Err(Failure::Version)));
     drop(pipe);
-    let (a, b) = tokio::join!(call_at(&name, lists()), call_at(&name, lists()));
+    let (a, b) = tokio::join!(call_at(&name, todos()), call_at(&name, todos()));
     for result in [a, b] {
         assert!(matches!(result,Ok(Reply::Text(t)) if t=="{}"));
     }
     task.abort();
     let _ = task.await;
     assert!(matches!(
-        call_at(&name, lists()).await,
+        call_at(&name, todos()).await,
         Err(Failure::Offline)
     ));
     let task = serve(system::Listener::bind(&name).await.unwrap());
-    assert!(matches!(call_at(&name, lists()).await, Ok(Reply::Text(t)) if t=="{}"));
+    assert!(matches!(call_at(&name, todos()).await, Ok(Reply::Text(t)) if t=="{}"));
     task.abort();
 }
 
@@ -102,7 +106,7 @@ async fn disconnect_cancels_waiting_work_and_a_lost_write_reply_is_uncertain() {
     });
     let permit = Arc::new(Semaphore::new(1)).try_acquire_owned().unwrap();
     let task = tokio::spawn(serve(server, work, permit));
-    send(&mut client, &serde_json::to_vec(&lists()).unwrap())
+    send(&mut client, &serde_json::to_vec(&todos()).unwrap())
         .await
         .unwrap();
     tokio::task::spawn_blocking(move || started.recv_timeout(Duration::from_secs(3)).unwrap())
@@ -123,8 +127,8 @@ async fn disconnect_cancels_waiting_work_and_a_lost_write_reply_is_uncertain() {
             .writes());
     });
     let request = Request {
-        operation: create(&new_id(), "example"),
-        ..lists()
+        operation: create("example"),
+        ..todos()
     };
     assert!(matches!(
         call_at(&name, request).await,
@@ -142,7 +146,7 @@ async fn a_client_gone_before_its_turn_leaves_the_others_served() {
         listener,
         Arc::new(|_, _| Ok(Reply::Text("{}".into()))),
     ));
-    assert!(matches!(call_at(&name, lists()).await, Ok(Reply::Text(_))));
+    assert!(matches!(call_at(&name, todos()).await, Ok(Reply::Text(_))));
     task.abort();
 }
 
@@ -162,7 +166,7 @@ async fn calls_over_the_limits_wait_and_are_all_served() {
     let calls: Vec<_> = (0..RATE + CAPACITY)
         .map(|_| {
             let name = name.clone();
-            tokio::spawn(async move { call_at(&name, lists()).await })
+            tokio::spawn(async move { call_at(&name, todos()).await })
         })
         .collect();
     for call in calls {
@@ -187,10 +191,10 @@ async fn an_answer_of_another_build_says_so_to_a_read_and_leaves_a_write_uncerta
         }
     });
     let write = Request {
-        operation: create(&new_id(), "example"),
-        ..lists()
+        operation: create("example"),
+        ..todos()
     };
-    let read = call_at(&name, lists()).await;
+    let read = call_at(&name, todos()).await;
     assert!(matches!(read, Err(Failure::Version)));
     let write = call_at(&name, write).await;
     assert!(matches!(write, Err(Failure::Uncertain)));
@@ -295,17 +299,16 @@ async fn two_clients_share_the_desktops_saved_book_and_revocation() {
         system::Listener::bind(&name).await.unwrap(),
         host.handler(),
     ));
-    let response = text(call_at(&name, host.request(Operation::ListLists { cursor: None })).await);
+    let response = text(call_at(&name, host.request(list_todos())).await);
     let project_id = response["projectId"].as_str().unwrap();
     assert_eq!(project_id, host.project.id);
-    assert_eq!(response["lists"][0]["openCount"], 0);
-    let list = response["lists"][0]["id"].as_str().unwrap().to_string();
-    let created = call_at(&name, host.request(create(&list, "Review this"))).await;
+    assert_eq!(response["openCount"], 0);
+    let created = call_at(&name, host.request(create("Review this"))).await;
     let card = text(created)["todos"][0].clone();
     let read = || Request {
         directory: None,
         project_id: Some(project_id.into()),
-        operation: operation("list_todos", json!({ "listId": list })),
+        operation: list_todos(),
     };
     let page = text(call_at(&name, read()).await);
     assert_eq!(page["todos"][0]["revision"], card["revision"]);
@@ -318,7 +321,7 @@ async fn two_clients_share_the_desktops_saved_book_and_revocation() {
     let (ok, conflict) = if a.is_ok() { (a, b) } else { (b, a) };
     assert_eq!(text(ok)["todos"][0]["status"], "done");
     assert!(matches!(conflict, Err(Failure::Conflict(id)) if card["id"] == id.as_str()));
-    assert_eq!(text(call_at(&name, read()).await), json!({"todos":[]}));
+    assert_eq!(text(call_at(&name, read()).await)["todos"], json!([]));
     let project = project_book(&host.project);
     assert_eq!(
         NotesStore::default()
@@ -333,7 +336,7 @@ async fn two_clients_share_the_desktops_saved_book_and_revocation() {
         Err(Failure::Disabled)
     ));
     let discovery = host.request(Operation::ListProjects { cursor: None });
-    let write = host.request(create(&list, "blocked"));
+    let write = host.request(create("blocked"));
     assert!(matches!(
         call_at(&name, discovery).await,
         Err(Failure::Disabled)
@@ -343,7 +346,7 @@ async fn two_clients_share_the_desktops_saved_book_and_revocation() {
         Err(Failure::Disabled)
     ));
     host.enable(true);
-    assert_eq!(text(call_at(&name, read()).await), json!({"todos":[]}));
+    assert_eq!(text(call_at(&name, read()).await)["todos"], json!([]));
     task.abort();
 }
 
@@ -366,7 +369,7 @@ async fn the_same_client_can_select_another_project_even_from_a_registered_folde
     assert_eq!(catalog["projects"].as_array().unwrap().len(), 2);
     let explicit = |id: &str| Request {
         project_id: Some(id.to_string()),
-        ..host.request(Operation::ListLists { cursor: None })
+        ..host.request(list_todos())
     };
     assert_eq!(
         text(call_at(&name, explicit(&other.id)).await)["project"],
@@ -376,7 +379,7 @@ async fn the_same_client_can_select_another_project_even_from_a_registered_folde
         call_at(&name, explicit("missing")).await,
         Err(Failure::Unavailable)
     ));
-    let implicit = host.request(Operation::ListLists { cursor: None });
+    let implicit = host.request(list_todos());
     assert_eq!(text(call_at(&name, implicit).await)["project"], "test");
     task.abort();
 }
@@ -387,15 +390,10 @@ async fn agent_book_timings() {
     let host = Arc::new(Desktop::new());
     let book = project_book(&host.project);
     let writer = NotesStore::default();
-    let list = writer.notes(&host.files, &book).unwrap().open_list;
     for i in 0..1000 {
+        let text = "word ".repeat(if i % 10 == 0 { 600 } else { 40 });
         writer
-            .add_note(
-                &host.files,
-                &book,
-                &list,
-                "word ".repeat(if i % 10 == 0 { 600 } else { 40 }),
-            )
+            .add_note(&host.files, &book, text, NoteStatus::Todo, Vec::new())
             .unwrap();
     }
     drop(writer);
@@ -406,9 +404,8 @@ async fn agent_book_timings() {
     ));
     let mut warm = Vec::new();
     for i in 0..32 {
-        let op = operation("list_todos", json!({ "listId": list }));
         let start = Instant::now();
-        let page = text(call_at(&name, host.request(op)).await);
+        let page = text(call_at(&name, host.request(list_todos())).await);
         assert_eq!(page["todos"].as_array().unwrap().len(), 5);
         let elapsed = start.elapsed();
         if i == 0 {
@@ -422,7 +419,7 @@ async fn agent_book_timings() {
     let todos: Vec<Value> = (1..=20)
         .map(|i| json!({"title":format!("Card {i}")}))
         .collect();
-    let add = operation("create_todos", json!({"listId":list,"todos":todos}));
+    let add = operation("create_todos", json!({ "todos": todos }));
     // the pages took all the calls the channel serves in a second
     tokio::time::sleep(Duration::from_secs(1)).await;
     let start = Instant::now();
@@ -452,7 +449,7 @@ fn a_link_to_an_unregistered_directory_cannot_select_its_parent() {
         Request {
             directory: Some(link),
             project_id: None,
-            ..lists()
+            ..todos()
         },
         &|| false,
     );

@@ -1,12 +1,14 @@
 //! The changes of a call on a copy of the book, each one the book's own.
 use super::super::{now, Note, Touched};
-use super::checks::checked_title;
-use crate::notes::domain::agents::{Edit, Failure, NewTodo};
+use super::checks::{checked_title, subtask_status};
+use crate::notes::domain::agents::{
+    AddedSubtask, Edit, Failure, NewTodo, SubtaskChange, TodoChange,
+};
 use crate::notes::domain::book::NoteBook;
-use crate::notes::domain::store::lists::new_list_id;
 use crate::notes::domain::store::notes::new_note_id;
+use crate::notes::domain::store::subtasks::new_subtask;
 use crate::notes::domain::text::{only_passage, text_parts, with_paragraph};
-use crate::notes::domain::Place;
+use crate::notes::domain::{NewSubtask, NotePart, NoteStatus, Place, Subtask};
 
 /// A copy of the book as the changes leave it, and what they touched.
 pub(super) struct Draft {
@@ -23,133 +25,149 @@ impl Draft {
     }
 
     /// Makes one of the book's own changes.
-    pub(super) fn make<T>(
+    fn make(
         &mut self,
-        change: impl FnOnce(&mut NoteBook) -> anyhow::Result<(T, Vec<Touched>)>,
-    ) -> anyhow::Result<T> {
-        let (value, touched) = change(&mut self.notes)?;
+        change: impl FnOnce(&mut NoteBook) -> anyhow::Result<Vec<Touched>>,
+    ) -> anyhow::Result<()> {
+        let touched = change(&mut self.notes)?;
         self.touched.extend(touched);
-        Ok(value)
-    }
-
-    /// The id of the list a call names, made when its name is of none.
-    pub(super) fn list(&mut self, list: ListRef) -> anyhow::Result<String> {
-        match list {
-            ListRef::Id(id) if self.notes.list_index(&id).is_err() => {
-                Err(Failure::Missing(id).into())
-            }
-            ListRef::Id(id) => Ok(id),
-            ListRef::Name(name) => self.make(|notes| {
-                let (id, _, touched) = notes.list_named(&name, new_list_id(notes))?;
-                Ok((id, touched))
-            }),
-        }
-    }
-
-    pub(super) fn add(&mut self, card: NewTodo, list: &str) -> anyhow::Result<String> {
-        let id = new_note_id(&self.notes);
-        let text = with_paragraph(card.title.trim(), &card.description.unwrap_or_default());
-        let now = now();
-        self.make(|notes| notes.add(id.clone(), list, text, now))?;
-        self.make(|notes| notes.set_status(&id, card.status, now))?;
-        Ok(id)
-    }
-
-    pub(super) fn edit(&mut self, id: &str, edit: &Edit) -> anyhow::Result<()> {
-        let text = edited(self.notes.find(id)?, edit)?;
-        self.make(|notes| notes.set_text(id, text, now()))?;
         Ok(())
     }
 
-    /// Moves cards to the place asked for, in `list` or in the one they share. Without a place
-    /// only those that change list move, to its bottom.
-    pub(super) fn move_cards(
-        &mut self,
-        ids: &[String],
-        list: Option<&str>,
-        place: Option<Place>,
-    ) -> anyhow::Result<()> {
-        match (list, place) {
-            (None, None) => Ok(()),
-            (Some(list), Some(place)) => self.put(ids, list, place),
-            (None, Some(place)) => {
-                let list = self.shared_list(ids)?;
-                self.put(ids, &list, place)
-            }
-            (Some(list), None) => {
-                let elsewhere = |id: &&String| self.notes.note(id).is_some_and(|n| n.list != list);
-                let entering: Vec<String> = ids.iter().filter(elsewhere).cloned().collect();
-                self.put(&entering, list, Place::Bottom)
-            }
-        }
+    /// Adds a card with its sub-tasks, and gives its id.
+    pub(super) fn add(&mut self, card: NewTodo) -> anyhow::Result<String> {
+        let id = new_note_id(&self.notes);
+        let text = written(&card.title, card.description);
+        let subtasks = card.subtasks.into_iter().map(|new| self.to_add(new));
+        let subtasks = subtasks.collect::<Result<_, _>>()?;
+        self.make(|notes| {
+            let added = notes.add(id.clone(), text, card.status, subtasks, now())?;
+            Ok(added.1)
+        })?;
+        Ok(id)
     }
 
-    fn shared_list(&self, ids: &[String]) -> Result<String, Failure> {
-        let mut lists: Vec<&str> = ids
-            .iter()
-            .filter_map(|id| self.notes.note(id))
-            .map(|note| note.list.as_str())
-            .collect();
-        lists.dedup();
-        match lists[..] {
-            [list] => Ok(list.into()),
-            _ => Err(Failure::invalid(
-                "the cards are in different lists, give the one place is for",
-            )),
+    /// Makes the changes of a card, given `status` too when some. The ids of the cards it leaves
+    /// come back: its own, then those of the sub-tasks taken out of it, in a row below it.
+    pub(super) fn change(
+        &mut self,
+        card: TodoChange,
+        status: Option<NoteStatus>,
+    ) -> anyhow::Result<Vec<String>> {
+        let id = card.id;
+        if let Some(edit) = &card.edit {
+            self.edit(&NotePart::own(&id), edit)?;
         }
+        if let Some(status) = status {
+            self.make(|notes| Ok(notes.set_status(&id, status, now())?.1))?;
+        }
+        let mut left = vec![id.clone()];
+        let mut place = Place::After(id.clone());
+        for change in card.subtasks {
+            self.change_subtask(&id, &change)?;
+            if change.take_out {
+                self.take_out(&id, &change.id, &place)?;
+                place = Place::After(change.id.clone());
+                left.push(change.id);
+            }
+        }
+        for new in card.add_subtasks {
+            let subtask = self.to_add(new)?;
+            self.make(|notes| notes.add_subtask(&id, subtask, now()))?;
+        }
+        Ok(left)
     }
 
-    /// Puts cards in a list in a row, in their order.
-    pub(super) fn put(
-        &mut self,
-        ids: &[String],
-        list: &str,
-        mut place: Place,
-    ) -> anyhow::Result<()> {
+    /// Edits a sub-task and gives it a status.
+    fn change_subtask(&mut self, card: &str, change: &SubtaskChange) -> anyhow::Result<()> {
+        let id = &change.id;
+        self.subtask(card, id)?;
+        if let Some(edit) = &change.edit {
+            let part = NotePart {
+                note: card.into(),
+                subtask: Some(id.clone()),
+            };
+            self.edit(&part, edit)?;
+        }
+        if let Some(status) = change.status {
+            let status = subtask_status(status)?;
+            self.make(|notes| notes.set_subtask_status(card, id, status, now()))?;
+        }
+        Ok(())
+    }
+
+    /// Makes a sub-task a card with the status it has.
+    fn take_out(&mut self, card: &str, id: &str, place: &Place) -> anyhow::Result<()> {
+        let status = self.subtask(card, id)?.status.into();
+        self.make(|notes| notes.take_subtask_out(card, id, status, place, now()))
+    }
+
+    /// Puts cards into another, last and in their order.
+    pub(super) fn nest(&mut self, ids: &[String], into: &str) -> anyhow::Result<()> {
+        for id in ids {
+            self.make(|notes| notes.nest(id, into, now()))?;
+        }
+        Ok(())
+    }
+
+    /// Puts cards at a place in a row, in their order.
+    pub(super) fn put(&mut self, ids: &[String], mut place: Place) -> anyhow::Result<()> {
         if let Place::After(other) = &place {
-            let there = |note: &Note| note.list == list && note.is_open();
-            if ids.contains(other) || !self.notes.note(other).is_some_and(there) {
+            if ids.contains(other) || !self.notes.note(other).is_some_and(Note::is_open) {
                 return Err(Failure::invalid(
-                    "place must be top, bottom, or the ID of another card of that list, not done",
+                    "place must be top, bottom, or the ID of another card, not done",
                 )
                 .into());
             }
         }
         for id in ids {
-            self.make(|notes| notes.place(id, list, &place))?;
+            self.make(|notes| notes.place(id, &place))?;
             place = Place::After(id.clone());
         }
         Ok(())
     }
-}
 
-/// A list as a call names it.
-pub(super) enum ListRef {
-    Id(String),
-    Name(String),
-}
+    /// Edits the text of a card or of a sub-task.
+    fn edit(&mut self, part: &NotePart, edit: &Edit) -> anyhow::Result<()> {
+        let (id, text) = match &part.subtask {
+            None => (&part.note, &self.notes.find(&part.note)?.text),
+            Some(id) => (id, &self.subtask(&part.note, id)?.text),
+        };
+        let text = edited(id, text, edit)?;
+        self.make(|notes| Ok(notes.set_text(part, text, now())?.1))
+    }
 
-impl ListRef {
-    pub(super) fn given(id: Option<String>, name: Option<String>) -> Result<Option<Self>, Failure> {
-        match (id, name) {
-            (Some(_), Some(_)) => Err(Failure::invalid("give listId or listName, not both")),
-            (None, Some(name)) if name.trim().is_empty() => {
-                Err(Failure::invalid("listName is blank"))
-            }
-            (Some(id), None) => Ok(Some(Self::Id(id))),
-            (None, Some(name)) => Ok(Some(Self::Name(name))),
-            (None, None) => Ok(None),
-        }
+    /// The sub-task `id` of a card, or the refusal that says it is not there.
+    fn subtask(&self, card: &str, id: &str) -> anyhow::Result<&Subtask> {
+        let mut its_own = self.notes.find(card)?.subtasks.iter();
+        let found = its_own.find(|s| s.id == id);
+        found.ok_or_else(|| {
+            let rule = format!("card {card} has no sub-task {id}, read it again");
+            Failure::invalid(rule).into()
+        })
+    }
+
+    /// `new` as a sub-task to add, with an id of its own.
+    fn to_add(&self, new: AddedSubtask) -> Result<Subtask, Failure> {
+        let new = NewSubtask {
+            text: written(&new.title, new.description),
+            status: subtask_status(new.status)?,
+        };
+        Ok(new_subtask(&self.notes, new))
     }
 }
 
-/// A card's text after an edit; its title is still one line.
-fn edited(note: &Note, edit: &Edit) -> Result<String, Failure> {
-    let text = &note.text;
+/// The text of a card or of a sub-task written with a title and a description.
+fn written(title: &str, description: Option<String>) -> String {
+    with_paragraph(title.trim(), &description.unwrap_or_default())
+}
+
+/// The text of `id`, a card or a sub-task, after an edit; its title is still one line.
+fn edited(id: &str, text: &str, edit: &Edit) -> Result<String, Failure> {
     let Some(old) = &edit.old else {
         return Ok(with_paragraph(text, &edit.new));
     };
-    let at = only_passage(text, old).ok_or_else(|| Failure::Passage(note.id.clone()))?;
+    let at = only_passage(text, old).ok_or_else(|| Failure::Passage(id.into()))?;
     let (title, _) = text_parts(text);
     if at.start < title.end {
         let title = [

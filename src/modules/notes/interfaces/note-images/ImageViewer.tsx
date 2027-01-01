@@ -14,25 +14,27 @@ import type { NoteActions } from '../../application/note-actions/note-actions';
 import { useNotesPort } from '../../application/notes.port';
 import { marksBesides } from '../../domain/marks';
 import { sourceImage } from '../../domain/notes';
-import type { Mark, Note, NoteImage } from '../../domain/notes.types';
+import type { Mark, NoteImage, NotePart } from '../../domain/notes.types';
 import { drawnPng } from '../mark-editor/drawing/draw-marks';
 import { MarkEditor } from '../mark-editor/MarkEditor';
 
 /**
- * A note's image large, over the app: fitted, never scaled up; `←`/`→` go through the note's
- * images, `Esc` or a click outside closes. "Copy image" puts it on the clipboard as PNG;
+ * An image of a part of a note large, over the app: fitted, never scaled up; `←`/`→` go through the
+ * part's images, `Esc` or a click outside closes. "Copy image" puts it on the clipboard as PNG;
  * "Annotate" opens its marks (`MarkEditor`), which keep the viewer open until they end.
  */
 export function ImageViewer({
     book,
-    note,
+    part,
+    images,
     actions,
     index,
     onIndex,
     onClose,
 }: {
     book: string;
-    note: Note;
+    part: NotePart;
+    images: readonly NoteImage[];
     actions: NoteActions;
     index: number;
     onIndex: (index: number) => void;
@@ -44,7 +46,6 @@ export function ImageViewer({
     const { copied, copyImage } = useCopyToClipboard();
     const marks = useMarking();
     const { marking } = marks;
-    const { images } = note;
     const image = images[index];
     const many = images.length > 1;
     const go = (step: number) => onIndex((index + step + images.length) % images.length);
@@ -53,7 +54,7 @@ export function ImageViewer({
     const keepMarks = async (kept: Mark[] | null) => {
         if (kept) {
             const given = sourceImage(image);
-            const saved = await actions.markImage(note, image, kept, async () =>
+            const saved = await actions.markImage(part, image, kept, async () =>
                 kept.length === 0
                     ? null
                     : drawnPng(await port.imagePng(book, given), kept, image.width, image.height),

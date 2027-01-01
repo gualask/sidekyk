@@ -6,12 +6,12 @@ the channel to the app. What it can do there: [the agents' tools](agents-tools.m
 ## Connect a client
 
 In **Settings → Local agents**, turn on **Enable MCP**. It starts off. One switch covers
-every current and future project. Local clients can see project names, all their lists,
-every [card](notes-board.md) of them, done ones too, and displayed [images](note-images.md). What
-they add or change is saved at once. The Inbox stays private. Moving an Inbox card to a project
-makes it available to agents.
+every current and future project. Local clients can see project names, every
+[card](notes-board.md) of their boards with its [sub-tasks](sub-tasks.md), done ones too, and
+displayed [images](note-images.md). What they add or change is saved at once. The Inbox stays
+private. Moving an Inbox card to a project makes it available to agents.
 
-Choose **Install** beside [Codex](https://developers.openai.com/codex/mcp/) or
+Choose **Install** beside [Codex](https://learn.chatgpt.com/docs/extend/mcp) or
 [Claude Code](https://code.claude.com/docs/en/mcp#user-scope). Each client's CLI registers
 `sidekyk` for the current OS user across projects. No project files change. **Installed**
 means registered. Open a new client session if its tools have not appeared. Keep Sidekyk
@@ -44,14 +44,15 @@ read them separately.
 ## Choose a project
 
 For the project containing the directory where the client started `sidekyk --mcp`,
-call `list_lists` without `projectId`. One call returns the project ID and list IDs.
+call `list_todos` without `projectId`. One call returns the project's name and ID with its
+first cards.
 
 To choose another project or resolve a missing or ambiguous match, call `list_projects`.
 It returns names and opaque IDs, plus `currentProjectId` for the launch directory.
 It reads the catalog without opening books or running Git. Folder paths stay out of
 the catalog.
 
-All six card and list tools accept `projectId`. Pass it on each call for a particular
+The five tools of the cards accept `projectId`. Pass it on each call for a particular
 project, including projects without folders and WSL projects. Their notes live on the
 host. Reading them leaves the distro stopped. One client can work across projects without
 restarting. An unknown or removed ID fails, even inside another project's directory.
@@ -60,7 +61,7 @@ Without `projectId`, the deepest registered local [folder](project-folders.md) c
 launch directory wins. Sidekyk resolves links and compares path components with the
 machine's case rules. With no unique match, `currentProjectId` is null and the tools
 need an explicit ID. The window selection plays no part. If names repeat, confirm the
-intended project or list ID before writing.
+intended project ID before writing.
 
 ## Consistency and transport
 
@@ -69,8 +70,8 @@ and, for a project operation, membership in the catalog. A switch change takes e
 Disabling access, removing a project and merging projects wait for calls in progress.
 Card writes check membership and every revision under the book lock, then return after saving.
 
-A successful change reports the affected book ID. The page refreshes active lists and
-counts after local writes drain and discards superseded reads. While hidden, the desktop
+A successful change reports the affected book ID. The page refreshes the board on screen and
+the counts after local writes drain and discards superseded reads. While hidden, the desktop
 collects each changed book once for the next show.
 
 The [stdio server](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio)
@@ -97,8 +98,8 @@ macOS arm64, a release build:
 - From the start of `sidekyk --mcp` to the tools' list, with either handshake: 4.6 ms, the median of
   60 runs, p95 7 ms. macOS adds seconds to the first launch of a new build.
 - Over the local channel with 1,000 notes in the project (`agent_book_timings`, ignored, on temporary
-  files): the first page 38 ms, the notes read from disk, then 0.1 ms a page. Twenty cards added
-  108 ms, twenty given a status 111 ms: about 5 ms of disk a file.
+  files): the first page 39 ms, the notes read from disk, then 0.1 ms a page. Twenty cards added
+  107 ms, twenty given a status 120 ms: 5 to 6 ms of disk a file.
 - Forty clients sending 200 calls at once: all answered in 5.4 s, at the channel's pace.
 - With the window hidden, six seconds each (`proc_pid_rusage`): the desktop takes 34.6 MB with MCP
   off, 35.7 with one client or four, and under 0.5 ms of CPU. A bridge takes 2.3 to 2.8 MB, no CPU

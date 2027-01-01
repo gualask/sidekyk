@@ -20,9 +20,10 @@ idle when it sits in the background.
 - Copy on click: a line, a hunk or a selection goes to the clipboard through your template
   (`path:lines`, then the text, by default), ready to paste to Codex, Claude Code or any other
   agent.
-- One palette: `⌘K` by name (projects, files, lists, notes), `⌘F` in the files' contents.
-- Notes per project, as cards in lists, each list a board (To do, In progress, Review, Done), and
-  an Inbox for whatever comes to mind; a new todo from any view (`⌘N`); export to Markdown.
+- One palette: `⌘K` by name (projects, files, notes), `⌘F` in the files' contents.
+- Notes per project, as cards on one board (To do, In progress, Review, Done), a big one split into
+  sub-tasks, and an Inbox for whatever comes to mind; a new todo from any view (`⌘N`); export to
+  Markdown.
 - Enable [local MCP](docs/features/agents-mcp.md) in Settings to let agents read notes and
   marked screenshots, add cards and move them across the board as they work, in all projects.
   Install Sidekyk for all your projects in Codex or Claude Code from the same settings,

@@ -2,15 +2,6 @@ import type { Highlight } from '@/shared/format/highlight-parts';
 import type { ChangeMark } from '@/shared/git/change-mark';
 import type { ProjectAvatar, ProjectLocation } from '@/shared/projects/project-info';
 
-/**
- * The book of a list or note found at all projects, as its row names it: a project, or the Inbox
- * (its one list never named).
- */
-export interface PaletteBook {
-    name: string;
-    inbox: boolean;
-}
-
 /** Something the palette opens. */
 export type PaletteItem =
     | {
@@ -31,21 +22,15 @@ export type PaletteItem =
           highlights: Highlight[];
       }
     | {
-          kind: 'list';
-          book: string;
-          id: string;
-          /** Its project's name at all projects: the row's hint. */
-          hint: string | null;
-          label: string;
-          highlights: Highlight[];
-      }
-    | {
           kind: 'note';
           book: string;
           id: string;
-          list: string;
-          /** Its list's name, in its project's at all projects, or the Inbox's: the row's hint. */
-          hint: string;
+          /** The sub-task of it that was found; null for the note itself. */
+          subtask: string | null;
+          /** What a sub-task's row says it is in: its note's title. */
+          inNote: string | null;
+          /** At all projects, the book's name, which the row says too. */
+          inBook: string | null;
           /** Its first line, or the part of it where the text typed is. */
           label: string;
           highlights: Highlight[];

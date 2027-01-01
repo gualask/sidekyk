@@ -13,7 +13,6 @@ use crate::desktop::infrastructure::tray::{self, TrayLabels};
 use crate::settings::infrastructure::settings_store;
 use crate::shared::texts::{self, Texts, TextsLanguage};
 use sidekyk_core::notes::domain::agents::Failure;
-use sidekyk_core::notes::domain::NotesStore;
 use sidekyk_core::settings::domain::{GlobalShortcutStatuses, Language, Settings};
 
 pub(crate) struct AppliedSettings(RwLock<Settings>);
@@ -67,15 +66,14 @@ impl AppliedSettings {
     }
 }
 
-/// What the backend writes for the user, in the language of the settings: the tray (once it is
-/// up), the first list of a project read from now on. Dialogs and exports read it as they open.
+/// What the backend writes for the user, in the language of the settings: the tray, once it is up.
+/// Dialogs and exports read it as they open.
 pub(crate) fn apply_language(app: &AppHandle, language: Option<Language>) -> &'static Texts {
     let texts = texts::set(match language {
         Some(Language::It) => TextsLanguage::Italian,
         // English until the frontend stores the system's language, at the first start
         Some(Language::En) | None => TextsLanguage::English,
     });
-    app.state::<NotesStore>().name_first_lists(texts.first_list);
     tray::speak(app, TrayLabels::of_texts(texts));
     texts
 }
@@ -126,8 +124,6 @@ pub(crate) fn set_shortcut_recording(app: &AppHandle, recording: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::texts::ENGLISH;
-    use sidekyk_core::notes::domain::FIRST_LIST_NAME;
 
     #[test]
     fn failed_access_save_keeps_the_effective_preferences_and_previous_access() {
@@ -156,11 +152,5 @@ mod tests {
             .is_err());
         assert_eq!(settings.current().language, Some(Language::En));
         assert!(settings.for_agent(|| ()).is_ok());
-    }
-
-    /// A book's first list, named before the language is applied, keeps the name English gives it.
-    #[test]
-    fn the_english_first_list_is_the_notes_default() {
-        assert_eq!(ENGLISH.first_list, FIRST_LIST_NAME);
     }
 }

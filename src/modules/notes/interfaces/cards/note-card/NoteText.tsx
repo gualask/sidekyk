@@ -11,9 +11,9 @@ const ENTITY_ATTRIBUTE = 'data-entity';
 
 /**
  * A note's text on its card: its title, after the note's `number`, and its description, two lines
- * each at most, or `whole`, where what the window cannot hold scrolls. A click opens the note, but on
- * a file or address in it, which it opens. Those are in the accent's color, underlined under the
- * pointer, each saying where it leads (`docs/features/note-references.md`).
+ * each at most, or `whole`. A click opens the note, but on a file or address in it, which it opens.
+ * Those are in the accent's color, underlined under the pointer, each saying where it leads
+ * (`docs/features/note-references.md`).
  */
 export function NoteText({
     book,
@@ -23,7 +23,7 @@ export function NoteText({
     whole,
     dragged,
     onOpen,
-    ...box
+    ...button
 }: {
     book: string;
     text: string;
@@ -34,7 +34,7 @@ export function NoteText({
     /** Whether its card is dragged from it too, as the pointer over it then says. */
     dragged: boolean;
     onOpen: () => void;
-} & ComponentProps<'div'>) {
+} & ComponentProps<'button'>) {
     const { t } = useTranslation();
     const entities = useNoteEntities(book, text);
     const open = useOpenEntity(book);
@@ -42,42 +42,41 @@ export function NoteText({
     const cut = whole ? 'block' : 'line-clamp-2';
     const numbered = number === null ? null : <NoteNumber number={number} />;
     return (
-        <div className={whole ? 'min-h-0 overflow-y-auto overscroll-contain' : ''} {...box}>
-            <button
-                type="button"
-                className={`block w-full text-left text-[13px]/[1.5] break-words focus-visible:outline-none ${
-                    dragged ? 'cursor-grab' : ''
-                }`}
-                onClick={(event) => {
-                    const entity = entityAt(event.target, entities);
-                    if (entity) open(entity);
-                    else onOpen();
-                }}
-            >
-                {title ? (
-                    <span
-                        {...{ [CUT_ATTRIBUTE]: '' }}
-                        className={`${cut} font-medium ${done ? 'text-ui-text-muted' : 'text-ui-text'}`}
-                    >
-                        {numbered}
-                        <TextParts text={text} entities={entities} within={title} />
-                    </span>
-                ) : (
-                    <span className="text-ui-text-muted">
-                        {numbered}
-                        {t('notes.addTitle')}
-                    </span>
-                )}
-                {description ? (
-                    <span
-                        {...{ [CUT_ATTRIBUTE]: '' }}
-                        className={`${cut} whitespace-pre-wrap ${done ? 'text-ui-text-muted' : 'text-ui-text-dim'}`}
-                    >
-                        <TextParts text={text} entities={entities} within={description} />
-                    </span>
-                ) : null}
-            </button>
-        </div>
+        <button
+            {...button}
+            type="button"
+            className={`block w-full text-left text-[13px]/[1.5] break-words focus-visible:outline-none ${
+                dragged ? 'cursor-grab' : ''
+            }`}
+            onClick={(event) => {
+                const entity = entityAt(event.target, entities);
+                if (entity) open(entity);
+                else onOpen();
+            }}
+        >
+            {title ? (
+                <span
+                    {...{ [CUT_ATTRIBUTE]: '' }}
+                    className={`${cut} font-medium ${done ? 'text-ui-text-muted' : 'text-ui-text'}`}
+                >
+                    {numbered}
+                    <TextParts text={text} entities={entities} within={title} />
+                </span>
+            ) : (
+                <span className="text-ui-text-muted">
+                    {numbered}
+                    {t('notes.addTitle')}
+                </span>
+            )}
+            {description ? (
+                <span
+                    {...{ [CUT_ATTRIBUTE]: '' }}
+                    className={`${cut} whitespace-pre-wrap ${done ? 'text-ui-text-muted' : 'text-ui-text-dim'}`}
+                >
+                    <TextParts text={text} entities={entities} within={description} />
+                </span>
+            ) : null}
+        </button>
     );
 }
 

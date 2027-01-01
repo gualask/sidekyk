@@ -7,7 +7,7 @@ use std::hash::BuildHasher;
 
 use super::{now, Book, KeptBook, Note, NotesStorage, NotesStore, Touched};
 use crate::notes::domain::agents::{Failure, Operation, Outcome, Reply, Size, MAX_IMAGE};
-use crate::notes::domain::book::MAX_NOTE_BYTES;
+use crate::notes::domain::book::{CannotNest, NoteBook, MAX_NOTE_BYTES, MAX_SUBTASKS};
 use crate::notes::domain::images::{image_file, thumb_file};
 use crate::notes::domain::ImageKind;
 use crate::shared::error::{user_facing_code, ReadLimitExceeded, UserFacingErrorCode};
@@ -24,9 +24,6 @@ pub(super) struct Versions {
 
 impl Versions {
     pub(super) fn changed(&mut self, touched: &[Touched]) {
-        if touched.iter().all(|t| matches!(t, Touched::State)) {
-            return;
-        }
         self.generation += 1;
         for change in touched {
             if let Touched::Note(id) = change {
@@ -40,14 +37,40 @@ impl Versions {
     }
 }
 
-/// Why a change or a reading failed: the reason it gives, else the files.
+/// Why a change or a reading failed: the book's refusal in an agent's words, the reason given
+/// here, else the files.
 fn failure(error: anyhow::Error) -> Failure {
-    if user_facing_code(&error) == Some(UserFacingErrorCode::NoteTooLong) {
-        return Failure::invalid(format!(
-            "a card holds at most {MAX_NOTE_BYTES} bytes of text"
-        ));
+    Failure::invalid(match (error.downcast_ref(), user_facing_code(&error)) {
+        (Some(CannotNest::IntoItself(id)), _) => {
+            format!("card {id} cannot go into itself, leave it out of todos")
+        }
+        (Some(CannotNest::HasSubtasks(id)), _) => {
+            format!("card {id} has sub-tasks, so it goes into no other card")
+        }
+        (_, Some(UserFacingErrorCode::NoteTooLong)) => {
+            format!("a card, or a sub-task, holds at most {MAX_NOTE_BYTES} bytes of text")
+        }
+        (_, Some(UserFacingErrorCode::TooManySubtasks)) => {
+            format!("a card holds at most {MAX_SUBTASKS} sub-tasks")
+        }
+        _ => return error.downcast().unwrap_or(Failure::Storage),
+    })
+}
+
+/// The card `id` names. A sub-task's own is answered with its card's.
+fn card_of<'a>(book: &'a NoteBook, id: &str) -> Result<&'a Note, Failure> {
+    if let Some(note) = book.note(id) {
+        return Ok(note);
     }
-    error.downcast().unwrap_or(Failure::Storage)
+    let mut notes = book.notes.iter();
+    let holder = notes.find(|n| n.subtasks.iter().any(|s| s.id == id));
+    Err(match holder {
+        Some(card) => Failure::invalid(format!(
+            "{id} is a sub-task of card {}, use its ID",
+            card.id
+        )),
+        None => Failure::Missing(id.into()),
+    })
 }
 
 fn active(cancelled: &dyn Fn() -> bool) -> Result<(), Failure> {
@@ -168,11 +191,10 @@ impl NotesStore {
     ) -> Result<(String, String, ImageKind), Failure> {
         let mut books = lock(&self.books);
         let kept = self.kept_book(&mut books, storage, book).map_err(failure)?;
-        let missing = |id: &str| Failure::Missing(id.into());
-        let note = kept.notes.note(id).ok_or_else(|| missing(id))?;
-        let image = note.images.iter().find(|i| i.id == image_id);
-        let image = image.ok_or_else(|| missing(image_id))?;
-        let folder = kept.folder.clone().ok_or_else(|| missing(image_id))?;
+        let missing = || Failure::Missing(image_id.into());
+        let mut images = card_of(&kept.notes, id)?.every_image();
+        let image = images.find(|i| i.id == image_id).ok_or_else(missing)?;
+        let folder = kept.folder.clone().ok_or_else(missing)?;
         match size {
             Size::Full if image.bytes > MAX_IMAGE as u64 => Err(Failure::TooLarge),
             Size::Full => Ok((folder, image_file(image), image.kind)),

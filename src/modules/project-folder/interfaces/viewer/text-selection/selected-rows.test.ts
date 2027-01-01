@@ -1,16 +1,22 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { selectedRows, shownAndSelected } from './selected-rows';
+import {
+    GUTTER_ATTRIBUTE,
+    ROW_ATTRIBUTE,
+    selectedRows,
+    shownAndSelected,
+    TEXT_ATTRIBUTE,
+} from './selected-rows';
 
 /** Rows 4 to 6 of a diff, as the viewer draws them: the middle one is empty, the last colored. */
 function rows() {
     const row = (index: number, text: string) =>
-        `<div data-row="${index}"><div><span data-part="gutter"><span>${index}</span></span>` +
-        `<span data-part="text">${text}</span></div></div>`;
+        `<div ${ROW_ATTRIBUTE}="${index}"><div><span ${GUTTER_ATTRIBUTE}><span>${index}</span></span>` +
+        `<span ${TEXT_ATTRIBUTE}>${text}</span></div></div>`;
     document.body.innerHTML = `<p>out</p><main>${row(4, 'one two')}${row(5, '')}${row(6, '<i>let</i> a')}</main>`;
     const list = document.querySelector('main') as HTMLElement;
     const text = (index: number) =>
-        list.querySelector(`[data-row="${index}"] [data-part="text"]`) as HTMLElement;
+        list.querySelector(`[${ROW_ATTRIBUTE}="${index}"] [${TEXT_ATTRIBUTE}]`) as HTMLElement;
     return { list, text };
 }
 
@@ -37,7 +43,9 @@ describe('selectedRows', () => {
         const one = text(4).firstChild as Text;
         select(one, 0, text(5), 0);
         expect(selectedRows(list)?.end).toEqual({ row: 5, at: 0 });
-        const number = list.querySelector('[data-row="6"] [data-part="gutter"] span') as Element;
+        const number = list.querySelector(
+            `[${ROW_ATTRIBUTE}="6"] [${GUTTER_ATTRIBUTE}] span`,
+        ) as Element;
         select(one, 0, number.firstChild as Text, 1);
         expect(selectedRows(list)?.end).toEqual({ row: 6, at: 0 });
     });

@@ -1,15 +1,16 @@
 /**
- * What a note's status decides: whether it is open, its column on the board, and the order of a
- * list's notes. The backend's rules (`src-tauri/crates/core/src/notes/domain/status.rs`), for the
- * page, which shows a change before the backend answers.
+ * The statuses a note takes over time, and what the one it has decides: whether it is open, its
+ * column on the board, the order of a book's notes. The backend's rules
+ * (`src-tauri/crates/core/src/notes/domain/status.rs`), for the page, which shows a change before
+ * the backend answers.
  */
 import type { MessageKey } from '@/shared/i18n';
-import { INBOX_BOOK, type Note, type NoteStatus } from './notes.types';
+import { INBOX_BOOK, type Note, type NoteStatus, type StatusEntry } from './notes.types';
 
-/** The columns of a list's board, from the left: as they are shown, and as a card dropped finds them. */
+/** The columns of a board, from the left: as they are shown, and as a card dropped finds them. */
 export const COLUMNS = ['todo', 'in_progress', 'review', 'done'] as const;
 
-/** A column of a list's board. */
+/** A column of a board. */
 export type Column = (typeof COLUMNS)[number];
 
 /** What each column is called. */
@@ -52,6 +53,14 @@ export function hasStatuses(book: string): boolean {
     return book !== INBOX_BOOK;
 }
 
+/**
+ * The status a note begins with in a book: to do where notes have none. The backend's `begun_in`
+ * (`src-tauri/crates/core/src/notes/domain/store/notes.rs`).
+ */
+export function begunIn(book: string, status: NoteStatus): NoteStatus {
+    return hasStatuses(book) ? status : 'todo';
+}
+
 /** The column a status is in: a question and work to confirm both wait for a review. */
 export function columnOf(status: NoteStatus): Column {
     return status === 'question' || status === 'to_confirm' ? 'review' : status;
@@ -66,37 +75,56 @@ export function statusIn(column: Column, status: NoteStatus): NoteStatus {
     return column === 'review' ? 'to_confirm' : column;
 }
 
+/** The status a note has, and when it began: the last it took. */
+export function statusNow({ statuses }: Pick<Note, 'statuses'>): StatusEntry {
+    return statuses[statuses.length - 1];
+}
+
+/** A note's statuses with `status` begun at `since`; as they are when it has it already. */
+export function withStatus(
+    statuses: readonly StatusEntry[],
+    status: NoteStatus,
+    since: number,
+): StatusEntry[] {
+    const last = statuses[statuses.length - 1];
+    return last.status === status ? [...statuses] : [...statuses, { status, since }];
+}
+
+/** A note's statuses without the last, if it began at `since` and is not the only one (undo). */
+export function withoutStatus(statuses: readonly StatusEntry[], since: number): StatusEntry[] {
+    const last = statuses[statuses.length - 1];
+    return last.since === since && statuses.length > 1 ? statuses.slice(0, -1) : [...statuses];
+}
+
 /** Whether a note is still to do: open until done. */
-export function isOpen({ status }: Pick<Note, 'status'>): boolean {
-    return status !== 'done';
+export function isOpen(note: Pick<Note, 'statuses'>): boolean {
+    return statusNow(note).status !== 'done';
 }
 
 /** The statuses a new note may start in: the open ones. */
-export const START_STATUSES = STATUSES.filter((status) => isOpen({ status }));
+export const START_STATUSES = STATUSES.filter((status) => status !== 'done');
 
-/** The open notes of a list, from the top. */
-export function openNotes(notes: readonly Note[], list: string): Note[] {
-    return notes
-        .filter((note) => note.list === list && isOpen(note))
-        .sort((a, b) => a.position - b.position);
+/** The open notes, from the top. */
+export function openNotes(notes: readonly Note[]): Note[] {
+    return notes.filter(isOpen).sort((a, b) => a.position - b.position);
 }
 
-/** The done notes of a list, the last done first. */
-export function doneNotes(notes: readonly Note[], list: string): Note[] {
+/** The done notes, the last done first. */
+export function doneNotes(notes: readonly Note[]): Note[] {
     return notes
-        .filter((note) => note.list === list && !isOpen(note))
-        .sort((a, b) => b.since - a.since);
+        .filter((note) => !isOpen(note))
+        .sort((a, b) => statusNow(b).since - statusNow(a).since);
 }
 
-/** A list's notes column by column, each in its order. */
-export function columnsOf(notes: readonly Note[], list: string): Record<Column, Note[]> {
+/** A board's notes column by column, each in its order. */
+export function columnsOf(notes: readonly Note[]): Record<Column, Note[]> {
     const columns: Record<Column, Note[]> = {
         todo: [],
         in_progress: [],
         review: [],
-        done: doneNotes(notes, list),
+        done: doneNotes(notes),
     };
-    for (const note of openNotes(notes, list)) columns[columnOf(note.status)].push(note);
+    for (const note of openNotes(notes)) columns[columnOf(statusNow(note).status)].push(note);
     return columns;
 }
 
@@ -106,14 +134,5 @@ export function columnsOf(notes: readonly Note[], list: string): Record<Column, 
  * `src-tauri/crates/core/src/notes/domain/store/agents/pages.rs`).
  */
 export function noteNumber(note: Note, index: number): number | null {
-    return note.status === 'todo' ? index + 1 : null;
-}
-
-/** How many notes of each list are open, by list. */
-export function openCounts(notes: readonly Note[]): Map<string, number> {
-    const counts = new Map<string, number>();
-    for (const note of notes) {
-        if (isOpen(note)) counts.set(note.list, (counts.get(note.list) ?? 0) + 1);
-    }
-    return counts;
+    return statusNow(note).status === 'todo' ? index + 1 : null;
 }

@@ -71,7 +71,7 @@ pickers, toasts and problems, errors while rendering. The levels and the top bar
   (`shared/ui/PickerDialog.tsx`), rows `.pick-row`, names ranked by `useRanking`; each keeps its
   own list and keys.
 - Toasts (`useShowToast`) say what the screen does not: a failure nothing there waits for, what can
-  be undone, what happened elsewhere (a note added to another list, an export written, an update
+  be undone, what happened elsewhere (a note added to another project, an export written, an update
   found), the last change reached. Base UI's toaster loads with the first. A toast with an action
   (Undo) stays 6 s. Dialogs show their own errors. Problems (`app/problems.ts`) are derived from
   caches, never fetched.

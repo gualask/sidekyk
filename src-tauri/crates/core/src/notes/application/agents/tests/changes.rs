@@ -1,18 +1,14 @@
 //! The agents' two writes: what each does to the cards, and what it refuses whole.
 use super::*;
-use crate::notes::domain::{NoteList, MAX_NOTE_BYTES};
+use crate::notes::domain::MAX_NOTE_BYTES;
 
 impl Client {
-    fn new_list(&self, name: &str) -> NoteList {
-        self.store.add_list(&self.files, &self.book, name).unwrap()
-    }
-
-    /// The titles of a list's cards, from the top whatever the status, each with it unless to do.
-    fn board(&self, list: &str) -> Vec<String> {
-        let notes = self.store.notes(&self.files, &self.book).unwrap().notes;
-        let mut notes: Vec<Note> = notes.into_iter().filter(|n| n.list == list).collect();
+    /// The titles of the board's cards, from the top whatever the status, each with it unless to
+    /// do.
+    fn board(&self) -> Vec<String> {
+        let mut notes = self.store.notes(&self.files, &self.book).unwrap();
         notes.sort_by(|a, b| a.position.total_cmp(&b.position));
-        let shown = |note: &Note| match note.status {
+        let shown = |note: &Note| match note.status() {
             NoteStatus::Todo => note.text.clone(),
             status => format!("{} ({status:?})", note.text),
         };
@@ -20,7 +16,7 @@ impl Client {
     }
 
     fn text(&self, card: &Value) -> String {
-        let notes = self.store.notes(&self.files, &self.book).unwrap().notes;
+        let notes = self.store.notes(&self.files, &self.book).unwrap();
         let note = notes.into_iter().find(|n| n.id == id_of(card)).unwrap();
         note.text
     }
@@ -33,14 +29,6 @@ impl Client {
     }
 }
 
-/// The cards as `update_todos` takes them, each at its revision.
-fn at_revision(cards: &[&Value]) -> Value {
-    let cards = cards.iter();
-    cards
-        .map(|card| json!({"id":card["id"],"revision":card["revision"]}))
-        .collect()
-}
-
 #[test]
 fn new_cards_go_under_the_others_in_the_order_given_each_with_its_status() {
     let c = Client::new();
@@ -48,19 +36,16 @@ fn new_cards_go_under_the_others_in_the_order_given_each_with_its_status() {
     let written = c.files.writes.load(Ordering::Relaxed);
     let todos = json!([
         {"title":" Palette with 10k files ","description":"\nSlow on Linux.\n"},
-        {"title":"Which list opens first?","status":"question"},
+        {"title":"Which project opens first?","status":"question"},
         {"title":"Third"},
     ]);
-    let answer = c
-        .call("create_todos", json!({"listId":c.list,"todos":todos}))
-        .unwrap();
-    assert_eq!(answer["listId"], c.list.as_str());
+    let answer = c.call("create_todos", json!({ "todos": todos })).unwrap();
     assert_eq!(
-        c.board(&c.list),
+        c.board(),
         [
             "there",
             "Palette with 10k files\n\nSlow on Linux.",
-            "Which list opens first? (Question)",
+            "Which project opens first? (Question)",
             "Third"
         ]
     );
@@ -73,25 +58,6 @@ fn new_cards_go_under_the_others_in_the_order_given_each_with_its_status() {
     }
     // a file each, whatever a card went through
     assert_eq!(c.files.writes.load(Ordering::Relaxed) - written, 3);
-}
-
-#[test]
-fn a_list_of_that_name_takes_the_cards_or_a_new_one_which_stays_closed() {
-    let c = Client::new();
-    let add = |name: &str, titles: &[String]| {
-        let todos: Vec<Value> = titles.iter().map(|t| json!({ "title": t })).collect();
-        c.call("create_todos", json!({"listName":name,"todos":todos}))
-            .unwrap()["listId"]
-            .clone()
-    };
-    let titles: Vec<String> = (1..=10).map(|i| format!("{i:02}")).collect();
-    let made = add("Release", &titles);
-    assert_eq!(c.board(made.as_str().unwrap()), titles);
-    assert_eq!(add(" RELEASE ", &["11".into()]), made);
-    let notes = c.store.notes(&c.files, &c.book).unwrap();
-    assert_eq!(notes.lists.len(), 2);
-    assert_eq!(notes.lists[1].name, "Release");
-    assert_eq!(notes.open_list, c.list);
 }
 
 #[test]
@@ -108,9 +74,8 @@ fn a_change_gives_every_card_its_status_and_place_and_each_its_own_text() {
         panic!()
     };
     let answer: Value = serde_json::from_str(&answer).unwrap();
-    assert!(answer.get("listId").is_none());
     assert_eq!(
-        c.board(&c.list),
+        c.board(),
         [
             "last",
             "b\n\nCoalesced per folder. (ToConfirm)",
@@ -126,45 +91,26 @@ fn a_change_gives_every_card_its_status_and_place_and_each_its_own_text() {
 }
 
 #[test]
-fn a_card_that_changes_list_goes_at_its_bottom_one_already_there_stays() {
-    let c = Client::new();
-    let release = c.new_list("Release");
-    let [a, b] = ["a", "b"].map(|title| c.create(title));
-    let there = json!({"listId":release.id,"todos":[{"title":"first"},{"title":"second"}]});
-    let there = c.call("create_todos", there).unwrap()["todos"].clone();
-    let args = json!({"todos":at_revision(&[&b, &there[0], &a]),"listName":"release"});
-    let answer = c.call("update_todos", args).unwrap();
-    assert_eq!(answer["listId"], release.id.as_str());
-    assert_eq!(c.board(&release.id), ["first", "second", "b", "a"]);
-    assert!(c.board(&c.list).is_empty());
-    // a new list breaks a revision, as the card's file says it
-    assert_eq!(c.set(&a, "done"), Err(conflict(&a)));
-}
-
-#[test]
 fn cards_go_together_on_top_or_after_an_open_card() {
     let c = Client::new();
     let [a, b, d, e] = ["a", "b", "d", "e"].map(|title| c.create(title));
     let put = |cards: &[&Value], place: &str| {
         let args = json!({"todos":at_revision(cards),"place":place});
         c.call("update_todos", args).unwrap();
-        c.board(&c.list)
+        c.board()
     };
     assert_eq!(put(&[&e, &d], "top"), ["e", "d", "a", "b"]);
     assert_eq!(put(&[&e, &d], id_of(&a)), ["a", "e", "d", "b"]);
-    let new = json!({"listId":c.list,"todos":[{"title":"x"},{"title":"y"}],"place":b["id"]});
+    let new = json!({"todos":[{"title":"x"},{"title":"y"}],"place":b["id"]});
     c.call("create_todos", new).unwrap();
-    assert_eq!(c.board(&c.list), ["a", "e", "d", "b", "x", "y"]);
+    assert_eq!(c.board(), ["a", "e", "d", "b", "x", "y"]);
 }
 
 #[test]
 fn an_edit_replaces_one_passage_or_adds_a_paragraph() {
     let c = Client::new();
     let card = json!({"title":"Fix the watcher","description":"It stops.\n\n- on Linux"});
-    let card = c
-        .call("create_todos", json!({"listId":c.list,"todos":[card]}))
-        .unwrap()["todos"][0]
-        .clone();
+    let card = c.call("create_todos", json!({"todos":[card]})).unwrap()["todos"][0].clone();
     let card = c.edit(&card, json!({"old":"Fix","new":"Restart"})).unwrap();
     let card = c
         .edit(&card, json!({"old":"It stops.","new":"It stops\nat once."}))
@@ -199,35 +145,25 @@ fn an_edit_replaces_one_passage_or_adds_a_paragraph() {
 }
 
 #[test]
-fn a_call_refused_leaves_cards_lists_and_files_as_they_were() {
+fn a_call_refused_leaves_cards_and_files_as_they_were() {
     let c = Client::new();
     let [a, b] = ["a", "b"].map(|title| c.create(title));
     let stale = c.create("stale");
     c.set(&stale, "in_progress").unwrap();
     let done = c.create("done");
     c.set(&done, "done").unwrap();
-    let elsewhere = json!({"listName":"Release","todos":[{"title":"elsewhere"}]});
-    let elsewhere = c.call("create_todos", elsewhere).unwrap()["todos"][0].clone();
     let before = c.store.notes(&c.files, &c.book).unwrap();
     let files = c.files.files.lock().unwrap().clone();
 
-    let place = Failure::invalid(
-        "place must be top, bottom, or the ID of another card of that list, not done",
-    );
+    let place = Failure::invalid("place must be top, bottom, or the ID of another card, not done");
     let two = at_revision(&[&a, &b]);
     let edits = |edit: Value| {
         let mut todos = two.clone();
         todos[0]["edit"] = json!({"new":"kept out"});
         todos[1]["edit"] = edit;
-        json!({"todos":todos,"listName":"New"})
+        json!({"todos":todos,"status":"done"})
     };
-    let new = |args: Value| {
-        let mut all = json!({"todos":[{"title":"x"},{"title":"y"}]});
-        all.as_object_mut()
-            .unwrap()
-            .extend(args.as_object().unwrap().clone());
-        all
-    };
+    let new = |place: &str| json!({"todos":[{"title":"x"},{"title":"y"}],"place":place});
     for (tool, args, refusal) in [
         (
             "update_todos",
@@ -251,11 +187,6 @@ fn a_call_refused_leaves_cards_lists_and_files_as_they_were() {
         ),
         (
             "update_todos",
-            json!({"todos":two,"listId":"gone"}),
-            missing("gone"),
-        ),
-        (
-            "update_todos",
             json!({"todos":two,"place":"gone"}),
             place.clone(),
         ),
@@ -269,26 +200,8 @@ fn a_call_refused_leaves_cards_lists_and_files_as_they_were() {
             json!({"todos":two,"place":done["id"]}),
             place.clone(),
         ),
-        (
-            "update_todos",
-            json!({"todos":two,"place":elsewhere["id"],"listName":"New"}),
-            place.clone(),
-        ),
-        (
-            "update_todos",
-            json!({"todos":at_revision(&[&a, &elsewhere]),"place":"top"}),
-            Failure::invalid("the cards are in different lists, give the one place is for"),
-        ),
-        (
-            "create_todos",
-            new(json!({"listName":"New","place":a["id"]})),
-            place,
-        ),
-        (
-            "create_todos",
-            new(json!({"listId":"gone"})),
-            missing("gone"),
-        ),
+        ("create_todos", new("gone"), place.clone()),
+        ("create_todos", new(id_of(&done)), place),
     ] {
         assert_eq!(c.call(tool, args.clone()), Err(refusal), "{args}");
     }
@@ -304,43 +217,28 @@ fn a_rule_broken_is_told_before_any_card_is_read() {
     for (tool, args, rule) in [
         (
             "create_todos",
-            json!({"listId":c.list,"todos":[]}),
+            json!({"todos":[]}),
             "a call takes from 1 to 20 cards",
         ),
         (
             "create_todos",
-            json!({"listId":c.list,"todos":vec![json!({"title":"x"}); 21]}),
+            json!({"todos":vec![json!({"title":"x"}); 21]}),
             "a call takes from 1 to 20 cards",
         ),
         (
             "create_todos",
-            json!({"todos":[{"title":"x"}]}),
-            "give listId or listName",
-        ),
-        (
-            "create_todos",
-            json!({"listId":c.list,"listName":"x","todos":[{"title":"x"}]}),
-            "give listId or listName, not both",
-        ),
-        (
-            "create_todos",
-            json!({"listName":" ","todos":[{"title":"x"}]}),
-            "listName is blank",
-        ),
-        (
-            "create_todos",
-            json!({"listId":c.list,"todos":[{"title":" "}]}),
+            json!({"todos":[{"title":" "}]}),
             "a title is one line, not blank",
         ),
         (
             "create_todos",
-            json!({"listId":c.list,"todos":[{"title":"x\ny"}]}),
+            json!({"todos":[{"title":"x\ny"}]}),
             "a title is one line, not blank",
         ),
         (
             "create_todos",
-            json!({"listId":c.list,"todos":[{"title":"x","description":long}]}),
-            "a card holds at most 1048576 bytes of text",
+            json!({"todos":[{"title":"x","description":long}]}),
+            "a card, or a sub-task, holds at most 1048576 bytes of text",
         ),
         (
             "update_todos",
@@ -350,12 +248,12 @@ fn a_rule_broken_is_told_before_any_card_is_read() {
         (
             "update_todos",
             json!({"todos":[card]}),
-            "nothing to change in card a, give an edit, a status, a list or a place",
+            "nothing to change in card a, give an edit, sub-tasks, a status, a place or into",
         ),
         (
             "update_todos",
             json!({"todos":[card, card],"status":"done"}),
-            "card a is there twice",
+            "a is there twice",
         ),
         (
             "update_todos",
@@ -367,11 +265,7 @@ fn a_rule_broken_is_told_before_any_card_is_read() {
             json!({"todos":[{"id":"a","revision":"0","edit":{"old":"","new":"x"}}]}),
             "old is empty, leave it out to add new at the end",
         ),
-        (
-            "list_todos",
-            json!({"listId":c.list,"limit":21}),
-            "limit goes from 1 to 20",
-        ),
+        ("list_todos", json!({"limit":21}), "limit goes from 1 to 20"),
     ] {
         assert_eq!(c.call(tool, args), Err(Failure::invalid(rule)));
     }

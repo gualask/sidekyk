@@ -78,5 +78,5 @@ in the viewer (`viewer.md`).
 - Formatting: one kind, spaces and line ends together. Told, never hidden: Zed and
   VS Code normalize line endings before diffing and VS Code's `diffEditor.ignoreTrimWhitespace` is
   on by default, right for an editor, wrong for a review before a commit. No mark in the list: a `-w` numstat per snapshot is +30% CPU, +47% with 300 files
-  reformatted (`.local/format-cost/`). Paired in TS, not Rust as planned: the diff is parsed there
+  reformatted (`.local/format-cost/`). Paired in TS, not in Rust: the diff is parsed there
   already, the cost is of the order of Rust's 4.6 ms, and there is no second parser.

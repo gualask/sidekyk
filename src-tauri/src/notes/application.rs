@@ -2,7 +2,7 @@
 use serde::{Deserialize, Serialize};
 use sidekyk_core::notes::domain::{
     agents::{Operation, Outcome},
-    MAX_NOTE_BYTES,
+    MAX_NOTE_JSON_BYTES,
 };
 use std::future::Future;
 use std::path::PathBuf;
@@ -16,8 +16,8 @@ pub(crate) struct Request {
     pub operation: Operation,
 }
 
-/// Room for a note with every byte JSON-escaped and the request envelope.
-pub(crate) const REQUEST_LIMIT: usize = MAX_NOTE_BYTES * 6 + 64 * 1024;
+/// Room for the longest text of a note and the request envelope.
+pub(crate) const REQUEST_LIMIT: usize = MAX_NOTE_JSON_BYTES + 64 * 1024;
 
 /// A client targets its launch directory unless a call selects a project. Clients send several
 /// calls at once, above all those that only read: each waits its turn, and leaves it if cancelled.
@@ -58,8 +58,8 @@ mod tests {
     use super::*;
     use sidekyk_core::notes::domain::agents::Reply;
 
-    fn lists() -> Operation {
-        Operation::ListLists { cursor: None }
+    fn projects() -> Operation {
+        Operation::ListProjects { cursor: None }
     }
 
     #[tokio::test]
@@ -75,7 +75,7 @@ mod tests {
                 Ok(Reply::Text(String::new()))
             }
         });
-        let call = |project: &str| bridge.invoke(Some(project.into()), lists());
+        let call = |project: &str| bridge.invoke(Some(project.into()), projects());
         let (a, b, c) = tokio::join!(call("a"), call("b"), call("c"));
         assert!([a, b, c].iter().all(Result::is_ok));
         assert_eq!(*served.borrow(), ["a", "b", "c"]);
@@ -89,9 +89,9 @@ mod tests {
             }
             Ok(Reply::Text("ready".into()))
         });
-        let ready = || bridge.invoke(Some("shop".into()), lists());
+        let ready = || bridge.invoke(Some("shop".into()), projects());
         {
-            let mut served = std::pin::pin!(bridge.invoke(None, lists()));
+            let mut served = std::pin::pin!(bridge.invoke(None, projects()));
             let mut waiting = std::pin::pin!(ready());
             tokio::select! {
                 biased;

@@ -142,8 +142,8 @@ export function useActivateProject() {
         },
         onError: (error, projectId) => {
             const name =
-                projectId === null ? i18n.t('inbox.title') : projectName(queryClient, projectId);
-            showToast(errorToast(i18n.t('projects.openFailed', { name }), error, i18n));
+                projectId === null ? i18n.t('common.inbox') : projectName(queryClient, projectId);
+            showToast(errorToast(i18n.t('common.openFailed', { name }), error, i18n));
             if (isLastChange(queryClient)) {
                 void queryClient.invalidateQueries({ queryKey: projectsKey });
             }
@@ -183,7 +183,7 @@ export function useRemoveProject() {
 }
 
 /**
- * Merges the project `from` into `into`: its folders and lists of notes go to `into`, and it goes;
+ * Merges the project `from` into `into`: its folders and notes go to `into`, and it goes;
  * `onMerged` follows with both ids, for what kept their notes. A failure is the caller's to show.
  */
 export function useMergeProjects(onMerged: (into: string, from: string) => void) {

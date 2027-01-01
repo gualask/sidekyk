@@ -1,16 +1,20 @@
-import type { KeyboardEvent, RefObject } from 'react';
+import { type KeyboardEvent, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { CopyIcon } from '@/shared/ui/CopyIcon';
 import { type CopyState, copyLabel } from '@/shared/ui/hooks/use-copy-to-clipboard';
-import { isKeyTaken } from '@/shared/ui/keys';
 import { useCanCapture } from '../../../application/captures';
 import type { NoteActions } from '../../../application/note-actions/note-actions';
 import { useNotesPort } from '../../../application/notes.port';
-import { noteTime } from '../../../domain/notes';
-import type { Note } from '../../../domain/notes.types';
-import { hasStatuses, isOpen, noteNumber } from '../../../domain/status';
+import { noteTime, ownPart } from '../../../domain/notes';
+import type { Note, NotePart } from '../../../domain/notes.types';
+import { hasStatuses, isOpen, noteNumber, statusNow } from '../../../domain/status';
+import { canNest } from '../../../domain/subtasks';
 import { NoteImages } from '../../note-images/NoteImages';
-import { CARD_ATTRIBUTE } from '../card-attributes';
+import { placesDown } from '../../places-down';
+import { rowAround } from '../../subtasks/subtask-attributes';
+import { CARD_ATTRIBUTE, menuButton } from '../card-attributes';
+import { useOpenCard } from '../open-cards';
+import { CardSubtasks } from './CardSubtasks';
 import { NoteMenu, type NoteOrder } from './NoteMenu';
 import { NoteText } from './NoteText';
 import { ReviewTag } from './ReviewTag';
@@ -33,12 +37,13 @@ const ON_DEMAND =
     'opacity-0 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-data-popup-open:opacity-100';
 
 /**
- * One note: its title, after its number in To do, and its description, two lines each, its images,
- * then its tag and its time. A text cut there shows whole under the pointer or the focus
- * (`useWholeCard`). Clicked, it opens in its box (`onOpen`). On a board it is dragged from any point
- * (`CardDrag`); with the focus in it, `⌥↑` and `⌥↓` move it a place up or down. Files dropped on it
- * join its images. Copy and ⋯ come over the end of its last line, on its own color, so that tag and
- * time have the card's width while they are not there.
+ * One note: its title, after its number in To do, and its description, two lines each, its
+ * sub-tasks, if any, as a count that opens them in place, its images, then its tag and its time. A
+ * text cut there shows whole under the pointer or the focus (`useWholeCard`). Clicked, it opens in
+ * its box (`onOpen`). On a board it is dragged from any point (`CardDrag`); with the focus in it,
+ * `⌥↑` and `⌥↓` move it a place up or down, or the sub-task whose row has the focus. Files dropped
+ * on it join its images. Copy and ⋯ come over the end of its last line, on its own color, so that
+ * tag and time have the card's width while they are not there.
  */
 export function NoteCard({
     book,
@@ -51,16 +56,17 @@ export function NoteCard({
     closeWhole,
     focused,
     order,
+    onNest,
     onMove,
     dropping,
 }: {
     /** The book the note is in. */
     book: string;
     note: Note;
-    /** Lit up for a moment: just brought into view. */
-    flash: boolean;
-    /** Opens it in its box, to change it. */
-    onOpen: () => void;
+    /** What of it is lit up for a moment, just brought into view: it, or one of its sub-tasks. */
+    flash: NotePart | null;
+    /** Opens it in its box, to change it, or one of its sub-tasks (null for none). */
+    onOpen: (subtask: string | null) => void;
     actions: NoteActions;
     copied: CopyState;
     onCopy: () => void;
@@ -70,6 +76,8 @@ export function NoteCard({
     focused: RefObject<string | null>;
     /** Its place in its column, for a note whose place the user chooses. */
     order: NoteOrder | null;
+    /** Makes it a sub-task of the note above it; null where there is none. */
+    onNest: (() => void) | null;
     /** Opens the Move dialog for the note. */
     onMove: () => void;
     /** Files are dragged over it. */
@@ -77,27 +85,29 @@ export function NoteCard({
 }) {
     const onBoard = hasStatuses(book);
     const number = order && noteNumber(note, order.index);
+    const part = ownPart(note.id);
     const whole = useWholeCard(closeWhole);
-    const keptFocus = useKeptFocus(note.id, focused);
+    const keptFocus = useKeptFocus(note, focused);
+    const subtaskField = useRef<HTMLTextAreaElement>(null);
+    const rows = useShownRows(note);
     const i18n = useTranslation();
     const port = useNotesPort();
     // the capture window opens on the note, its images and text in it
     const capture = useCanCapture()
-        ? () =>
-              void port.startCapture({
-                  kind: 'into',
-                  book,
-                  target: { kind: 'note', id: note.id },
-              })
+        ? () => void port.startCapture({ kind: 'into', book, target: { kind: 'part', part } })
         : null;
     const look = dropping ? DROPPING : whole.shown ? WHOLE : LOOK;
     const moveByKey = (event: KeyboardEvent) => {
         const by = placesDown(event);
-        if (!order || by === 0) return;
+        if (!order || by === 0 || rowAround(event.target)) return;
         event.preventDefault();
         event.stopPropagation();
         whole.close();
         order.moveTo(order.index + by);
+    };
+    const openIn = (subtask: string | null) => {
+        whole.close();
+        onOpen(subtask);
     };
 
     return (
@@ -106,29 +116,45 @@ export function NoteCard({
                 {...keptFocus}
                 className={`group/card relative flex flex-col gap-0.5 rounded-[9px] border px-2.5 py-2 ${look} ${
                     onBoard ? 'cursor-grab select-none' : ''
-                } ${flash ? 'note-flash' : ''}`}
+                } ${flash?.subtask === null ? 'note-flash' : ''}`}
                 style={whole.cardStyle}
-                aria-label={i18n.t('notes.note')}
+                aria-label={i18n.t('common.note')}
                 // before its ⋯, which an arrow opens
                 onKeyDownCapture={moveByKey}
                 {...{ [CARD_ATTRIBUTE]: note.id }}
             >
-                <NoteText
-                    {...whole.textProps}
-                    book={book}
-                    text={note.text}
-                    number={number}
-                    done={!isOpen(note)}
-                    whole={whole.shown}
-                    dragged={onBoard}
-                    onOpen={() => {
-                        whole.close();
-                        onOpen();
-                    }}
-                />
-                <NoteImages book={book} note={note} actions={actions} />
+                <div {...whole.bodyProps}>
+                    <NoteText
+                        {...whole.textProps}
+                        book={book}
+                        text={note.text}
+                        number={number}
+                        done={!isOpen(note)}
+                        whole={whole.shown}
+                        dragged={onBoard}
+                        onOpen={() => openIn(null)}
+                    />
+                    <CardSubtasks
+                        note={note}
+                        actions={actions}
+                        flash={flash?.subtask ?? null}
+                        field={subtaskField}
+                        open={rows.shown}
+                        // at rest first: its room in the column is held while it is open whole
+                        onToggle={() => {
+                            whole.close();
+                            rows.toggle();
+                        }}
+                        onAdd={(text) => actions.addSubtask(note, text)}
+                        onOpen={openIn}
+                        onMenuClosed={whole.menuClosed}
+                        leave={() => menuButton(keptFocus.ref.current)?.focus()}
+                        onLeft={rows.left}
+                    />
+                </div>
+                <NoteImages book={book} part={part} images={note.images} actions={actions} />
                 <div className="mt-1 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px]/[17px] text-ui-text-muted">
-                    <ReviewTag status={note.status} />
+                    <ReviewTag status={statusNow(note).status} />
                     <span>{noteTime(note, Date.now(), i18n)}</span>
                 </div>
                 <div
@@ -140,7 +166,13 @@ export function NoteCard({
                         onBoard={onBoard}
                         actions={actions}
                         order={order}
+                        onNest={canNest(note) ? onNest : null}
                         onMove={onMove}
+                        subtaskField={subtaskField}
+                        onAddSubtask={() => {
+                            whole.close();
+                            rows.add();
+                        }}
                         onCapture={capture}
                         onClosed={whole.menuClosed}
                     />
@@ -150,12 +182,27 @@ export function NoteCard({
     );
 }
 
-/** How many places down its column a key moves the card with the focus: 1, -1 for up, or none. */
-function placesDown(event: KeyboardEvent): number {
-    const { altKey, metaKey, ctrlKey, shiftKey, key, target } = event;
-    if (!altKey || metaKey || ctrlKey || shiftKey || isKeyTaken(target)) return 0;
-    if (key === 'ArrowDown') return 1;
-    return key === 'ArrowUp' ? -1 : 0;
+/**
+ * Whether a card shows its sub-tasks; one without any, the field alone, while its first is being
+ * written.
+ */
+function useShownRows({ id, subtasks }: Note) {
+    const [open, setOpen] = useOpenCard(id);
+    const [adding, setAdding] = useState(false);
+    const split = subtasks.length > 0;
+    // the first is there
+    if (adding && split) setAdding(false);
+    return {
+        shown: split ? open : adding,
+        toggle: () => setOpen(!open),
+        /** Shows the field that adds one. */
+        add: () => {
+            setOpen(true);
+            setAdding(true);
+        },
+        /** The field was left with nothing in it. */
+        left: () => setAdding(false),
+    };
 }
 
 /** Copies the note, saying so for a moment. */

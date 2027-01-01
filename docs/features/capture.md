@@ -1,15 +1,15 @@
 # Capture
 
-An area of the screen captured from any app, the crop for a note in the capture window
+An area of the screen captured from any app, the crop for a card or a sub-task in the capture window
 (`capture-window.md`). Built on macOS (14 at least); Windows and Linux next
 (`../../ROADMAP.md`).
 
 ## Behaviour
 
 - Entries: the global shortcut "Capture an area of the screen" (Settings, default `⌃⌥C`,
-  provisional), the tray's Capture, an icon in the Inbox's field and in a card's box
-  (`note-box.md`), "Add capture" in a note's ⋯, the capture window's +. Where each one's note goes:
-  `capture-window.md`. A capture already on: the shortcut does nothing.
+  provisional), the tray's Capture, an icon in the Inbox's field and in the box of a card or of a
+  sub-task (`note-box.md`), "Add capture" in a card's ⋯, the capture window's +. Where each one's
+  crop goes: `capture-window.md`. A capture already on: the shortcut does nothing.
 - The display under the pointer, read at its pixels without Sidekyk's windows, shows frozen and
   dimmed over everything, full screen apps and every Space included. A drag draws the area: it
   shows bright, with a 1 px white border, 8 handles and, below its right edge (above it near the

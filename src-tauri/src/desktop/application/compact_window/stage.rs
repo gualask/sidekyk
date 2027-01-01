@@ -15,7 +15,7 @@ use sidekyk_core::shared::sync::lock;
 #[serde(rename_all = "camelCase")]
 pub(super) enum View {
     QuickNote,
-    /// The captures of a note in the making, their marks, its text and where it goes.
+    /// A capture's draft: its images with their marks, its text and where it goes.
     Capture,
 }
 

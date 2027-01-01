@@ -1,6 +1,6 @@
 import type { Translator } from '@/shared/i18n';
 import { projectFolder } from '@/shared/projects/project-info';
-import type { PaletteBook, PaletteItem, PaletteRow } from './palette-items';
+import type { PaletteItem, PaletteRow } from './palette-items';
 import type { SearchResults } from './search.types';
 
 /** Typed, this many of each kind come first, so a kind found by the dozen hides no other. */
@@ -20,14 +20,13 @@ interface RankedGroup {
 /**
  * The items, in the order the list shows them, and the rows that show them. With nothing typed,
  * where to go: the projects under their title; typed, one list by score, the best two of each
- * kind first, equal scores a name chosen (project, list), then a file, then a note. `books` names
- * the books of the lists and notes found at all projects; null inside a project, whose own they
- * all are.
+ * kind first, equal scores a project, then a file, then a note. `bookName` names the books of the
+ * notes found at all projects; null inside a project, whose own they all are.
  */
 export function paletteRows(
     results: SearchResults,
     typed: boolean,
-    books: ((book: string) => PaletteBook) | null,
+    bookName: ((book: string) => string) | null,
     i18n: Translator,
 ): { items: PaletteItem[]; rows: PaletteRow[] } {
     const projects = foundProjects(results.projects);
@@ -37,9 +36,8 @@ export function paletteRows(
                   label: null,
                   found: byScore([
                       projects,
-                      foundLists(results.lists, books),
                       foundFiles(results.files),
-                      foundNotes(results.notes, books, i18n),
+                      foundNotes(results.notes, bookName, i18n),
                   ]),
               },
           ]
@@ -63,23 +61,6 @@ function foundProjects(found: SearchResults['projects']): Ranked[] {
     }));
 }
 
-function foundLists(
-    found: SearchResults['lists'],
-    books: ((book: string) => PaletteBook) | null,
-): Ranked[] {
-    return found.map((list) => ({
-        item: {
-            kind: 'list',
-            book: list.book,
-            id: list.id,
-            hint: books ? books(list.book).name : null,
-            label: list.name,
-            highlights: list.highlights,
-        },
-        score: list.score,
-    }));
-}
-
 function foundFiles(found: SearchResults['files']): Ranked[] {
     return found.map((file) => ({
         item: {
@@ -95,27 +76,22 @@ function foundFiles(found: SearchResults['files']): Ranked[] {
 
 function foundNotes(
     found: SearchResults['notes'],
-    books: ((book: string) => PaletteBook) | null,
-    i18n: Translator,
+    bookName: ((book: string) => string) | null,
+    { t }: Translator,
 ): Ranked[] {
     return found.map((note) => ({
         item: {
             kind: 'note',
             book: note.book,
             id: note.id,
-            list: note.list,
-            hint: noteHint(books?.(note.book) ?? null, note.listName, i18n),
+            subtask: note.subtask?.id ?? null,
+            inNote: note.subtask && (note.subtask.noteTitle || t('common.note')),
+            inBook: bookName?.(note.book) ?? null,
             label: note.snippet?.text ?? note.title,
             highlights: note.snippet?.highlights ?? note.highlights,
         },
         score: note.score,
     }));
-}
-
-/** Its list's name; at all projects, in its project's, or the Inbox's name alone. */
-function noteHint(where: PaletteBook | null, list: string, { t }: Translator): string {
-    if (!where) return list;
-    return where.inbox ? where.name : t('palette.noteIn', { list, project: where.name });
 }
 
 /** Each kind best first, its first FIRST_OF_EACH ahead of all; the order of the kinds breaks ties. */

@@ -20,7 +20,7 @@ import { placeName } from '@/shared/projects/project-place';
 import { RemoteTag } from '@/shared/projects/RemoteTag';
 import { SidebarSplitter } from '@/shared/ui/SidebarSplitter';
 import { fittedWidth, useSidebarWidth } from '@/shared/ui/sidebar-width';
-import { ZOOM_NAMES } from '@/shared/ui/zoom-transition';
+import { ZOOM_ATTRIBUTE, ZOOM_IN_ATTRIBUTE, ZOOM_NAMES } from '@/shared/ui/zoom-transition';
 import type { FolderChoice, ProjectList } from '../domain/project.types';
 import { neighbourRow } from '../domain/project-list';
 
@@ -234,7 +234,7 @@ function Row({
     children,
 }: {
     selected: boolean;
-    /** The row enters a project's panel: `⌘`+scroll over it presses its `›` (`data-zoom`). */
+    /** The row enters a project's panel: `⌘`+scroll over it presses its `›` (`zoomControlAt`). */
     enters: boolean;
     onSelect: () => void;
     onOpen: () => void;
@@ -242,7 +242,7 @@ function Row({
 }) {
     return (
         <article
-            data-zoom={enters ? '' : undefined}
+            {...(enters ? { [ZOOM_ATTRIBUTE]: '' } : null)}
             className={`group relative flex items-center gap-3 py-[9px] pr-2 pl-4 ${
                 selected ? SELECTED : 'hover:bg-ui-surface-hover'
             }`}
@@ -293,7 +293,7 @@ function InboxRow({
                         aria-current={selected ? 'true' : undefined}
                         className={ROW_BUTTON}
                     >
-                        {t('inbox.title')}
+                        {t('common.inbox')}
                     </button>
                     <span className="ml-auto shrink-0">{children}</span>
                 </div>
@@ -356,7 +356,7 @@ function ProjectRow({
             {enters ? (
                 <button
                     type="button"
-                    data-zoom-in
+                    {...{ [ZOOM_IN_ATTRIBUTE]: '' }}
                     className={`btn-icon relative h-7 w-7 shrink-0 ${
                         selected
                             ? ''

@@ -24,9 +24,8 @@ pub(crate) async fn remove_project(
 }
 
 #[tauri::command]
-/// Merges the project `from` into `into`: its folders follow `into`'s, its lists of notes move
-/// into it (one whose name is taken named after `from`), and `from` goes. The notes go first:
-/// if they cannot, nothing else changes.
+/// Merges the project `from` into `into`: its folders follow `into`'s, its notes go below
+/// `into`'s, and `from` goes. The notes go first: if they cannot, nothing else changes.
 pub(crate) async fn merge_projects(
     app: tauri::AppHandle,
     into: String,

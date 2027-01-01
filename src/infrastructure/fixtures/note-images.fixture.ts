@@ -5,11 +5,13 @@ import {
     type Note,
     type NoteImage,
     type NotesPort,
+    ownPart,
     sourceImage,
+    withItemAt,
 } from '@/modules/notes';
 import { failure } from './failure';
 import { newId } from './new-id';
-import { addedNote, type Book, noteOf } from './note-books.fixture';
+import { addedNote, type Book, changeContent, contentIn, noteOf } from './note-books.fixture';
 
 /** An image as Vite serves it, with its size on disk and in pixels. */
 interface ServedImage {
@@ -96,7 +98,8 @@ async function addDropped(
     if (read.some((bytes) => !kindOf(bytes))) throw failure('image_unsupported');
     const [first, ...rest] = read;
     let note = await addImage(target, first);
-    for (const bytes of rest) note = await addImage({ kind: 'note', id: note.id }, bytes);
+    const part = target.kind === 'part' ? target.part : ownPart(note.id);
+    for (const bytes of rest) note = await addImage({ kind: 'part', part }, bytes);
     return note;
 }
 
@@ -142,25 +145,44 @@ function onBrowserImageDrop(
     };
 }
 
+/** As the backend's `copy_text`, the images where a Mac would keep them. */
+function copyText(key: string, note: Note): string {
+    const withPaths = ({ text, images }: Pick<Note, 'text' | 'images'>) => {
+        const folder = `/Users/dev/Library/Application Support/sidekyk/notes/${key}`;
+        const paths = images.map((image) => `${folder}/${imageFile(image, false)}`);
+        return apart([text.trimEnd(), paths.join('\n')]);
+    };
+    const subtasks = note.subtasks.map((subtask) => {
+        const lines = withPaths(subtask)
+            .trim()
+            .replace(/\n(?=.)/g, '\n  ');
+        return `- [${subtask.status === 'done' ? 'x' : ' '}] ${lines}`;
+    });
+    return apart([withPaths(note), subtasks.join('\n')]);
+}
+
+/** Texts one after the other, those there are, a blank line between. */
+function apart(texts: readonly string[]): string {
+    return texts.filter((text) => text !== '').join('\n\n');
+}
+
 /** The images of a book's notes, and a note's copy, which says where they are. */
 export function imageCommands(book: (key: string) => Book, images: FixtureNoteImages) {
-    /** As the backend's `add_images`: the image read, in the note given or a new one. */
+    /** As the backend's `add_images`: the image read, in the part given or a new note. */
     const addImage: NotesPort['addImage'] = async (key, target: ImageTarget, bytes) => {
         const b = book(key);
         const image = await images.read(bytes);
-        const found = target.kind === 'note' ? noteOf(b, target.id) : addedNote(b, target.list, '');
-        found.images = [...found.images, image];
-        found.edited = Date.now();
-        return { ...found };
+        const part =
+            target.kind === 'part' ? target.part : ownPart(addedNote(b, '', target.status).id);
+        return changeContent(b, part, (now) => ({ images: [...now.images, image] }));
     };
     return {
         addImage,
         // as the backend's `mark_image`: the drawn PNG under a new id, the image as given kept
-        markImage: async (key, id, image, marks, drawn) => {
-            const found = noteOf(book(key), id);
-            const index = found.images.findIndex((i) => i.id === image);
-            if (index < 0) throw failure('unknown');
-            const current = found.images[index];
+        markImage: async (key, part, image, marks, drawn) => {
+            const b = book(key);
+            const current = contentIn(b, part).images.find((i) => i.id === image);
+            if (!current) throw failure('unknown');
             const given = sourceImage(current);
             const source = { id: given.id, kind: given.kind, bytes: given.bytes };
             let replacement: NoteImage;
@@ -176,29 +198,19 @@ export function imageCommands(book: (key: string) => Book, images: FixtureNoteIm
                     marked: { source, marks },
                 };
             }
-            found.images = found.images.map((i, at) => (at === index ? replacement : i));
-            found.edited = Date.now();
-            return { ...found };
+            return changeContent(b, part, (now) => ({
+                images: now.images.map((i) => (i.id === image ? replacement : i)),
+            }));
         },
-        removeImage: async (key, id, image) => {
-            const found = noteOf(book(key), id);
-            found.images = found.images.filter((i) => i.id !== image);
-            found.edited = Date.now();
-            return { ...found };
-        },
-        // as the backend's `copy_text`, the images where a Mac would keep them
-        copyNote: async (key, id) => {
-            const found = noteOf(book(key), id);
-            if (found.images.length === 0) return found.text;
-            const paths = found.images
-                .map(
-                    (i) =>
-                        `/Users/dev/Library/Application Support/sidekyk/notes/${key}/${imageFile(i, false)}`,
-                )
-                .join('\n');
-            const text = found.text.trimEnd();
-            return text === '' ? paths : `${text}\n\n${paths}`;
-        },
+        removeImage: async (key, part, image) =>
+            changeContent(book(key), part, (now) => ({
+                images: now.images.filter((i) => i.id !== image),
+            })),
+        restoreImage: async (key, part, image, index) =>
+            changeContent(book(key), part, (now) => ({
+                images: withItemAt(now.images, image, index),
+            })),
+        copyNote: async (key, id) => copyText(key, noteOf(book(key), id)),
         imagePng: async (_key, image) => (await fetch(images.url(image.id))).blob(),
         imageUrl: (_key, image) => images.url(image.id),
         onImageDrop: (listener) => onBrowserImageDrop(addImage, listener),

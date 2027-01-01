@@ -4,19 +4,14 @@
 mod checks;
 mod draft;
 
-use serde_json::json;
+use serde_json::{json, Value};
 
-use super::{active, failure, lock, now, Book, KeptBook, NotesStorage, NotesStore};
-use crate::notes::domain::agents::{Failure, NewTodos, Reply, TodoChange, TodoChanges};
-use crate::notes::domain::Place;
+use super::{active, card_of, failure, lock, Book, KeptBook, Note, NotesStorage, NotesStore};
+use crate::notes::domain::agents::{Failure, NewTodos, Reply, TodoChanges, MAX_ANSWERED};
+use crate::notes::domain::book::{NoteBook, Touched};
+use crate::notes::domain::{Place, Subtask};
 use checks::{checked_changes, checked_new};
-use draft::{Draft, ListRef};
-
-/// The cards a call changed, in its order, and the list it named, if any.
-struct Changed {
-    list: Option<String>,
-    ids: Vec<String>,
-}
+use draft::Draft;
 
 impl NotesStore {
     pub(super) fn create_todos(
@@ -27,18 +22,14 @@ impl NotesStore {
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(Reply, bool), Failure> {
         checked_new(&new)?;
-        let list = ListRef::given(new.list_id, new.list_name)?
-            .ok_or_else(|| Failure::invalid("give listId or listName"))?;
         let place = new.place.unwrap_or(Place::Bottom);
         self.change_draft(storage, book, cancelled, |_, draft| {
-            let list = draft.list(list)?;
             let mut ids = Vec::with_capacity(new.todos.len());
             for card in new.todos {
-                ids.push(draft.add(card, &list)?);
+                ids.push(draft.add(card)?);
             }
-            draft.put(&ids, &list, place)?;
-            let list = Some(list);
-            Ok(Changed { list, ids })
+            draft.put(&ids, place)?;
+            Ok(ids)
         })
     }
 
@@ -50,34 +41,42 @@ impl NotesStore {
         cancelled: &dyn Fn() -> bool,
     ) -> Result<(Reply, bool), Failure> {
         checked_changes(&changes)?;
-        let list = ListRef::given(changes.list_id, changes.list_name)?;
         self.change_draft(storage, book, cancelled, |kept, draft| {
             for card in &changes.todos {
-                self.check_revision(kept, book, card)?;
+                self.check_revision(kept, book, &card.id, &card.revision)?;
             }
-            let list = list.map(|list| draft.list(list)).transpose()?;
-            for card in &changes.todos {
-                if let Some(edit) = &card.edit {
-                    draft.edit(&card.id, edit)?;
-                }
-                if let Some(status) = changes.status {
-                    draft.make(|notes| notes.set_status(&card.id, status, now()))?;
-                }
+            if let Some(into) = &changes.into {
+                self.check_editor(kept, book, into)?;
             }
-            let ids: Vec<String> = changes.todos.into_iter().map(|card| card.id).collect();
-            draft.move_cards(&ids, list.as_deref(), changes.place)?;
-            Ok(Changed { list, ids })
+            let ids: Vec<String> = changes.todos.iter().map(|card| card.id.clone()).collect();
+            // before a sub-task is taken out of a card, which goes below it
+            if let Some(place) = changes.place {
+                draft.put(&ids, place)?;
+            }
+            let mut left = Vec::with_capacity(ids.len());
+            for card in changes.todos {
+                left.extend(draft.change(card, changes.status)?);
+            }
+            if let Some(into) = changes.into {
+                draft.nest(&ids, &into)?;
+                left.push(into);
+            }
+            // What receives is written first: of the cards of the call each can only give, a
+            // sub-task or itself.
+            let gives = |t: &Touched| ids.iter().any(|id| id == t.id());
+            draft.touched.sort_by_key(gives);
+            Ok(left)
         })
     }
 
     /// Runs `change` on a draft of the book, given beside the book as kept, and answers with the
-    /// cards once saved, and whether anything changed.
+    /// cards of the ids it gives once saved, and whether anything changed.
     fn change_draft(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
         cancelled: &dyn Fn() -> bool,
-        change: impl FnOnce(&KeptBook, &mut Draft) -> anyhow::Result<Changed>,
+        change: impl FnOnce(&KeptBook, &mut Draft) -> anyhow::Result<Vec<String>>,
     ) -> Result<(Reply, bool), Failure> {
         self.commit(
             storage,
@@ -85,11 +84,12 @@ impl NotesStore {
             |kept| {
                 active(cancelled)?;
                 let mut draft = Draft::of(&kept.notes);
-                let changed = change(kept, &mut draft)?;
+                let ids = change(kept, &mut draft)?;
+                check_answer(&draft.notes, &ids)?;
                 kept.notes = draft.notes;
-                Ok(((changed, !draft.touched.is_empty()), draft.touched))
+                Ok(((ids, !draft.touched.is_empty()), draft.touched))
             },
-            |kept, (changed, any)| (saved(kept, changed), any),
+            |kept, (ids, changed)| (saved(kept, &ids), changed),
         )
         .map_err(failure)
     }
@@ -99,38 +99,57 @@ impl NotesStore {
         &self,
         kept: &KeptBook,
         book: &Book,
-        card: &TodoChange,
+        id: &str,
+        revision: &str,
     ) -> Result<(), Failure> {
-        let id = &card.id;
-        if kept.notes.note(id).is_none() {
-            return Err(Failure::Missing(id.clone()));
+        self.check_editor(kept, book, id)?;
+        let versions = kept.versions.as_ref();
+        if versions.is_none_or(|v| v.revision(id) != revision) {
+            return Err(Failure::Conflict(id.into()));
         }
+        Ok(())
+    }
+
+    /// Whether a card is there, and in no editor.
+    fn check_editor(&self, kept: &KeptBook, book: &Book, id: &str) -> Result<(), Failure> {
+        card_of(&kept.notes, id)?;
         let edited = |(b, n): &(String, String)| b == book.key() && n == id;
         if lock(&self.edits).values().any(edited) {
-            return Err(Failure::Editing(id.clone()));
-        }
-        let versions = kept.versions.as_ref();
-        if versions.is_none_or(|v| v.revision(id) != card.revision) {
-            return Err(Failure::Conflict(id.clone()));
+            return Err(Failure::Editing(id.into()));
         }
         Ok(())
     }
 }
 
-/// What a write answers: each card with the revision its next change needs.
-fn saved(kept: &mut KeptBook, changed: Changed) -> Reply {
-    let versions = kept.versions.get_or_insert_with(Default::default);
-    let todos: Vec<_> = changed
-        .ids
-        .iter()
-        .filter_map(|id| kept.notes.note(id))
-        .map(|note| {
-            json!({"id": note.id, "status": note.status, "revision": versions.revision(&note.id)})
-        })
-        .collect();
-    let mut body = json!({ "todos": todos });
-    if let Some(list) = changed.list {
-        body["listId"] = list.into();
+/// The cards of these ids that are still there.
+fn cards<'a>(notes: &'a NoteBook, ids: &'a [String]) -> impl Iterator<Item = &'a Note> {
+    ids.iter().filter_map(|id| notes.note(id))
+}
+
+/// Refuses, before it is saved, a change whose answer is longer than a reply.
+fn check_answer(notes: &NoteBook, ids: &[String]) -> Result<(), Failure> {
+    let answered: usize = cards(notes, ids).map(|card| 1 + card.subtasks.len()).sum();
+    if answered <= MAX_ANSWERED {
+        return Ok(());
     }
-    Reply::Text(body.to_string())
+    Err(Failure::invalid(format!(
+        "the cards of a call with all their sub-tasks are at most {MAX_ANSWERED}, change fewer \
+         cards"
+    )))
+}
+
+/// What a write answers: each card with the revision its next change needs, and its sub-tasks.
+fn saved(kept: &mut KeptBook, ids: &[String]) -> Reply {
+    let versions = kept.versions.get_or_insert_with(Default::default);
+    let told = |s: &Subtask| json!({"id": s.id, "status": s.status});
+    let todo = |card: &Note| {
+        let revision = versions.revision(&card.id);
+        let mut todo = json!({"id": card.id, "status": card.status(), "revision": revision});
+        if !card.subtasks.is_empty() {
+            todo["subtasks"] = card.subtasks.iter().map(told).collect();
+        }
+        todo
+    };
+    let todos: Value = cards(&kept.notes, ids).map(todo).collect();
+    Reply::Text(json!({ "todos": todos }).to_string())
 }

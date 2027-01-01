@@ -1,6 +1,7 @@
 import { splitPath } from '@/shared/projects/file-path';
 import { fittedWidth } from '@/shared/ui/sidebar-width';
 import type { RecentGroup, RecentRow } from '../../../domain/tree/recent-files';
+import { ROWS_ATTRIBUTE } from '../../lists/list-styles';
 
 /** Recent's rows: their room on each side, before the folder and before the time, in pixels. */
 export const RECENT_PADDING_X = 12;
@@ -11,15 +12,15 @@ export const RECENT_SMALL_FONT = 11;
 
 /**
  * The width that shows every row of Recent whole, from its fonts' widths, in `element`: the name,
- * its folder and its time, as `formats` writes it, its rows laid out in its `[data-rows]` list, in
- * their fonts.
+ * its folder and its time, as `formats` writes it, its rows laid out in its list
+ * (`ROWS_ATTRIBUTE`), in their fonts.
  */
 export function recentFittingWidth(
     rows: readonly RecentRow[],
     formats: TimeFormats,
     element: HTMLElement,
 ): number {
-    const list = element.querySelector<HTMLElement>('[data-rows]');
+    const list = element.querySelector<HTMLElement>(`[${ROWS_ATTRIBUTE}]`);
     const context = document.createElement('canvas').getContext('2d');
     if (!list || !context) return 0;
     const style = getComputedStyle(list);

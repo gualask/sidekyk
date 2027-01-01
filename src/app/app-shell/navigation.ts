@@ -71,8 +71,8 @@ export function useNavigation({
             if (at) go(1, { level: 1, ...at, panel: panel.id, target });
         },
         /**
-         * The notes of `book` at all projects, asked to show `target`: a list, a note, the field;
-         * from a project's panel, zoomed out.
+         * The notes of `book` at all projects, asked to show `target`: a note, the field; from a
+         * project's panel, zoomed out.
          */
         toNotes: (book: string, target: PanelTarget) => go(0, { level: 0, book, target }),
     };

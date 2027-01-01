@@ -4,18 +4,11 @@ import { act, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@/shared/testing/render-hook';
 import { ToastsProvider } from '@/shared/ui/toasts';
-import { draftCrops, newDraft } from '../domain/capture-draft';
-import type { CaptureEvent } from '../domain/notes.types';
+import { type CaptureDraft, draftCrops } from '../domain/capture-draft';
+import type { CaptureEvent, CaptureInto } from '../domain/notes.types';
 import { testNote } from '../domain/testing';
-import { type CaptureWhere, useCaptureDraft, useCaptures, useWriteCapture } from './captures';
+import { useCaptureDraft, useCaptures, useWriteCapture } from './captures';
 import { type NotesPort, NotesProvider } from './notes.port';
-import { useNotes } from './notes.queries';
-
-const DRAFT = newDraft({ kind: 'place', place: { book: 'shop', list: null } }, null, {
-    crop: 'c1',
-    width: 1,
-    height: 1,
-});
 
 /** What the hooks read, over `port`. */
 function providers(port: object) {
@@ -29,77 +22,88 @@ function providers(port: object) {
     );
 }
 
-/** A capture written `where`, the notes of `onScreen` shown meanwhile, with what was asked for. */
-async function written(where: CaptureWhere, onScreen: string | null) {
+/** The capture window's draft, a project on screen, over a backend whose captures `take` tells. */
+function captureWindow() {
+    let tell: (event: CaptureEvent) => void = () => undefined;
     const port = {
-        getNotes: vi.fn(async () => ({
-            lists: [{ id: 'g', name: 'General' }],
-            notes: [],
-            openList: 'g',
-        })),
-        addList: vi.fn(async (_book: string, name: string) => ({ id: 'later', name })),
+        onCapture: (listener: typeof tell) => {
+            tell = listener;
+            return () => undefined;
+        },
         writeCapture: vi.fn(async () => testNote('n1')),
+        getNotes: async () => [
+            testNote('n1', { subtasks: [{ id: 's1', text: 'Ice', status: 'todo', images: [] }] }),
+        ],
+        dropCrops: vi.fn(async () => undefined),
     };
     const { result } = renderHook(
         () => {
-            useNotes(onScreen ?? '', onScreen !== null);
-            return useWriteCapture(async () => new Uint8Array());
+            useCaptures(() => 'shop');
+            return { ...useCaptureDraft(), write: useWriteCapture(async () => new Uint8Array()) };
         },
         { wrapper: providers(port) },
     );
-    const note = await result.current(DRAFT, where);
-    return { note, port };
+    return {
+        window: () => result.current,
+        port,
+        take: (crop: string, into: CaptureInto = { kind: 'last' }) =>
+            act(() => tell({ kind: 'taken', crop, width: 1, height: 1, into })),
+        end: () => {
+            let ended: CaptureDraft | null = null;
+            act(() => {
+                ended = result.current.end();
+            });
+            return draftCrops(ended);
+        },
+    };
 }
 
 describe("the capture window's draft", () => {
     it('takes every crop, and shows what is typed at once, as its field needs', () => {
-        let tell: (event: CaptureEvent) => void = () => undefined;
-        const onCapture = (listener: typeof tell) => {
-            tell = listener;
-            return () => undefined;
-        };
-        const { result } = renderHook(
-            () => {
-                useCaptures(() => null);
-                return useCaptureDraft();
-            },
-            { wrapper: providers({ onCapture }) },
-        );
-        const take = (crop: string) =>
-            act(() => tell({ kind: 'taken', crop, width: 1, height: 1, into: { kind: 'last' } }));
+        const { window, take, end } = captureWindow();
         take('c1');
-        act(() => result.current.update((draft) => ({ ...draft, text: 'typed' })));
-        expect(result.current.draft?.text).toBe('typed');
+        act(() => window().update((draft) => ({ ...draft, text: 'typed' })));
+        expect(window().draft?.text).toBe('typed');
         take('c2');
-        expect(result.current.draft).toMatchObject({ text: 'typed', selected: 1 });
+        expect(window().draft).toMatchObject({ text: 'typed', selected: 1 });
+        expect(end()).toEqual(['c1', 'c2']);
+        expect(window().draft).toBeNull();
+    });
 
-        let ended: ReturnType<typeof result.current.end> = null;
-        act(() => {
-            ended = result.current.end();
+    it('is written where its destination is by then, where the next one starts', async () => {
+        const { window, port, take, end } = captureWindow();
+        take('c1');
+        const draft = window().draft as CaptureDraft;
+        expect(draft.destination).toEqual({
+            book: 'shop',
+            target: { kind: 'new', status: 'todo' },
         });
-        expect(draftCrops(ended)).toEqual(['c1', 'c2']);
-        expect(result.current.draft).toBeNull();
-    });
-});
-
-// a list looked up inside the book's own queued change waits for itself
-describe('a capture written', () => {
-    it('on a new list of the project on screen', async () => {
-        const list = { kind: 'new', name: 'Later' } as const;
-        const { note, port } = await written({ kind: 'new', book: 'shop', list }, 'shop');
-        expect(note?.id).toBe('n1');
-        expect(port.addList).toHaveBeenCalledWith('shop', 'Later');
+        const target = { kind: 'new', status: 'question' } as const;
+        expect(await window().write(draft, { book: 'docs', target })).toEqual(testNote('n1'));
         expect(port.writeCapture).toHaveBeenCalledWith(
-            expect.objectContaining({ target: { kind: 'new', list: 'later' } }),
+            expect.objectContaining({ book: 'docs', target }),
         );
+        end();
+        take('c2');
+        expect(window().draft?.destination).toEqual({
+            book: 'docs',
+            target: { kind: 'new', status: 'todo' },
+        });
+        end();
     });
 
-    it('on the open list of a book not read yet', async () => {
-        const list = { kind: 'open' } as const;
-        const { note, port } = await written({ kind: 'new', book: 'shop', list }, null);
-        expect(note?.id).toBe('n1');
-        expect(port.writeCapture).toHaveBeenCalledWith(
-            expect.objectContaining({ target: { kind: 'new', list: 'g' } }),
-        );
+    it('adds to the sub-task its entry names, or lets the crop go when it is gone', async () => {
+        const { window, port, take, end } = captureWindow();
+        const into = (subtask: string): CaptureInto => ({
+            kind: 'into',
+            book: 'shop',
+            target: { kind: 'part', part: { note: 'n1', subtask } },
+        });
+        take('c1', into('s1'));
+        await vi.waitFor(() => expect(window().draft).toMatchObject({ text: 'Ice', selected: 0 }));
+        end();
+        take('c2', into('gone'));
+        await vi.waitFor(() => expect(port.dropCrops).toHaveBeenCalledWith(['c2']));
+        expect(window().draft).toBeNull();
     });
 });

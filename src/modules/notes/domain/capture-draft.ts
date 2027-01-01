@@ -1,28 +1,25 @@
 import { type MarkHistory, markHistory, sameMarks } from './marks';
+import type { NoteContent } from './notes';
 import {
     type CaptureImage,
     type CaptureInto,
+    type ImageTarget,
     INBOX_BOOK,
     type Mark,
-    type Note,
     type NoteImage,
 } from './notes.types';
 
 /**
  * The capture window's draft (`docs/features/capture-window.md`): the crops of a note in the
- * making, or the images of a note there with crops added, each with its marks' history; the image
- * selected, the text, where it goes. Nothing is written until `↵`.
+ * making, or the images of a part of a note there with crops added, each with its marks' history;
+ * the image selected, the text, where it goes. Nothing is written until `↵`.
  */
 
-/** A place a capture goes: a book and one of its lists (null: the one it opens on). */
-export interface CapturePlace {
+/** Where a draft goes: a new note of a book, or a part of one there, fixed. */
+export interface DraftDestination {
     book: string;
-    list: string | null;
+    target: ImageTarget;
 }
-
-/** Where a draft goes: a place, a new note on top of its list, or a note there, fixed. */
-export type DraftDestination =
-    { kind: 'place'; place: CapturePlace } | { kind: 'note'; book: string; note: string };
 
 /** A crop just taken, as the backend holds it. */
 export interface Crop {
@@ -31,7 +28,7 @@ export interface Crop {
     height: number;
 }
 
-/** An image of the draft: a crop of its own, or one of the note's, with its marks' history. */
+/** An image of the draft: a crop of its own, or one there already, with its marks' history. */
 export type DraftImage =
     | ({ kind: 'crop'; history: MarkHistory } & Crop)
     | { kind: 'image'; image: NoteImage; history: MarkHistory };
@@ -42,47 +39,45 @@ export interface CaptureDraft {
     /** The index of the image shown. */
     selected: number;
     text: string;
-    /** The text it started with: a note's, else empty. */
+    /** The text it started with: that of the part it goes to, else empty. */
     startText: string;
 }
 
 const NO_MARKS: Mark[] = [];
 
 /**
- * Where a capture starts going: the place its entry names (a list, a note); else the place last
- * chosen for a capture this session; before any, the project on screen, on the list it opens on;
- * with none, the Inbox.
+ * Where a capture starts going: where its entry says (a new note of a book, a part of one there);
+ * else the book last chosen for a capture this session; before any, the project on screen; with
+ * none, the Inbox.
  */
 export function initialDestination(
     into: CaptureInto,
-    last: CapturePlace | null,
+    last: string | null,
     onScreen: string | null,
 ): DraftDestination {
-    if (into.kind === 'into') {
-        const { book, target } = into;
-        return target.kind === 'note'
-            ? { kind: 'note', book, note: target.id }
-            : { kind: 'place', place: { book, list: target.list } };
-    }
-    return { kind: 'place', place: last ?? { book: onScreen ?? INBOX_BOOK, list: null } };
+    if (into.kind === 'into') return { book: into.book, target: into.target };
+    return { book: last ?? onScreen ?? INBOX_BOOK, target: { kind: 'new', status: 'todo' } };
 }
 
-/** A draft starting with `crop`, going to `destination`: with `note`'s images and text, if given. */
+/**
+ * A draft starting with `crop`, going to `destination`: with the images and the text of the part it
+ * names (`there`), null for a new note.
+ */
 export function newDraft(
     destination: DraftDestination,
-    note: Note | null,
+    there: NoteContent | null,
     crop: Crop,
 ): CaptureDraft {
-    const own: DraftImage[] = (note?.images ?? []).map((image) => ({
+    const own: DraftImage[] = (there?.images ?? []).map((image) => ({
         kind: 'image',
         image,
         history: markHistory(image.marked?.marks ?? NO_MARKS),
     }));
-    const text = note?.text ?? '';
+    const text = there?.text ?? '';
     return withCrop({ destination, images: own, selected: 0, text, startText: text }, crop);
 }
 
-/** What names an image of the draft: its crop, or the note's image's id. */
+/** What names an image of the draft: its crop, or the id of one there already. */
 export function draftImageId(image: DraftImage): string {
     return image.kind === 'crop' ? image.crop : image.image.id;
 }
@@ -96,7 +91,7 @@ export function withCrop(draft: CaptureDraft, crop: Crop): CaptureDraft {
 
 /**
  * The draft without its crop at `index`, the selection kept on the image it was on (the one
- * before, when it was this one). A note's own images, and a new note's last crop, stay.
+ * before, when it was this one). The images there already, and a new note's last crop, stay.
  */
 export function withoutCrop(draft: CaptureDraft, index: number): CaptureDraft {
     if (!canRemove(draft, index)) return draft;
@@ -111,7 +106,7 @@ export function withoutCrop(draft: CaptureDraft, index: number): CaptureDraft {
 /** Whether the image at `index` can be taken out: a crop, unless a new note's only one. */
 export function canRemove(draft: CaptureDraft, index: number): boolean {
     const crops = draft.images.filter((image) => image.kind === 'crop').length;
-    const alone = draft.destination.kind === 'place' && crops === 1;
+    const alone = draft.destination.target.kind === 'new' && crops === 1;
     return draft.images[index]?.kind === 'crop' && !alone;
 }
 
@@ -138,7 +133,7 @@ export function draftCrops(draft: CaptureDraft | null): string[] {
     return (draft?.images ?? []).flatMap((image) => (image.kind === 'crop' ? [image.crop] : []));
 }
 
-/** Whether a note's image has marks other than those it came with. */
+/** Whether an image there already has marks other than those it came with. */
 function remarked(image: Extract<DraftImage, { kind: 'image' }>): boolean {
     return !sameMarks(image.history.present, image.image.marked?.marks ?? NO_MARKS);
 }
@@ -152,7 +147,7 @@ export function draftChanged(draft: CaptureDraft): boolean {
 }
 
 /**
- * The images the draft writes, in order, without their PNGs: every crop, and the note's images
+ * The images the draft writes, in order, without their PNGs: every crop, and those there already
  * whose marks changed.
  */
 export function draftImages(draft: CaptureDraft): CaptureImage[] {
@@ -163,9 +158,9 @@ export function draftImages(draft: CaptureDraft): CaptureImage[] {
     });
 }
 
-/** The text the draft writes: a new note's, or a note's when it changed (else none). */
+/** The text the draft writes: a new note's, or that of a part there when it changed (else none). */
 export function draftText(draft: CaptureDraft): string | null {
-    if (draft.destination.kind === 'place') return draft.text;
+    if (draft.destination.target.kind === 'new') return draft.text;
     return draft.text === draft.startText ? null : draft.text;
 }
 

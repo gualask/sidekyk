@@ -1,17 +1,28 @@
 //! What tests build notes from.
 
-use super::contracts::{Note, NoteStatus};
+use super::contracts::{Note, NoteStatus, Subtask, SubtaskStatus};
+use super::status::Statuses;
 
-/// A note to do at the top of `list`, written at time 0, without images; tests change the rest.
-pub(crate) fn test_note(id: &str, list: &str, text: &str) -> Note {
+/// A note to do on top of its book, written at time 0, without images nor sub-tasks; tests change
+/// the rest.
+pub(crate) fn test_note(id: &str, text: &str) -> Note {
     Note {
         id: id.into(),
-        list: list.into(),
         position: 0.0,
         text: text.into(),
         edited: 0,
-        status: NoteStatus::Todo,
-        since: 0,
+        statuses: Statuses::begun(NoteStatus::Todo, 0),
+        images: Vec::new(),
+        subtasks: Vec::new(),
+    }
+}
+
+/// A sub-task to do, without images.
+pub(crate) fn test_subtask(id: &str, text: &str) -> Subtask {
+    Subtask {
+        id: id.into(),
+        text: text.into(),
+        status: SubtaskStatus::Todo,
         images: Vec::new(),
     }
 }
@@ -19,8 +30,7 @@ pub(crate) fn test_note(id: &str, list: &str, text: &str) -> Note {
 /// `note`, done at `at`.
 pub(crate) fn done_at(note: Note, at: u64) -> Note {
     Note {
-        status: NoteStatus::Done,
-        since: at,
+        statuses: Statuses::begun(NoteStatus::Done, at),
         ..note
     }
 }

@@ -9,7 +9,6 @@ const NONE: SearchResults = {
     projects: [],
     files: [],
     moreFiles: 0,
-    lists: [],
     notes: [],
 };
 
@@ -36,8 +35,7 @@ const project = (name: string, score: number): SearchResults['projects'][number]
 const note = (id: string, score: number): SearchResults['notes'][number] => ({
     book: '/dev/shop',
     id,
-    list: 'l1',
-    listName: 'General',
+    subtask: null,
     title: `Note ${id}`,
     score,
     highlights: [],
@@ -112,22 +110,19 @@ describe('paletteRows', () => {
         ]);
     });
 
-    it('typed, breaks a tie by kind: a project, a list, a file, then a note', () => {
+    it('typed, breaks a tie by kind: a project, a file, then a note', () => {
         const { items } = paletteRows(
             {
                 ...NONE,
                 projects: [project('changes', 50)],
                 files: [file('changes.md', 50)],
-                lists: [
-                    { book: '/dev/shop', id: 'l1', name: 'Changes log', score: 50, highlights: [] },
-                ],
                 notes: [note('a', 50)],
             },
             true,
             null,
             en,
         );
-        expect(items.map((item) => item.kind)).toEqual(['project', 'list', 'file', 'note']);
+        expect(items.map((item) => item.kind)).toEqual(['project', 'file', 'note']);
     });
 
     it('shows a note by its first line, or by the part where the words are', () => {
@@ -150,45 +145,32 @@ describe('paletteRows', () => {
         expect(items[1]).toMatchObject({
             label: '…the downloads…',
             highlights: [[5, 14]],
-            hint: 'General',
+            inNote: null,
+            inBook: null,
         });
     });
 
-    it('at all projects, names the book of a list or note found', () => {
-        const books = (book: string) =>
-            book === 'inbox' ? { name: 'Inbox', inbox: true } : { name: 'shop', inbox: false };
-        const { items } = paletteRows(
-            {
-                ...NONE,
-                lists: [
-                    { book: '/dev/shop', id: 'l2', name: 'Release', score: 90, highlights: [] },
-                ],
-                notes: [note('a', 80), { ...note('b', 70), book: 'inbox' }],
-            },
-            true,
-            books,
-            en,
-        );
-        expect(
-            items.map((item) => (item.kind === 'note' || item.kind === 'list' ? item.hint : null)),
-        ).toEqual(['shop', 'General in shop', 'Inbox']);
-        // inside a project, its own: a note's list alone, nothing for a list
-        const inside = paletteRows(
-            {
-                ...NONE,
-                lists: [
-                    { book: '/dev/shop', id: 'l2', name: 'Release', score: 90, highlights: [] },
-                ],
-                notes: [note('a', 80)],
-            },
-            true,
-            null,
-            en,
-        );
-        expect(
-            inside.items.map((item) =>
-                item.kind === 'note' || item.kind === 'list' ? item.hint : null,
-            ),
-        ).toEqual([null, 'General']);
+    it('names the note of a sub-task found, and at all projects the book of each', () => {
+        const names: Record<string, string> = { inbox: 'Inbox', '/dev/shop': 'shop' };
+        const subtask = (id: string, noteTitle: string) => ({ id, noteTitle });
+        const found = {
+            ...NONE,
+            notes: [
+                note('a', 80),
+                { ...note('b', 70), subtask: subtask('s1', 'Release'), title: 'Bump it' },
+                { ...note('c', 60), subtask: subtask('s2', ''), book: 'inbox' },
+            ],
+        };
+        const { items } = paletteRows(found, true, (book) => names[book], en);
+        expect(items).toMatchObject([
+            { id: 'a', subtask: null, inNote: null, inBook: 'shop' },
+            { id: 'b', subtask: 's1', label: 'Bump it', inNote: 'Release', inBook: 'shop' },
+            { id: 'c', subtask: 's2', inNote: 'Note', inBook: 'Inbox' },
+        ]);
+        // inside a project, all of them its own
+        expect(paletteRows(found, true, null, en).items[1]).toMatchObject({
+            inNote: 'Release',
+            inBook: null,
+        });
     });
 });

@@ -203,7 +203,7 @@ function WaitingPanels({ folder }: { folder: ProjectFolder | null }) {
     const machine = folder ? remoteMachine(folder) : null;
     return (
         <div className="flex h-full items-center justify-center text-sm text-ui-text-muted">
-            {machine ? t('projects.starting', { distro: machine }) : null}
+            {machine ? t('common.machineStarting', { distro: machine }) : null}
         </div>
     );
 }

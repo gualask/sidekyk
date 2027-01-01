@@ -1,13 +1,8 @@
 import type { Translator } from '@/shared/i18n';
 import { timeAgo } from '@/shared/time/relative-time';
 import type { TextRange } from './entities';
-import type { Note, NoteImage, NoteList, ProjectNotes } from './notes.types';
-import { isOpen } from './status';
-
-/** The list a book opens on; the first if the one remembered is gone. */
-export function openListOf(notes: ProjectNotes): NoteList {
-    return notes.lists.find((list) => list.id === notes.openList) ?? notes.lists[0];
-}
+import type { Note, NoteImage, NotePart } from './notes.types';
+import { isOpen, statusNow } from './status';
 
 /**
  * Where a note's title and description are in its text: its first line that is not blank, and all
@@ -32,29 +27,34 @@ export function textParts(text: string): {
     return { title, description };
 }
 
-/** A note's title: what names it on one line (the Move dialog, the capture window). */
+/** A note's title, which names it on one line: empty when its text is. */
 export function noteTitle(text: string): string {
     const { title } = textParts(text);
     return title ? text.slice(title.start, title.end) : '';
+}
+
+/** What a note is called where something is said of it: its title, or just a note without one. */
+export function noteName(text: string, { t }: Translator): string {
+    return noteTitle(text) || t('common.note');
 }
 
 /** What goes between a title and a description written apart: a blank line. */
 const PARAGRAPH = '\n\n';
 
 /** A note's text in the two fields that write it, and what goes between them. */
-export interface NoteParts {
+export interface SplitText {
     title: string;
     description: string;
     between: string;
 }
 
-/** The parts of a note not written yet. */
-export const NO_PARTS: NoteParts = { title: '', description: '', between: PARAGRAPH };
+/** The text of a note not written yet. */
+export const NO_TEXT: SplitText = { title: '', description: '', between: PARAGRAPH };
 
 /** A note's text taken apart for its fields: joined again (`joinedText`), it is as it was. */
-export function noteParts(text: string): NoteParts {
+export function splitText(text: string): SplitText {
     const { title, description } = textParts(text);
-    if (!title) return NO_PARTS;
+    if (!title) return NO_TEXT;
     return {
         title: text.slice(title.start, title.end),
         description: description ? text.slice(description.start, description.end) : '',
@@ -63,27 +63,28 @@ export function noteParts(text: string): NoteParts {
 }
 
 /** The text of a title and a description, the blanks around them left out; either may be empty. */
-export function joinedText({ title, description, between }: NoteParts): string {
+export function joinedText({ title, description, between }: SplitText): string {
     // from the start of its first line: a list's first item keeps its indentation
     const below = description.trimEnd().replace(/^\s*\n/, '');
     return [title.trim(), below].filter((part) => part !== '').join(between);
 }
 
 /**
- * The parts once `title` was written in the title's field. Of several lines, pasted there, the first
+ * The text once `title` was written in the title's field. Of several lines, pasted there, the first
  * is the title, the rest goes on top of the description.
  */
-export function withTitle(parts: NoteParts, title: string): NoteParts {
-    if (!title.includes('\n')) return { ...parts, title };
-    const pasted = noteParts(title);
-    const lines = [pasted.description, parts.description].filter((part) => part !== '');
-    return { ...parts, title: pasted.title, description: lines.join('\n') };
+export function withTitle(text: SplitText, title: string): SplitText {
+    if (!title.includes('\n')) return { ...text, title };
+    const pasted = splitText(title);
+    const lines = [pasted.description, text.description].filter((part) => part !== '');
+    return { ...text, title: pasted.title, description: lines.join('\n') };
 }
 
 /** The time a card tells: when its note was last changed, was started, or was done. */
 export function noteTime(note: Note, now: number, i18n: Translator): string {
-    if (note.status === 'in_progress') return startTime(note.since, now, i18n);
-    const at = isOpen(note) ? note.edited : note.since;
+    const { status, since } = statusNow(note);
+    if (status === 'in_progress') return startTime(since, now, i18n);
+    const at = isOpen(note) ? note.edited : since;
     const when = timeAgo(Math.floor(at / 1000), Math.floor(now / 1000), i18n);
     return isOpen(note) ? when : i18n.t('notes.doneWhen', { when });
 }
@@ -104,53 +105,99 @@ function startTime(since: number, now: number, { t, formatTag }: Translator): st
 }
 
 /** The notes with those changed in place; one no longer there stays gone. */
-export function withUpdated(project: ProjectNotes, changed: readonly Note[]): ProjectNotes {
+export function withUpdated(notes: readonly Note[], changed: readonly Note[]): Note[] {
     const byId = new Map(changed.map((note) => [note.id, note]));
-    return { ...project, notes: project.notes.map((note) => byId.get(note.id) ?? note) };
+    return notes.map((note) => byId.get(note.id) ?? note);
 }
 
 /** The notes with those given in place, or added when not there: a note written or put back. */
-export function withNotes(project: ProjectNotes, notes: readonly Note[]): ProjectNotes {
-    const ids = new Set(notes.map((note) => note.id));
-    return { ...project, notes: [...project.notes.filter((note) => !ids.has(note.id)), ...notes] };
+export function withNotes(notes: readonly Note[], given: readonly Note[]): Note[] {
+    const ids = new Set(given.map((note) => note.id));
+    return [...notes.filter((note) => !ids.has(note.id)), ...given];
+}
+
+/** What a note and its sub-tasks have alike. */
+export type NoteContent = Pick<Note, 'text' | 'images'>;
+
+/** A note's own text and images, as a part of it. */
+export function ownPart(note: string): NotePart {
+    return { note, subtask: null };
+}
+
+/** The text and the images of a part of one of `notes`; null when it is not there. */
+export function contentOf(
+    notes: readonly Note[],
+    { note: id, subtask }: NotePart,
+): NoteContent | null {
+    const note = notes.find((note) => note.id === id) ?? null;
+    if (subtask === null) return note;
+    return note?.subtasks.find((each) => each.id === subtask) ?? null;
+}
+
+/** A note with the text or the images of a part of it changed, from what they are by now. */
+export function withContent(
+    note: Note,
+    { subtask }: NotePart,
+    change: (content: NoteContent) => Partial<NoteContent>,
+): Note {
+    if (subtask === null) return { ...note, ...change(note) };
+    const subtasks = note.subtasks.map((each) =>
+        each.id === subtask ? { ...each, ...change(each) } : each,
+    );
+    return { ...note, subtasks };
+}
+
+/** The items with one more at `index`: one taken out of them, back among those there by then. */
+export function withItemAt<T>(items: readonly T[], item: T, index: number): T[] {
+    return [...items.slice(0, index), item, ...items.slice(index)];
 }
 
 /**
- * The note `was` with `image`, taken out of it since, back in its place: as the note is now among
- * `notes`, or as it was when it is gone.
+ * The items with `item`, one of them or another, right after the one `after`, or on top (null); the
+ * same list when it is there already.
  */
-export function withImageBack(notes: ProjectNotes | undefined, was: Note, image: NoteImage): Note {
-    const now = notes?.notes.find((note) => note.id === was.id);
-    if (!now) return was;
-    const place = was.images.findIndex((i) => i.id === image.id);
-    return { ...now, images: [...now.images.slice(0, place), image, ...now.images.slice(place)] };
+export function withItemAfter<T extends { id: string }, L extends readonly T[]>(
+    items: L,
+    item: T,
+    after: string | null,
+): L | T[] {
+    const others = items.filter(({ id }) => id !== item.id);
+    const index = others.findIndex(({ id }) => id === after) + 1;
+    return items[index]?.id === item.id ? items : withItemAt(others, item, index);
 }
 
 /** The notes without one. */
-export function withoutNote(project: ProjectNotes, id: string): ProjectNotes {
-    return { ...project, notes: project.notes.filter((note) => note.id !== id) };
+export function withoutNote(notes: readonly Note[], id: string): Note[] {
+    return notes.filter((note) => note.id !== id);
 }
 
 /**
- * The position a note takes in `list` right after its note `after`, or on top (null): between its
- * new neighbors, done ones included. Shown at once, before the backend answers with the one it
- * gives (`position_between`, `src-tauri/crates/core/src/notes/domain/book/notes.rs`).
+ * The position a note takes right after the note `after`, or on top (null): between its new
+ * neighbors, done ones included. Shown at once, before the backend answers with the one it gives
+ * (`position_between`, `src-tauri/crates/core/src/notes/domain/book/notes.rs`).
  */
-export function positionAfter(
-    notes: readonly Note[],
-    id: string,
-    list: string,
-    after: string | null,
-): number {
-    const others = notes
-        .filter((note) => note.list === list && note.id !== id)
-        .sort((a, b) => a.position - b.position);
+export function positionAfter(notes: readonly Note[], id: string, after: string | null): number {
+    const others = notes.filter((note) => note.id !== id).sort((a, b) => a.position - b.position);
     const at = others.findIndex((note) => note.id === after) + 1;
     const above = others[at - 1]?.position;
     const below = others[at]?.position;
     if (above === undefined) return below === undefined ? 0 : below - 1;
     if (below === undefined) return above + 1;
     return (above + below) / 2;
+}
+
+/**
+ * What an item of a list goes right after to be at `index` of it: null on top, undefined past
+ * either end.
+ */
+export function afterAt(
+    items: readonly { id: string }[],
+    id: string,
+    index: number,
+): string | null | undefined {
+    const others = items.filter((each) => each.id !== id);
+    if (index < 0 || index > others.length) return undefined;
+    return others[index - 1]?.id ?? null;
 }
 
 /**

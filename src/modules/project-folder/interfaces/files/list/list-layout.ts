@@ -4,9 +4,17 @@ import { fittedWidth } from '@/shared/ui/sidebar-width';
 import { countsText } from '../../../domain/line-counts';
 import type { FileChange } from '../../../domain/project-folder.types';
 
+/** The attributes `FileRow` marks its parts with: the whole text, its name and its folder, the counts. */
+export const FILE_PARTS = {
+    text: 'data-file-text',
+    name: 'data-file-name',
+    dir: 'data-file-dir',
+    counts: 'data-file-counts',
+};
+
 /**
  * The width that shows every file row of a list whole: its name, folder and line counts. The room
- * besides the texts and their fonts are read from a row on screen (`FileRow` marks its parts), the
+ * besides the texts and their fonts are read from a row on screen (`FILE_PARTS`), the
  * texts of every file measured on a canvas, one pass per font. The counts are measured as
  * `LineCounts` writes them (`countsText`): lines in the mono font, a space for the room between
  * them; a list with no row on screen has nothing to fit.
@@ -16,8 +24,11 @@ export function fittingRowsWidth(
     list: HTMLElement,
     i18n: Translator,
 ): number {
-    const part = (name: string) => list.querySelector<HTMLElement>(`[data-file-${name}]`);
-    const [text, name, dir, counts] = ['text', 'name', 'dir', 'counts'].map(part);
+    const part = (attribute: string) => list.querySelector<HTMLElement>(`[${attribute}]`);
+    const text = part(FILE_PARTS.text);
+    const name = part(FILE_PARTS.name);
+    const dir = part(FILE_PARTS.dir);
+    const counts = part(FILE_PARTS.counts);
     const context = document.createElement('canvas').getContext('2d');
     if (!text || !name || !dir || !counts || !context) return 0;
     const width = (element: Element) => element.getBoundingClientRect().width;

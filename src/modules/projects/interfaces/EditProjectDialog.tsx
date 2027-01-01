@@ -18,8 +18,8 @@ interface Mergeable {
 /**
  * A project's name, avatar and folders. A folder added or left out changes the project at once, as
  * VS Code's "Add Folder to Workspace" (the folder is left as it is, the notes stay); the name and
- * the avatar are kept with Save. A folder that is another project's offers to merge that project into this one: its
- * folders and lists of notes come here, and it goes. Loaded with its first opening.
+ * the avatar are kept with Save. A folder that is another project's offers to merge that project
+ * into this one: its folders and notes come here, and it goes. Loaded with its first opening.
  */
 export function EditProjectDialog({
     project: opened,

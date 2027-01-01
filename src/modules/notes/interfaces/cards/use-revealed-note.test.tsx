@@ -2,11 +2,13 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@/shared/testing/render-hook';
+import { ownPart } from '../../domain/notes';
+import type { NotePart } from '../../domain/notes.types';
 import { useRevealedNote } from './use-revealed-note';
 
 /** What a column gives the hook. */
 interface Shown {
-    reveal: string | null;
+    reveal: NotePart | null;
     index: number;
 }
 
@@ -15,7 +17,7 @@ describe('useRevealedNote', () => {
         vi.useRealTimers();
     });
 
-    it('brings the note asked for into view and lights it up for a moment', () => {
+    it('brings what is asked for into view and lights it up for a moment', () => {
         vi.useFakeTimers();
         const show = vi.fn();
         const onRevealed = vi.fn();
@@ -25,9 +27,10 @@ describe('useRevealedNote', () => {
         );
         expect(result.current).toBeNull();
 
-        rerender({ reveal: 'n2', index: 2 });
-        expect(show).toHaveBeenCalledWith(2);
-        expect(result.current).toBe('n2');
+        const subtask = { note: 'n2', subtask: 's1' };
+        rerender({ reveal: subtask, index: 2 });
+        expect(show).toHaveBeenCalledWith(2, subtask);
+        expect(result.current).toBe(subtask);
         expect(onRevealed).toHaveBeenCalledTimes(1);
 
         act(() => vi.advanceTimersByTime(1200));
@@ -37,8 +40,9 @@ describe('useRevealedNote', () => {
     it('lets go of a note that is not there', () => {
         const show = vi.fn();
         const onRevealed = vi.fn();
+        const reveal = ownPart('gone');
         const { result } = renderHook(() =>
-            useRevealedNote({ reveal: 'gone', index: -1, show, onRevealed }),
+            useRevealedNote({ reveal, index: -1, show, onRevealed }),
         );
         expect(show).not.toHaveBeenCalled();
         expect(result.current).toBeNull();

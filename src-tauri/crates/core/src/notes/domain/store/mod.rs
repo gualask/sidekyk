@@ -13,8 +13,8 @@ mod agents;
 mod books;
 mod capture;
 mod images;
-mod lists;
 mod notes;
+mod subtasks;
 
 pub use capture::{CaptureImage, CaptureWrite};
 
@@ -23,19 +23,14 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::book::{NoteBook, Touched};
-use super::contracts::{Book, Note, NoteList, NotesCount, ProjectNotes};
-use super::files::write_touched;
+use super::contracts::{Book, Note, NotesCount};
+use super::files::note_files;
 use super::ports::NotesStorage;
 use crate::shared::sync::lock;
 
-/// The list a book starts with, until `name_first_lists` names it in the UI's language: the
-/// English one.
-pub const FIRST_LIST_NAME: &str = "General";
-/// The id of a book's first list: the same each time a book with nothing written is read, so the
-/// list the frontend was given is still there when it writes.
-const FIRST_LIST_ID: &str = "0000000000000000";
 /// The Inbox's folder: never a project's, whose names end in `-` and 6 hex digits.
 const INBOX_FOLDER: &str = "inbox";
+
 /// Milliseconds since the Unix epoch.
 pub(super) fn now() -> u64 {
     SystemTime::now()
@@ -43,10 +38,10 @@ pub(super) fn now() -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// What only a project's book has, its statuses aside (`Book::has_statuses`): the Inbox has one
-/// list, never changed, its notes in no order.
+/// Refuses the Inbox what only a project's book has: its notes have no status and are in no
+/// order, and it never goes.
 pub(super) fn project_only(book: &Book, what: &str) -> anyhow::Result<()> {
-    anyhow::ensure!(!matches!(book, Book::Inbox), "the Inbox has no {what}");
+    anyhow::ensure!(!matches!(book, Book::Inbox), "the Inbox takes no {what}");
     Ok(())
 }
 
@@ -59,10 +54,9 @@ pub(super) struct KeptBook {
     pending: Vec<Touched>,
 }
 
-/// A book's lists and notes, where the store keeps them (`with_every_book`).
+/// A book's notes, where the store keeps them (`with_every_book`).
 pub struct BookNotes<'a> {
     pub book: &'a Book,
-    pub lists: &'a [NoteList],
     pub notes: &'a [Note],
 }
 
@@ -75,8 +69,6 @@ pub struct NotesStore {
     /// Every book read, by key: notes change only through here, so they stay until the app quits
     /// or the book is deleted.
     pub(super) books: Mutex<HashMap<String, KeptBook>>,
-    /// The name of a book's first list, `FIRST_LIST_NAME` until named.
-    first_list_name: Mutex<Option<&'static str>>,
     /// The books refused this session (`NotesUnreadable`), by key, with why: each refused once,
     /// not read again at every look (the palette's, at each key).
     refused: Mutex<HashMap<String, String>>,
@@ -86,11 +78,6 @@ pub struct NotesStore {
 }
 
 impl NotesStore {
-    /// Names the list a book starts with from now on; lists already there keep theirs.
-    pub fn name_first_lists(&self, name: &'static str) {
-        *lock(&self.first_list_name) = Some(name);
-    }
-
     /// A book's notes in memory, read first when they are not.
     pub(super) fn kept_book<'a>(
         &self,
@@ -125,6 +112,19 @@ impl NotesStore {
         change: impl FnOnce(&mut NoteBook) -> anyhow::Result<(T, Vec<Touched>)>,
     ) -> anyhow::Result<T> {
         self.change_kept(storage, book, |kept| change(&mut kept.notes))
+    }
+
+    /// `change`, which answers with the notes it touched, as they are then.
+    pub(super) fn change_notes(
+        &self,
+        storage: &dyn NotesStorage,
+        book: &Book,
+        change: impl FnOnce(&mut NoteBook) -> anyhow::Result<Vec<Touched>>,
+    ) -> anyhow::Result<Vec<Note>> {
+        self.change(storage, book, |notes| {
+            let touched = change(notes)?;
+            Ok((notes.named_by(&touched), touched))
+        })
     }
 
     /// `change`, given the book as kept (its folder too): a change that writes files of its own
@@ -203,7 +203,8 @@ impl NotesStore {
         Ok(value)
     }
 
-    /// Writes what a change touched, if anything, with what reading mended.
+    /// Writes what a change touched, if anything, with what reading mended: every note is encoded
+    /// and measured (`note_files`) before the first is written, in the order they were touched.
     fn write(
         &self,
         storage: &dyn NotesStorage,
@@ -217,19 +218,22 @@ impl NotesStore {
         if let Some(versions) = &mut kept.versions {
             versions.changed(&touched);
         }
-        let folder = self.folder(storage, book, kept)?;
         touched.append(&mut kept.pending);
         let mut seen = HashSet::new();
-        touched.retain(|t| seen.insert(t.file()));
-        for touched in touched {
-            write_touched(storage, &folder, &kept.notes, touched)?;
-        }
-        Ok(())
+        let ids = touched
+            .iter()
+            .map(Touched::id)
+            .filter(|id| seen.insert(*id));
+        let files = note_files(&kept.notes, ids)?;
+        let folder = self.folder(storage, book, kept)?;
+        files
+            .iter()
+            .try_for_each(|file| file.write(storage, &folder))
     }
 
-    /// A book's notes; none written yet is a first, empty list.
-    pub fn notes(&self, storage: &dyn NotesStorage, book: &Book) -> anyhow::Result<ProjectNotes> {
-        self.with_book(storage, book, NoteBook::snapshot)
+    /// A book's notes, in no particular order: `board_order` sorts them.
+    pub fn notes(&self, storage: &dyn NotesStorage, book: &Book) -> anyhow::Result<Vec<Note>> {
+        self.with_book(storage, book, |notes| notes.notes.clone())
     }
 
     /// How many notes a book has, open and done.
@@ -239,7 +243,7 @@ impl NotesStore {
 
     /// Deletes a project's notes, its folder with them: the project goes. The Inbox stays.
     pub fn delete_book(&self, storage: &dyn NotesStorage, book: &Book) -> anyhow::Result<()> {
-        anyhow::ensure!(!matches!(book, Book::Inbox), "the Inbox is never deleted");
+        project_only(book, "removal")?;
         let mut books = lock(&self.books);
         if let Some(folder) = self.folder_of(storage, book)? {
             storage.remove_folder(&folder)?;
@@ -252,20 +256,19 @@ impl NotesStore {
         Ok(())
     }
 
-    /// Looks at a book's lists and notes where they are kept, without a copy: the palette
-    /// searches them at every key, an export writes them.
+    /// Looks at a book's notes where they are kept, without a copy: the palette searches them at
+    /// every key, an export writes them.
     pub fn with_notes<T>(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
-        look: impl FnOnce(&[NoteList], &[Note]) -> T,
+        look: impl FnOnce(&[Note]) -> T,
     ) -> anyhow::Result<T> {
-        self.with_book(storage, book, |notes| look(&notes.lists, &notes.notes))
+        self.with_book(storage, book, |notes| look(&notes.notes))
     }
 
-    /// Looks at the lists and notes of every book named where they are kept, reading those that
-    /// are not: the palette at all projects searches them at every key. A book that cannot be
-    /// read is left out.
+    /// Looks at the notes of every book named where they are kept, reading those that are not: the
+    /// palette at all projects searches them at every key. A book that cannot be read is left out.
     pub fn with_every_book<T>(
         &self,
         storage: &dyn NotesStorage,
@@ -284,7 +287,6 @@ impl NotesStore {
                 let notes = &kept.get(book.key())?.notes;
                 Some(BookNotes {
                     book,
-                    lists: &notes.lists,
                     notes: &notes.notes,
                 })
             })
@@ -295,20 +297,21 @@ impl NotesStore {
 
 #[cfg(test)]
 pub mod tests {
-    use super::super::contracts::{DeletedList, ListTarget};
-    use super::super::files::{note_file, project_of, LISTS_FILE, PROJECT_FILE, STATE_FILE};
+    use super::super::files::{note_file, project_of, PROJECT_FILE};
     use super::*;
-    use crate::notes::domain::{list_order, NoteStatus, INBOX_BOOK};
+    use crate::notes::domain::{board_order, NotePart, NoteStatus, INBOX_BOOK};
     use crate::shared::error::{user_facing_code, UserFacingErrorCode};
-    use crate::shared::id::{is_id, new_id};
+    use crate::shared::id::is_id;
     use std::collections::BTreeMap;
     use std::sync::atomic::Ordering;
 
-    /// Folders of files in memory; `fail_writes` makes every write fail, `reads` counts the
-    /// folders listed and the files read, `writes` the files written.
+    /// Folders of files in memory; `fail_writes` makes every write fail, `left` every one past so
+    /// many, files removed included, `reads` counts the folders listed and the files read, `writes`
+    /// the files written.
     #[derive(Default)]
     pub struct MemoryStorage {
         pub files: Mutex<BTreeMap<(String, String), Vec<u8>>>,
+        left: Mutex<Option<usize>>,
         pub fail_reads: std::sync::atomic::AtomicBool,
         pub fail_writes: std::sync::atomic::AtomicBool,
         pub reads: std::sync::atomic::AtomicUsize,
@@ -351,12 +354,14 @@ pub mod tests {
 
         fn write(&self, folder: &str, file: &str, bytes: &[u8]) -> anyhow::Result<()> {
             anyhow::ensure!(!self.fail_writes.load(Ordering::Relaxed), "disk full");
+            self.one_more()?;
             self.writes.fetch_add(1, Ordering::Relaxed);
             lock(&self.files).insert((folder.into(), file.into()), bytes.to_vec());
             Ok(())
         }
 
         fn remove(&self, folder: &str, file: &str) -> anyhow::Result<()> {
+            self.one_more()?;
             lock(&self.files).remove(&(folder.into(), file.into()));
             Ok(())
         }
@@ -374,6 +379,28 @@ pub mod tests {
     impl MemoryStorage {
         pub(crate) fn names(&self) -> Vec<(String, String)> {
             lock(&self.files).keys().cloned().collect()
+        }
+
+        pub(crate) fn contents(&self) -> BTreeMap<(String, String), Vec<u8>> {
+            lock(&self.files).clone()
+        }
+
+        /// Lets `files` more be written or removed, then fails.
+        pub(crate) fn fail_after(&self, files: usize) {
+            *lock(&self.left) = Some(files);
+        }
+
+        pub(crate) fn works_again(&self) {
+            *lock(&self.left) = None;
+        }
+
+        fn one_more(&self) -> anyhow::Result<()> {
+            if let Some(left) = &mut *lock(&self.left) {
+                *left = left
+                    .checked_sub(1)
+                    .ok_or_else(|| anyhow::anyhow!("disk gone"))?;
+            }
+            Ok(())
         }
 
         /// What was read since the last call.
@@ -399,44 +426,37 @@ pub mod tests {
         project("/dev/docs", "docs")
     }
 
+    /// A note to do written in `book`.
+    pub(crate) fn written(
+        store: &NotesStore,
+        storage: &MemoryStorage,
+        book: &Book,
+        text: &str,
+    ) -> Note {
+        store
+            .add_note(storage, book, text.into(), NoteStatus::Todo, Vec::new())
+            .unwrap()
+    }
+
     #[test]
     fn reading_a_project_without_notes_writes_nothing() {
         let storage = MemoryStorage::default();
         let notes = NotesStore::default().notes(&storage, &shop()).unwrap();
-        assert_eq!(notes.lists.len(), 1);
-        assert_eq!(notes.lists[0].name, "General");
-        assert!(notes.notes.is_empty());
+        assert!(notes.is_empty());
         assert!(storage.names().is_empty());
     }
 
     #[test]
-    fn the_first_list_takes_the_name_given() {
+    fn the_first_note_writes_the_project_and_itself() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        store.name_first_lists("Generale");
-        assert_eq!(
-            store.notes(&storage, &shop()).unwrap().lists[0].name,
-            "Generale"
-        );
-    }
-
-    #[test]
-    fn the_first_note_writes_the_project_its_lists_and_itself() {
-        let storage = MemoryStorage::default();
-        let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
-        let note = store
-            .add_note(&storage, &shop(), &general, "Try the rail".into())
-            .unwrap();
+        let note = written(&store, &storage, &shop(), "Try the rail");
 
         let names = storage.names();
         let folder = &names[0].0;
         assert!(folder.starts_with("shop-"), "{folder}");
         let files: Vec<&str> = names.iter().map(|(_, f)| f.as_str()).collect();
-        assert_eq!(
-            files,
-            [note_file(&note.id).as_str(), LISTS_FILE, PROJECT_FILE]
-        );
+        assert_eq!(files, [note_file(&note.id).as_str(), PROJECT_FILE]);
         assert_eq!(project_of(&storage, folder).as_deref(), Some(SHOP));
     }
 
@@ -451,10 +471,7 @@ pub mod tests {
             )
             .unwrap();
         let store = NotesStore::default();
-        let list = store.notes(&storage, &shop()).unwrap().open_list;
-        store
-            .add_note(&storage, &shop(), &list, "a".into())
-            .unwrap();
+        written(&store, &storage, &shop(), "a");
         assert!(storage
             .names()
             .iter()
@@ -470,26 +487,31 @@ pub mod tests {
     fn notes_come_back_from_their_files() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
-        let first = store
-            .add_note(&storage, &shop(), &general, "a".into())
-            .unwrap();
+        let first = written(&store, &storage, &shop(), "a");
         store
-            .set_note_status(&storage, &shop(), &first.id, NoteStatus::Question, None)
+            .set_note_status(&storage, &shop(), &first.id, NoteStatus::Question)
             .unwrap();
-        let release = store.add_list(&storage, &shop(), "Release").unwrap();
-        store
-            .add_note(&storage, &shop(), &release.id, "b".into())
-            .unwrap();
+        written(&store, &storage, &shop(), "b");
 
-        let written = store.notes(&storage, &shop()).unwrap();
+        let mut kept = store.notes(&storage, &shop()).unwrap();
         let mut read = NotesStore::default().notes(&storage, &shop()).unwrap();
-        let mut expected = written.clone();
-        read.notes.sort_by(|a, b| a.id.cmp(&b.id));
-        expected.notes.sort_by(|a, b| a.id.cmp(&b.id));
-        assert_eq!(read, expected);
-        assert_eq!(read.open_list, release.id);
-        assert_eq!(read.lists[0].id, general);
+        kept.sort_by(board_order);
+        read.sort_by(board_order);
+        assert_eq!(read, kept);
+        assert_eq!(read[1].statuses, kept[1].statuses);
+    }
+
+    #[test]
+    fn a_file_that_is_no_note_s_is_left_alone() {
+        let storage = MemoryStorage::default();
+        let store = NotesStore::default();
+        written(&store, &storage, &shop(), "a");
+        let folder = storage.folders().unwrap().remove(0);
+        storage.write(&folder, "other.json", b"{ broken").unwrap();
+        let next = NotesStore::default();
+        assert_eq!(next.notes(&storage, &shop()).unwrap().len(), 1);
+        written(&next, &storage, &shop(), "b");
+        assert!(storage.names().contains(&(folder, "other.json".into())));
     }
 
     #[test]
@@ -497,28 +519,19 @@ pub mod tests {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
         for book in [shop(), docs()] {
-            let list = store.notes(&storage, &book).unwrap().open_list;
-            store
-                .add_note(&storage, &book, &list, book.key().into())
-                .unwrap();
+            written(&store, &storage, &book, book.key());
         }
         assert_eq!(storage.folders().unwrap().len(), 2);
         let fresh = NotesStore::default();
-        assert_eq!(fresh.notes(&storage, &shop()).unwrap().notes[0].text, SHOP);
-        assert_eq!(
-            fresh.notes(&storage, &docs()).unwrap().notes[0].text,
-            "/dev/docs"
-        );
+        assert_eq!(fresh.notes(&storage, &shop()).unwrap()[0].text, SHOP);
+        assert_eq!(fresh.notes(&storage, &docs()).unwrap()[0].text, "/dev/docs");
     }
 
     #[test]
     fn a_deleted_note_leaves_no_file() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let list = store.notes(&storage, &shop()).unwrap().open_list;
-        let note = store
-            .add_note(&storage, &shop(), &list, "a".into())
-            .unwrap();
+        let note = written(&store, &storage, &shop(), "a");
         store.delete_note(&storage, &shop(), &note.id).unwrap();
         assert!(!storage
             .names()
@@ -530,26 +543,20 @@ pub mod tests {
     fn a_failed_write_reads_the_files_again() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let list = store.notes(&storage, &shop()).unwrap().open_list;
-        let note = store
-            .add_note(&storage, &shop(), &list, "a".into())
-            .unwrap();
+        let note = written(&store, &storage, &shop(), "a");
         storage.fail_writes.store(true, Ordering::Relaxed);
         assert!(store
-            .set_note_text(&storage, &shop(), &note.id, "b".into())
+            .set_text(&storage, &shop(), &NotePart::own(&note.id), "b".into())
             .is_err());
         storage.fail_writes.store(false, Ordering::Relaxed);
-        assert_eq!(store.notes(&storage, &shop()).unwrap().notes[0].text, "a");
+        assert_eq!(store.notes(&storage, &shop()).unwrap()[0].text, "a");
     }
 
     /// A book with a note written, and its folder.
     pub(crate) fn book_with_a_note() -> (MemoryStorage, String) {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let list = store.notes(&storage, &shop()).unwrap().open_list;
-        store
-            .add_note(&storage, &shop(), &list, "a".into())
-            .unwrap();
+        written(&store, &storage, &shop(), "a");
         let folder = storage.folders().unwrap().remove(0);
         (storage, folder)
     }
@@ -563,12 +570,6 @@ pub mod tests {
         for (file, text) in [
             ("0123456789abcdef.json", &b"{ not json"[..]),
             ("0123456789abcdef.json", b"null"),
-            (LISTS_FILE, b"{ \"lists\": [ {"),
-            (LISTS_FILE, br#"{ "version": 1, "lists": [] }"#),
-            (
-                LISTS_FILE,
-                br#"{ "lists": [{ "id": "x", "name": "Bugs" }] }"#,
-            ),
         ] {
             let (storage, folder) = book_with_a_note();
             storage.write(&folder, file, text).unwrap();
@@ -578,8 +579,9 @@ pub mod tests {
             assert!(refused(store.add_note(
                 &storage,
                 &shop(),
-                FIRST_LIST_ID,
-                "b".into()
+                "b".into(),
+                NoteStatus::Todo,
+                Vec::new()
             )));
             assert_eq!(*lock(&storage.files), before, "{file}");
         }
@@ -600,15 +602,8 @@ pub mod tests {
         });
         let mut more = note.clone();
         more.insert("pinned".into(), true.into());
-        // as before the board, when each file had a version
-        let mut before = note.clone();
-        for field in ["status", "since"] {
-            before.remove(field);
-        }
-        before.insert("version".into(), 1.into());
-        before.insert("done".into(), serde_json::Value::Null);
 
-        for other in less.chain([more, before]) {
+        for other in less.chain([more]) {
             let bytes = serde_json::to_vec(&other).unwrap();
             storage.write(&folder, &file, &bytes).unwrap();
             let files = lock(&storage.files).clone();
@@ -617,8 +612,9 @@ pub mod tests {
             assert!(refused(store.add_note(
                 &storage,
                 &shop(),
-                FIRST_LIST_ID,
-                "b".into()
+                "b".into(),
+                NoteStatus::Todo,
+                Vec::new()
             )));
             assert_eq!(*lock(&storage.files), files);
         }
@@ -639,25 +635,12 @@ pub mod tests {
         assert_eq!(storage.reads(), 0);
     }
 
-    #[test]
-    fn a_list_open_that_does_not_read_opens_the_first() {
-        let not_of_its_form = br#"{ "version": 1, "openList": "0123456789abcdef" }"#;
-        for state in [&b"{ broken"[..], b"{}", not_of_its_form] {
-            let (storage, folder) = book_with_a_note();
-            storage.write(&folder, STATE_FILE, state).unwrap();
-            let notes = NotesStore::default().notes(&storage, &shop()).unwrap();
-            assert_eq!(notes.open_list, FIRST_LIST_ID);
-            assert_eq!(notes.notes.len(), 1);
-        }
-    }
-
     /// Two books with a note each, written by another store: on disk, none in memory.
     pub(crate) fn two_books_on_disk() -> MemoryStorage {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
         for book in [shop(), docs()] {
-            let list = store.notes(&storage, &book).unwrap().open_list;
-            store.add_note(&storage, &book, &list, "a".into()).unwrap();
+            written(&store, &storage, &book, "a");
         }
         storage.reads();
         storage
@@ -675,7 +658,7 @@ pub mod tests {
         // a project switch, an export, the palette, a removal's count: no file read again
         store.notes(&storage, &shop()).unwrap();
         store.notes(&storage, &docs()).unwrap();
-        store.with_notes(&storage, &shop(), |_, _| ()).unwrap();
+        store.with_notes(&storage, &shop(), |_| ()).unwrap();
         assert_eq!(store.count(&storage, &docs()).unwrap().open, 1);
         assert_eq!(storage.reads(), 0);
     }
@@ -684,10 +667,7 @@ pub mod tests {
     fn a_count_comes_from_the_notes_changed() {
         let storage = two_books_on_disk();
         let store = NotesStore::default();
-        let list = store.notes(&storage, &shop()).unwrap().open_list;
-        store
-            .add_note(&storage, &shop(), &list, "b".into())
-            .unwrap();
+        written(&store, &storage, &shop(), "b");
         store.notes(&storage, &docs()).unwrap();
         assert_eq!(store.count(&storage, &shop()).unwrap().open, 2);
     }
@@ -696,17 +676,17 @@ pub mod tests {
     fn a_failed_write_drops_that_book_only() {
         let storage = two_books_on_disk();
         let store = NotesStore::default();
-        let note = store.notes(&storage, &shop()).unwrap().notes.remove(0);
+        let note = store.notes(&storage, &shop()).unwrap().remove(0);
         store.notes(&storage, &docs()).unwrap();
         storage.reads();
         storage.fail_writes.store(true, Ordering::Relaxed);
         assert!(store
-            .set_note_text(&storage, &shop(), &note.id, "b".into())
+            .set_text(&storage, &shop(), &NotePart::own(&note.id), "b".into())
             .is_err());
         storage.fail_writes.store(false, Ordering::Relaxed);
         store.notes(&storage, &docs()).unwrap();
         assert_eq!(storage.reads(), 0);
-        assert_eq!(store.notes(&storage, &shop()).unwrap().notes[0].text, "a");
+        assert_eq!(store.notes(&storage, &shop()).unwrap()[0].text, "a");
         assert!(storage.reads() > 0);
     }
 
@@ -714,13 +694,13 @@ pub mod tests {
     fn a_move_keeps_both_books_in_memory() {
         let storage = two_books_on_disk();
         let store = NotesStore::default();
-        let note = store.notes(&storage, &shop()).unwrap().notes.remove(0);
+        let note = store.notes(&storage, &shop()).unwrap().remove(0);
         store
-            .move_note(&storage, &shop(), &note.id, &docs(), ListTarget::Open)
+            .move_note(&storage, &shop(), &note.id, &docs())
             .unwrap();
         storage.reads();
-        assert!(store.notes(&storage, &shop()).unwrap().notes.is_empty());
-        assert_eq!(store.notes(&storage, &docs()).unwrap().notes.len(), 2);
+        assert!(store.notes(&storage, &shop()).unwrap().is_empty());
+        assert_eq!(store.notes(&storage, &docs()).unwrap().len(), 2);
         assert_eq!(storage.reads(), 0);
     }
 
@@ -755,13 +735,8 @@ pub mod tests {
     fn a_project_deleted_leaves_nothing_and_counts_none() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let list = store.notes(&storage, &shop()).unwrap().open_list;
-        store
-            .add_note(&storage, &shop(), &list, "a".into())
-            .unwrap();
-        store
-            .add_note(&storage, &shop(), &list, "b".into())
-            .unwrap();
+        written(&store, &storage, &shop(), "a");
+        written(&store, &storage, &shop(), "b");
         assert_eq!(store.count(&storage, &shop()).unwrap().open, 2);
         assert_eq!(
             store
@@ -776,7 +751,7 @@ pub mod tests {
         // gone from memory too
         assert_eq!(store.count(&storage, &shop()).unwrap().open, 0);
         // added again, it starts with none
-        assert!(store.notes(&storage, &shop()).unwrap().notes.is_empty());
+        assert!(store.notes(&storage, &shop()).unwrap().is_empty());
     }
 
     #[test]
@@ -785,8 +760,7 @@ pub mod tests {
         let store = NotesStore::default();
         // two projects of the same name
         for book in [project("/a/shop", "shop"), project("/b/shop", "shop")] {
-            let list = store.notes(&storage, &book).unwrap().open_list;
-            store.add_note(&storage, &book, &list, "a".into()).unwrap();
+            written(&store, &storage, &book, "a");
         }
         assert_eq!(storage.folders().unwrap().len(), 2);
     }
@@ -795,10 +769,7 @@ pub mod tests {
     fn a_note_file_names_its_note() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let list = store.notes(&storage, &shop()).unwrap().open_list;
-        let note = store
-            .add_note(&storage, &shop(), &list, "a".into())
-            .unwrap();
+        let note = written(&store, &storage, &shop(), "a");
         let folder = storage.folders().unwrap().remove(0);
         // a copy under another name, as a sync conflict could leave
         let bytes = storage
@@ -811,58 +782,31 @@ pub mod tests {
         let ids: HashSet<String> = NotesStore::default()
             .notes(&storage, &shop())
             .unwrap()
-            .notes
             .into_iter()
             .map(|n| n.id)
             .collect();
         assert_eq!(ids, HashSet::from([note.id, "00000000000000ff".into()]));
     }
 
-    /// The texts of a book's open notes in a list, from the top.
-    pub(crate) fn texts(
-        store: &NotesStore,
-        storage: &MemoryStorage,
-        book: &Book,
-        list: &str,
-    ) -> Vec<String> {
-        let mut notes: Vec<Note> = store
-            .notes(storage, book)
-            .unwrap()
-            .notes
-            .into_iter()
-            .filter(|n| n.list == list && n.is_open())
-            .collect();
-        notes.sort_by(list_order);
+    /// The texts of a book's open notes, from the top.
+    pub(crate) fn texts(store: &NotesStore, storage: &MemoryStorage, book: &Book) -> Vec<String> {
+        let mut notes = store.notes(storage, book).unwrap();
+        notes.retain(Note::is_open);
+        notes.sort_by(board_order);
         notes.into_iter().map(|n| n.text).collect()
-    }
-
-    pub(crate) fn list_named(
-        store: &NotesStore,
-        storage: &MemoryStorage,
-        book: &Book,
-        name: &str,
-    ) -> String {
-        let notes = store.notes(storage, book).unwrap();
-        notes.lists.into_iter().find(|l| l.name == name).unwrap().id
     }
 
     #[test]
     fn the_inbox_keeps_its_notes_in_a_folder_of_its_own() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let list = store.notes(&storage, &Book::Inbox).unwrap().open_list;
-        store
-            .add_note(&storage, &Book::Inbox, &list, "milk".into())
-            .unwrap();
+        written(&store, &storage, &Book::Inbox, "milk");
         let names = storage.names();
         assert!(names.iter().all(|(folder, _)| folder == INBOX_FOLDER));
         assert!(!names.iter().any(|(_, file)| file == PROJECT_FILE));
         let fresh = NotesStore::default();
-        assert_eq!(
-            fresh.notes(&storage, &Book::Inbox).unwrap().notes[0].text,
-            "milk"
-        );
-        assert!(fresh.notes(&storage, &shop()).unwrap().notes.is_empty());
+        assert_eq!(fresh.notes(&storage, &Book::Inbox).unwrap()[0].text, "milk");
+        assert!(fresh.notes(&storage, &shop()).unwrap().is_empty());
     }
 
     #[test]
@@ -870,61 +814,29 @@ pub mod tests {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
         let inbox = &Book::Inbox;
-        let list = store.notes(&storage, inbox).unwrap().open_list;
-        let note = store.add_note(&storage, inbox, &list, "a".into()).unwrap();
-        let deleted = DeletedList {
-            list: NoteList {
-                id: new_id(),
-                name: "x".into(),
-            },
-            index: 0,
-            notes: Vec::new(),
-        };
-        assert!(store.add_list(&storage, inbox, "x").is_err());
-        assert!(store.rename_list(&storage, inbox, &list, "x").is_err());
-        assert!(store.delete_list(&storage, inbox, &list).is_err());
-        assert!(store.restore_list(&storage, inbox, deleted).is_err());
-        assert!(store.open_list(&storage, inbox, &list).is_err());
+        // whatever status it is written with, a note there is to do
+        let note = store
+            .add_note(
+                &storage,
+                inbox,
+                "a".into(),
+                NoteStatus::InProgress,
+                Vec::new(),
+            )
+            .unwrap();
+        assert_eq!(note.status(), NoteStatus::Todo);
+        written(&store, &storage, &shop(), "b");
         assert!(store
-            .set_note_status(&storage, inbox, &note.id, NoteStatus::Done, None)
+            .set_note_status(&storage, inbox, &note.id, NoteStatus::Done)
             .is_err());
         assert!(store
-            .place_note(&storage, inbox, &note.id, &list, None)
+            .undo_note_status(&storage, inbox, &note.id, note.since())
             .is_err());
+        assert!(store.place_note(&storage, inbox, &note.id, None).is_err());
         assert!(store.delete_book(&storage, inbox).is_err());
-        assert!(store.move_list(&storage, inbox, &list, &shop()).is_err());
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
-        let other = store
-            .add_note(&storage, &shop(), &general, "b".into())
-            .unwrap();
-        let into_list = ListTarget::List { id: list.clone() };
-        assert!(store
-            .move_note(&storage, &shop(), &other.id, inbox, into_list)
-            .is_err());
-        // a second list, so shop could give one away: only the Inbox refuses it
-        store.add_list(&storage, &shop(), "Release").unwrap();
-        assert!(store.move_list(&storage, &shop(), &general, inbox).is_err());
-        assert!(store.merge_book(&storage, &shop(), inbox, "web").is_err());
-        // nothing of it was taken
-        let kept = store.notes(&storage, inbox).unwrap();
-        assert_eq!(kept.notes, [note]);
-        assert_eq!(kept.lists.len(), 1);
-        assert_eq!(store.notes(&storage, &shop()).unwrap().lists.len(), 2);
-    }
-
-    #[test]
-    fn a_book_with_nothing_written_keeps_its_first_list() {
-        let storage = MemoryStorage::default();
-        let store = NotesStore::default();
-        let list = store.notes(&storage, &Book::Inbox).unwrap().open_list;
-        // the first write fails: the Inbox, still without files, is read again
-        storage.fail_writes.store(true, Ordering::Relaxed);
-        assert!(store
-            .add_note(&storage, &Book::Inbox, &list, "a".into())
-            .is_err());
-        storage.fail_writes.store(false, Ordering::Relaxed);
-        store
-            .add_note(&storage, &Book::Inbox, &list, "a".into())
-            .unwrap();
+        assert!(store.merge_book(&storage, inbox, &shop()).is_err());
+        assert!(store.merge_book(&storage, &shop(), inbox).is_err());
+        assert_eq!(store.notes(&storage, inbox).unwrap(), [note]);
+        assert_eq!(store.notes(&storage, &shop()).unwrap().len(), 1);
     }
 }

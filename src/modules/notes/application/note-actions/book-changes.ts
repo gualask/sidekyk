@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Translator } from '@/shared/i18n';
 import { errorToast, type ToastRequest } from '@/shared/ui/toasts';
-import type { ProjectNotes } from '../../domain/notes.types';
+import type { Note } from '../../domain/notes.types';
 import { changeQueue } from '../change-queue';
 import type { NotesPort } from '../notes.port';
 import { notesKey, openKey } from '../notes.queries';
@@ -16,8 +16,8 @@ export interface BookChanges {
     client: QueryClient;
     showToast: (toast: ToastRequest) => void;
     i18n: Translator;
-    current: () => ProjectNotes | undefined;
-    update: (change: (notes: ProjectNotes) => ProjectNotes) => void;
+    current: () => Note[] | undefined;
+    update: (change: (notes: Note[]) => Note[]) => void;
     reread: () => void;
     /** Another book changed by a move: read again when it shows, its row's count too. */
     forget: (other: string) => void;
@@ -41,9 +41,9 @@ export function bookChanges(scope: BookScope): BookChanges {
     const { book, client, showToast, i18n } = scope;
     const key = notesKey(book);
     const queue = changeQueue(book);
-    const current = () => client.getQueryData<ProjectNotes>(key);
-    const update = (change: (notes: ProjectNotes) => ProjectNotes) =>
-        client.setQueryData<ProjectNotes>(key, (notes) => (notes ? change(notes) : notes));
+    const current = () => client.getQueryData<Note[]>(key);
+    const update = (change: (notes: Note[]) => Note[]) =>
+        client.setQueryData<Note[]>(key, (notes) => (notes ? change(notes) : notes));
     const reread = () => void client.invalidateQueries({ queryKey: key });
     const forget = (other: string) => {
         if (other !== book) void client.invalidateQueries({ queryKey: notesKey(other) });

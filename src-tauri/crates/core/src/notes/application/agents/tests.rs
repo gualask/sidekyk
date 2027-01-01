@@ -1,4 +1,5 @@
 mod changes;
+mod subtasks;
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -7,7 +8,7 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::notes::domain::{
-    agents::MAX_TEXT, Book, MemoryStorage, Note, NoteStatus, NotesStore, INBOX_BOOK,
+    agents::MAX_TEXT, Book, MemoryStorage, Note, NotePart, NoteStatus, NotesStore, INBOX_BOOK,
 };
 use crate::projects::application::{
     fake::Told,
@@ -22,7 +23,6 @@ struct Client {
     files: MemoryStorage,
     book: Book,
     project_id: String,
-    list: String,
 }
 
 impl Client {
@@ -35,16 +35,12 @@ impl Client {
             active: None,
         };
         let (projects, _) = projects(list, &Arc::new(Told::default()));
-        let store = NotesStore::default();
-        let files = MemoryStorage::default();
-        let list = store.notes(&files, &book).unwrap().open_list;
         Self {
             projects,
-            store,
-            files,
+            store: NotesStore::default(),
+            files: MemoryStorage::default(),
             book,
             project_id,
-            list,
         }
     }
     fn notes(&self) -> Notes<'_> {
@@ -67,9 +63,9 @@ impl Client {
         assert!(serde_json::to_vec(&text).unwrap().len() <= MAX_TEXT);
         Ok(serde_json::from_str(&text).unwrap())
     }
-    /// A new card at the bottom of the list, as the answer tells it.
+    /// A new card at the bottom of the board, as the answer tells it.
     fn create(&self, title: &str) -> Value {
-        let args = json!({"listId":self.list,"todos":[{"title":title}]});
+        let args = json!({"todos":[{"title":title}]});
         self.call("create_todos", args).unwrap()["todos"][0].clone()
     }
     /// A card given a status at the revision of `card`, as the answer tells it.
@@ -81,10 +77,29 @@ impl Client {
     fn read(&self, id: &Value) -> Value {
         self.call("get_todo", json!({"todoId":id})).unwrap()
     }
+    /// A reading of the cards of the project `project_id`.
+    fn todos_of(&self, project_id: &str) -> Outcome {
+        let op = serde_json::from_value(json!({"name":"list_todos","arguments":{}})).unwrap();
+        self.notes()
+            .for_agent(None, Some(project_id), op, |_| panic!(), &|| false)
+            .result
+    }
+    /// A card written in the app, on top of `book`.
+    fn write(&self, book: &Book, text: &str) -> Note {
+        self.store
+            .add_note(&self.files, book, text.into(), NoteStatus::Todo, Vec::new())
+            .unwrap()
+    }
 }
 
 fn id_of(card: &Value) -> &str {
     card["id"].as_str().unwrap()
+}
+
+/// The cards as `update_todos` takes them, each at its revision.
+fn at_revision(cards: &[&Value]) -> Value {
+    let named = |card: &&Value| json!({"id":card["id"],"revision":card["revision"]});
+    cards.iter().map(named).collect()
 }
 
 fn missing(id: &str) -> Failure {
@@ -162,27 +177,17 @@ fn project_pages_include_new_and_folderless_projects_and_no_folder_path() {
     let last = c.call("list_projects", next.clone()).unwrap();
     assert_eq!(last["projects"].as_array().unwrap().len(), 1);
     assert!(last.get("cursor").is_none());
-    let lists = |project_id: &str| {
-        c.notes()
-            .for_agent(
-                None,
-                Some(project_id),
-                Operation::ListLists { cursor: None },
-                |_| panic!(),
-                &|| false,
-            )
-            .result
-    };
-    let Reply::Text(text) = lists(&id).unwrap() else {
+    let Reply::Text(text) = c.todos_of(&id).unwrap() else {
         panic!()
     };
     assert!(!text.contains("/private/path"));
     assert_eq!(
-        serde_json::from_str::<Value>(&text).unwrap()["projectId"],
-        id
+        serde_json::from_str::<Value>(&text).unwrap(),
+        json!({"project":"Review","projectId":id,"openCount":0,"todos":[]})
     );
-    assert!(lists(last["projects"][0]["id"].as_str().unwrap()).is_ok());
-    assert!(matches!(lists(INBOX_BOOK), Err(Failure::Unavailable)));
+    let last = last["projects"][0]["id"].as_str().unwrap();
+    assert!(c.todos_of(last).is_ok());
+    assert!(matches!(c.todos_of(INBOX_BOOK), Err(Failure::Unavailable)));
     c.projects
         .update_stored(|list| {
             list.projects[0].name.push('!');
@@ -222,15 +227,13 @@ fn two_writers_share_a_revision_and_the_editor_owns_it_until_saved() {
     let editing = Err(Failure::Editing(id.into()));
     assert_eq!(c.set(&card, "in_progress"), editing);
     c.store
-        .set_note_text(&c.files, &c.book, id, "edited".into())
+        .set_text(&c.files, &c.book, &NotePart::own(id), "edited".into())
         .unwrap();
     c.store.edit_finished("token");
     assert_eq!(c.set(&card, "in_progress"), Err(conflict(&card)));
     let now = c.read(&card["id"]);
     c.create("second");
-    c.store
-        .place_note(&c.files, &c.book, id, &c.list, None)
-        .unwrap();
+    c.store.place_note(&c.files, &c.book, id, None).unwrap();
     std::thread::scope(|s| {
         let take = || c.set(&now, "in_progress");
         let a = s.spawn(take);
@@ -257,38 +260,34 @@ fn two_writers_share_a_revision_and_the_editor_owns_it_until_saved() {
 }
 
 #[test]
-fn a_status_or_its_start_changed_alone_breaks_a_revision_a_place_does_not() {
+fn a_status_given_or_undone_breaks_a_revision_a_place_does_not() {
     let c = Client::new();
     let card = c.create("review");
     let id = id_of(&card);
     let below = c.create("below");
     let revision = || c.read(&card["id"])["revision"].clone();
     c.store
-        .place_note(&c.files, &c.book, id, &c.list, below["id"].as_str())
+        .place_note(&c.files, &c.book, id, below["id"].as_str())
         .unwrap();
     assert_eq!(revision(), card["revision"]);
 
     let started = c
         .store
-        .set_note_status(&c.files, &c.book, id, NoteStatus::InProgress, Some(5))
+        .set_note_status(&c.files, &c.book, id, NoteStatus::InProgress)
         .unwrap();
     let in_progress = revision();
     assert_ne!(in_progress, card["revision"]);
-    let since = started.since + 1;
     c.store
-        .restore_note(&c.files, &c.book, Note { since, ..started })
+        .undo_note_status(&c.files, &c.book, id, started.since())
         .unwrap();
-    assert_ne!(revision(), in_progress);
+    assert!(![&in_progress, &card["revision"]].contains(&&revision()));
 }
 
 #[test]
 fn a_late_match_and_tied_positions_page_without_gaps_or_repeats() {
     let c = Client::new();
     for (text, position) in [("a", 2.), ("b", 2.), ("c", 2.), ("first", 1.)] {
-        let mut note = c
-            .store
-            .add_note(&c.files, &c.book, &c.list, text.into())
-            .unwrap();
+        let mut note = c.write(&c.book, text);
         note.position = position;
         c.store.restore_note(&c.files, &c.book, note).unwrap();
     }
@@ -297,10 +296,7 @@ fn a_late_match_and_tied_positions_page_without_gaps_or_repeats() {
     let mut seen = Vec::new();
     for _ in 0..4 {
         let page = c
-            .call(
-                "list_todos",
-                json!({"listId":c.list,"limit":1,"cursor":cursor}),
-            )
+            .call("list_todos", json!({"limit":1,"cursor":cursor}))
             .unwrap();
         let rows = page["todos"].as_array().unwrap();
         assert_eq!(rows.len(), 1);
@@ -322,8 +318,8 @@ fn a_row_has_the_start_of_a_card_and_the_whole_comes_in_pages() {
     let title = "🪴".repeat(161);
     let description = "  - \\\"bùg\"\n\n".repeat(9000);
     let text = format!("\n{title}\n\n{description}");
-    let note = c.store.add_note(&c.files, &c.book, &c.list, text).unwrap();
-    let rows = c.call("list_todos", json!({"listId":c.list})).unwrap();
+    let note = c.write(&c.book, &text);
+    let rows = c.call("list_todos", json!({})).unwrap();
     let row = &rows["todos"][0];
     let chars = |part: &Value| part.as_str().unwrap().chars().count();
     assert_eq!(
@@ -352,8 +348,7 @@ fn a_row_has_the_start_of_a_card_and_the_whole_comes_in_pages() {
     assert_eq!(whole, [title.as_str(), description.trim_end()]);
 
     let short = c.create("short");
-    let query = json!({"listId":c.list,"query":"short"});
-    let rows = c.call("list_todos", query).unwrap();
+    let rows = c.call("list_todos", json!({"query":"short"})).unwrap();
     assert_eq!(
         rows["todos"],
         json!([{"id":short["id"],"title":"short","description":"","truncated":false,
@@ -367,36 +362,27 @@ fn pages_bind_filters_and_order_and_keep_the_inbox_private() {
     for _ in 0..6 {
         c.create("BÙG");
     }
-    let first = c
-        .call("list_todos", json!({"listId":c.list,"query":"bùg"}))
-        .unwrap();
+    let first = c.call("list_todos", json!({"query":"bùg"})).unwrap();
     assert_eq!(first["todos"].as_array().unwrap().len(), 5);
     assert_eq!(
-        c.call(
-            "list_todos",
-            json!({"listId":c.list,"cursor":first["cursor"]})
-        ),
+        c.call("list_todos", json!({"cursor":first["cursor"]})),
         Err(Failure::Cursor)
     );
-    let second = json!({"listId":c.list,"query":"bùg","cursor":first["cursor"]});
+    let second = json!({"query":"bùg","cursor":first["cursor"]});
     let last = c.call("list_todos", second.clone()).unwrap();
     assert_eq!(last["todos"].as_array().unwrap().len(), 1);
     assert!(last.get("cursor").is_none());
     c.create("another");
     assert_eq!(c.call("list_todos", second), Err(Failure::Cursor));
-    let inbox = c.store.notes(&c.files, &Book::Inbox).unwrap().open_list;
-    let private = c
-        .store
-        .add_note(&c.files, &Book::Inbox, &inbox, "private".into())
-        .unwrap();
+    let private = c.write(&Book::Inbox, "private");
     assert_eq!(
         c.call("get_todo", json!({"todoId":private.id})),
         Err(missing(&private.id))
     );
+    let found = c.call("list_todos", json!({"query":"private"})).unwrap();
     assert_eq!(
-        c.call("list_todos", json!({"listId":c.list,"query":"private"}))
-            .unwrap(),
-        json!({"todos":[]})
+        (&found["todos"], &found["openCount"]),
+        (&json!([]), &json!(7))
     );
 }
 
@@ -406,11 +392,7 @@ fn a_card_in_to_do_has_its_number_whatever_the_filter_or_the_page() {
     let [_, started, ..] = ["a", "b", "c", "d", "e"].map(|title| c.create(title));
     c.set(&started, "in_progress").unwrap();
     let numbers = |args: Value| {
-        let mut all = json!({"listId":c.list});
-        all.as_object_mut()
-            .unwrap()
-            .extend(args.as_object().unwrap().clone());
-        let page = c.call("list_todos", all).unwrap();
+        let page = c.call("list_todos", args).unwrap();
         let numbers: Vec<(String, Value)> = page["todos"]
             .as_array()
             .unwrap()
@@ -456,7 +438,7 @@ fn a_marked_image_only_card_exposes_just_its_displayed_files() {
             &c.files,
             &c.book,
             ImageTarget::New {
-                list: c.list.clone(),
+                status: NoteStatus::Todo,
             },
             vec![png(vec![1], vec![2]), png(vec![0; MAX_IMAGE + 1], vec![3])],
         )
@@ -468,7 +450,7 @@ fn a_marked_image_only_card_exposes_just_its_displayed_files() {
         .mark_image(
             &c.files,
             &c.book,
-            &card.id,
+            &NotePart::own(&card.id),
             original,
             vec![Mark {
                 x: 10,
@@ -518,22 +500,15 @@ fn a_marked_image_only_card_exposes_just_its_displayed_files() {
     );
     assert_eq!(image("gone", public, "full"), Err(missing("gone")));
     c.store
-        .remove_image(&c.files, &c.book, &card.id, public)
+        .remove_image(&c.files, &c.book, &NotePart::own(&card.id), public)
         .unwrap();
     assert_eq!(image(&card.id, public, "full"), Err(missing(public)));
 }
 
 #[test]
-fn duplicate_list_names_and_cross_project_moves_and_merges_use_ids() {
-    use crate::notes::domain::ListTarget;
+fn a_card_is_read_in_the_project_it_moved_or_was_merged_into() {
     let c = Client::new();
-    let lists = || c.call("list_lists", json!({})).unwrap()["lists"].clone();
-    let name = lists()[0]["name"].as_str().unwrap().to_string();
-    let extra = c.store.add_list(&c.files, &c.book, &name).unwrap();
-    let finding = json!({"listId":extra.id,"todos":[{"title":"finding"}]});
-    let created = c.call("create_todos", finding).unwrap()["todos"][0].clone();
-    assert_eq!(lists()[0]["openCount"], 0);
-    assert_eq!(lists()[1], json!({"id":extra.id,"name":name,"openCount":1}));
+    let created = c.create("finding");
     let other = c
         .projects
         .update(|list, case| list.add("Review", vec![], case))
@@ -541,77 +516,44 @@ fn duplicate_list_names_and_cross_project_moves_and_merges_use_ids() {
         .0;
     let target = project_book(&other);
     let id = id_of(&created);
-    c.store
-        .move_note(&c.files, &c.book, id, &target, ListTarget::Open)
-        .unwrap();
+    c.store.move_note(&c.files, &c.book, id, &target).unwrap();
     assert_eq!(c.call("get_todo", json!({"todoId":id})), Err(missing(id)));
-    let read = || {
-        c.notes()
-            .for_agent(
-                None,
-                Some(&other.id),
-                Operation::GetTodo {
-                    todo_id: id.into(),
-                    cursor: None,
-                },
-                |_| panic!(),
-                &|| false,
-            )
-            .result
+    assert_eq!(c.call("list_todos", json!({})).unwrap()["openCount"], 0);
+    let Reply::Text(there) = c.todos_of(&other.id).unwrap() else {
+        panic!()
     };
-    assert!(read().is_ok());
+    assert!(there.contains("finding"));
     c.notes()
         .merge_projects(c.book.key(), target.key())
         .unwrap();
-    assert!(matches!(read(), Err(Failure::Unavailable)));
+    assert!(matches!(c.todos_of(&other.id), Err(Failure::Unavailable)));
     assert!(c.projects.project(target.key()).is_err());
     let after = c.read(&created["id"]);
     assert_eq!(after["title"], "finding");
     assert_ne!(after["revision"], created["revision"]);
     c.notes().remove_project(c.book.key()).unwrap();
-    assert_eq!(c.call("list_lists", json!({})), Err(Failure::Unavailable));
+    assert_eq!(c.call("list_todos", json!({})), Err(Failure::Unavailable));
 }
 
 #[test]
-fn list_pages_and_reopening_follow_the_display_order_and_undo_breaks_a_revision() {
+fn a_card_reopened_goes_back_in_its_place_and_an_undo_breaks_a_revision() {
     let c = Client::new();
-    for i in 1..=20 {
-        c.store
-            .add_list(&c.files, &c.book, &format!("list {i}"))
-            .unwrap();
-    }
-    let first = c.call("list_lists", json!({})).unwrap();
-    assert_eq!(first["lists"].as_array().unwrap().len(), 20);
-    let next = json!({"cursor":first["cursor"]});
-    let last = c.call("list_lists", next.clone()).unwrap();
-    assert_eq!(last["lists"][0]["name"], "list 20");
-    assert!(last.get("cursor").is_none());
-
     let [top, middle, bottom] = ["top", "middle", "bottom"].map(|title| c.create(title));
-    assert_eq!(c.call("list_lists", next), Err(Failure::Cursor));
     let done = c.set(&middle, "done").unwrap();
     let all = || {
-        c.call("list_todos", json!({"listId":c.list, "status":"all"}))
-            .unwrap()["todos"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|n| n["id"].clone())
-            .collect::<Vec<_>>()
+        let page = c.call("list_todos", json!({"status":"all"})).unwrap();
+        let open = page["openCount"].clone();
+        let rows = page["todos"].as_array().unwrap().iter();
+        (open, rows.map(|n| n["id"].clone()).collect::<Vec<_>>())
     };
-    assert_eq!(all(), [&top, &bottom, &middle].map(|n| n["id"].clone()));
+    let ids = |cards: [&Value; 3]| cards.map(|n| n["id"].clone()).to_vec();
+    assert_eq!(all(), (json!(2), ids([&top, &bottom, &middle])));
     let reopened = c.set(&done, "todo").unwrap();
     assert_ne!(middle["revision"], reopened["revision"]);
-    assert_eq!(all(), [&top, &middle, &bottom].map(|n| n["id"].clone()));
+    assert_eq!(all(), (json!(3), ids([&top, &middle, &bottom])));
     let id = id_of(&middle);
-    let previous = c
-        .store
-        .notes(&c.files, &c.book)
-        .unwrap()
-        .notes
-        .into_iter()
-        .find(|n| n.id == id)
-        .unwrap();
+    let notes = c.store.notes(&c.files, &c.book).unwrap();
+    let previous = notes.into_iter().find(|n| n.id == id).unwrap();
     c.store.delete_note(&c.files, &c.book, id).unwrap();
     c.store.restore_note(&c.files, &c.book, previous).unwrap();
     assert_eq!(c.set(&reopened, "done"), Err(conflict(&middle)));

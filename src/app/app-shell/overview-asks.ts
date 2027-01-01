@@ -24,11 +24,7 @@ export function useOverviewAsks({
     useProjectsChangeSubscription((opened) => {
         if (opened.kind === 'failed') {
             showToast(
-                errorToast(
-                    i18n.t('projects.openFailed', { name: opened.name }),
-                    opened.error,
-                    i18n,
-                ),
+                errorToast(i18n.t('common.openFailed', { name: opened.name }), opened.error, i18n),
             );
             return;
         }

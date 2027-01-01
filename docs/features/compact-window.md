@@ -22,7 +22,8 @@ Linux: `../../ROADMAP.md`.
   (`app/CompactHost.tsx`). One owner for the views and their policies
   (`desktop/application/compact_window/`): where the window stands, `Off | Open { view, before,
   painted } | Restoring` (`stage.rs`), its sizes and places (`frame.rs`), what the page is told and
-  paints (`page.rs`).
+  paints (`page.rs`). In the page each view is in a `CompactFrame`, as large as the size it is told
+  (`notes/interfaces/compact-window/`).
 - A hidden webview never paints, and a window shown before its page painted shows the frame
   before it. So the backend turns the window transparent (`NSWindow.alphaValue` 0), changes its frame
   and shows it, then tells the page (`compact-window`: `open`, the view and its size); the page, two

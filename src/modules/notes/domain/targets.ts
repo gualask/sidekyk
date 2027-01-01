@@ -1,35 +1,44 @@
 import type { PanelTarget } from '@/shared/panels/panel';
+import type { NotePart } from './notes.types';
 
 /**
- * What Notes is asked to show: a list (null: the one open), one of its notes to bring into view,
- * and whether the field to write in takes the focus (the Inbox's: a project's notes have none).
+ * What Notes is asked to show: one of its notes to bring into view, or a sub-task of one, and
+ * whether the field to write in takes the focus (the Inbox's: a project's notes have none).
  */
 export interface NotesShown {
-    list: string | null;
-    note: string | null;
+    part: NotePart | null;
     write: boolean;
 }
 
-/** Asks Notes to open a list, and to bring one of its notes into view. */
-export function notesTarget(list: string, note: string | null = null): PanelTarget {
-    const shown: NotesShown = { list, note, write: false };
+/** Asks Notes to bring one of its notes into view, or a sub-task of one. */
+export function notesTarget(part: NotePart): PanelTarget {
+    const shown: NotesShown = { part, write: false };
     return { key: JSON.stringify(shown) };
 }
 
 /** Asks the Inbox's notes for their field. */
 export function inboxFieldTarget(): PanelTarget {
-    const shown: NotesShown = { list: null, note: null, write: true };
+    const shown: NotesShown = { part: null, write: true };
     return { key: JSON.stringify(shown) };
+}
+
+function isPart(value: unknown): value is NotePart {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'note' in value &&
+        typeof value.note === 'string' &&
+        'subtask' in value &&
+        (value.subtask === null || typeof value.subtask === 'string')
+    );
 }
 
 function isShown(value: unknown): value is NotesShown {
     return (
         typeof value === 'object' &&
         value !== null &&
-        'list' in value &&
-        (value.list === null || typeof value.list === 'string') &&
-        'note' in value &&
-        (value.note === null || typeof value.note === 'string') &&
+        'part' in value &&
+        (value.part === null || isPart(value.part)) &&
         'write' in value &&
         typeof value.write === 'boolean'
     );

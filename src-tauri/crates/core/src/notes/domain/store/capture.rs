@@ -1,16 +1,16 @@
-//! The store's write of a capture's note: its crops, their marks and its text in one change, a
-//! new note on top of a list or a note there; files first, then the note, so a failure leaves
-//! the book as it was.
+//! The store's write of a capture: its crops, their marks and its text in one change, on a new note
+//! on top of the book or a part of one there; files first, then the note, so a failure leaves the
+//! book as it was.
 
-use super::images::{image_of_note, with_marks, write_image};
-use super::notes::target_note;
+use super::images::{with_marks, write_image};
+use super::notes::target_part;
 use super::{now, NotesStore};
 use crate::notes::domain::book::NoteBook;
 use crate::notes::domain::contracts::{Book, ImageTarget, Mark, Note, NoteImage};
 use crate::notes::domain::images::PreparedImage;
 use crate::notes::domain::ports::NotesStorage;
 
-/// An image of a capture's note: a crop new to it, or one of the note's own marked anew. `drawn`
+/// An image of what a capture writes: a crop new to it, or one there already marked anew. `drawn`
 /// is the PNG of `marks` over the image under them; none without marks.
 pub enum CaptureImage<'a> {
     New {
@@ -33,8 +33,8 @@ pub struct CaptureWrite<'a> {
 }
 
 impl NotesStore {
-    /// Writes a capture's note in one change: a new note on top of a list with its crops, or a
-    /// note there given its crops below its images, its images marked anew and its text.
+    /// Writes a capture in one change: a new note on top of the book with its crops, or a part of
+    /// one there given its crops below its images, its images marked anew and its text.
     pub fn write_capture(
         &self,
         storage: &dyn NotesStorage,
@@ -60,19 +60,19 @@ impl NotesStore {
             }
             let notes = &mut kept.notes;
             let now = now();
-            let (id, mut touched) = target_note(notes, target, text, now)?;
-            touched.extend(notes.add_images(&id, written.added, now)?.1);
+            let (part, mut touched) = target_part(book, notes, target, text, now)?;
+            touched.extend(notes.add_images(&part, written.added, now)?.1);
             for (replaced, image) in written.remarked {
-                touched.extend(notes.replace_image(&id, &replaced, image, now)?.1);
+                touched.extend(notes.replace_image(&part, &replaced, image, now)?.1);
             }
             touched.dedup();
-            Ok((notes.find(&id)?.clone(), touched))
+            Ok((notes.find(&part.note)?.clone(), touched))
         })
     }
 }
 
-/// A capture's images written so far: the crops added, in order, and the note's images marked
-/// anew, by the id they replace.
+/// A capture's images written so far: the crops added, in order, and the images there already
+/// marked anew, by the id they replace.
 #[derive(Default)]
 struct Written {
     added: Vec<NoteImage>,
@@ -103,10 +103,10 @@ impl Written {
                 *self.added.last_mut().expect("just added") = kept;
             }
             CaptureImage::Remarked { id, marks, drawn } => {
-                let ImageTarget::Note { id: note } = target else {
+                let ImageTarget::Part { part } = target else {
                     anyhow::bail!("a new note has no image to mark anew");
                 };
-                let source = image_of_note(book, note, &id)?.source();
+                let source = book.image_of(part, &id)?.source();
                 let taken: Vec<NoteImage> = self
                     .added
                     .iter()
@@ -129,24 +129,23 @@ mod tests {
     use super::super::tests::*;
     use super::*;
     use crate::notes::domain::images::{image_file, thumb_file};
+    use crate::notes::domain::{NotePart, NoteStatus};
 
-    fn new_in(store: &NotesStore, storage: &MemoryStorage) -> ImageTarget {
-        let list = store.notes(storage, &shop()).unwrap().open_list;
-        ImageTarget::New { list }
-    }
+    const NEW: ImageTarget = ImageTarget::New {
+        status: NoteStatus::InProgress,
+    };
 
     #[test]
     fn a_new_note_takes_its_crops_their_marks_and_its_text_in_one_write() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
         let (first, second) = (screenshot(), screenshot());
-        let target = new_in(&store, &storage);
         let note = store
             .write_capture(
                 &storage,
                 &shop(),
                 CaptureWrite {
-                    target,
+                    target: NEW,
                     text: Some("the button is off".into()),
                     images: vec![
                         CaptureImage::New {
@@ -185,21 +184,20 @@ mod tests {
             );
         }
         assert!(files_of(&storage, plain).contains(&thumb_file(&plain.id)));
-        assert_eq!(store.notes(&storage, &shop()).unwrap().notes, [note]);
+        assert_eq!(store.notes(&storage, &shop()).unwrap(), [note]);
     }
 
     #[test]
     fn a_note_there_takes_crops_below_its_images_its_marks_anew_and_its_text() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let target = new_in(&store, &storage);
         let (given, crop) = (screenshot(), screenshot());
         let note = store
             .write_capture(
                 &storage,
                 &shop(),
                 CaptureWrite {
-                    target,
+                    target: NEW,
                     text: None,
                     images: vec![CaptureImage::New {
                         image: &given,
@@ -215,8 +213,8 @@ mod tests {
                 &storage,
                 &shop(),
                 CaptureWrite {
-                    target: ImageTarget::Note {
-                        id: note.id.clone(),
+                    target: ImageTarget::Part {
+                        part: NotePart::own(&note.id),
                     },
                     text: Some("two places".into()),
                     images: vec![
@@ -246,14 +244,13 @@ mod tests {
             written.images[1].marked.as_ref().unwrap().marks,
             [letter("B")]
         );
-        assert_eq!(store.notes(&storage, &shop()).unwrap().notes, [written]);
+        assert_eq!(store.notes(&storage, &shop()).unwrap(), [written]);
     }
 
     #[test]
     fn a_failed_write_leaves_the_book_as_it_was() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let target = new_in(&store, &storage);
         let before = store.notes(&storage, &shop()).unwrap();
         let crop = screenshot();
         storage.fail_writes.store(true, Ordering::Relaxed);
@@ -261,7 +258,7 @@ mod tests {
             &storage,
             &shop(),
             CaptureWrite {
-                target,
+                target: NEW,
                 text: Some("lost?".into()),
                 images: vec![CaptureImage::New {
                     image: &crop,
@@ -279,7 +276,6 @@ mod tests {
     fn a_write_that_cannot_hold_is_refused() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let target = new_in(&store, &storage);
         let crop = screenshot();
         let write = |target: ImageTarget, images| {
             store.write_capture(
@@ -293,9 +289,9 @@ mod tests {
             )
         };
         // a new note without a crop, or with an image of its own to mark
-        assert!(write(target.clone(), Vec::new()).is_err());
+        assert!(write(NEW, Vec::new()).is_err());
         assert!(write(
-            target.clone(),
+            NEW,
             vec![
                 CaptureImage::New {
                     image: &crop,
@@ -312,7 +308,7 @@ mod tests {
         .is_err());
         // marks without the PNG drawn with them
         assert!(write(
-            target,
+            NEW,
             vec![CaptureImage::New {
                 image: &crop,
                 marks: vec![letter("A")],
@@ -320,6 +316,6 @@ mod tests {
             }],
         )
         .is_err());
-        assert!(store.notes(&storage, &shop()).unwrap().notes.is_empty());
+        assert!(store.notes(&storage, &shop()).unwrap().is_empty());
     }
 }

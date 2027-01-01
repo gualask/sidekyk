@@ -3,7 +3,7 @@ import type { Virtualizer } from '@tanstack/react-virtual';
 import { useState } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { PickerDialog, PickerKeys } from '@/shared/ui/PickerDialog';
-import type { PaletteBook, PaletteItem, PaletteRow } from '../domain/palette-items';
+import type { PaletteItem, PaletteRow } from '../domain/palette-items';
 import type { PaletteMode } from '../domain/palette-modes';
 import { PaletteField } from './PaletteField';
 import { PaletteRowView } from './PaletteRowView';
@@ -16,10 +16,10 @@ export interface PaletteActions {
     /** A file, or a line of it where a text was found, to look through in the viewer. */
     openFile: (path: string, find?: { query: string; line: number }) => void;
     /**
-     * A list of notes of a book, and one of its notes to bring into view, if any: the project on
-     * screen's, or at all projects any project's or the Inbox's.
+     * A note of a book, to bring into view, or one of its sub-tasks: the project on screen's, or at
+     * all projects any project's or the Inbox's.
      */
-    openNotes: (book: string, list: string, note: string | null) => void;
+    openNote: (book: string, note: string, subtask: string | null) => void;
 }
 
 /** What the palette looks for, and where: what the field and its list are given. */
@@ -38,18 +38,18 @@ interface PaletteProps {
     stoppedDistro: string | null;
     /** The file the project shows, whose lines found come first. */
     currentFile: string | null;
-    /** The books of the lists and notes found at all projects, by id. */
-    books: (book: string) => PaletteBook;
+    /** The name of the book of a note found at all projects, by id. */
+    bookName: (book: string) => string;
 }
 
 /**
- * The command palette: one field to go to a project, with nothing typed or at all projects, a list
- * or note of any book (at all projects), or one of the project on screen's files, lists or notes
- * (`⌘K`), or to find a text in that project's files (`⌘F`); the other key, or a tab, switches while keeping
- * what is typed. Names are ranked in the backend, the best first;
- * lines found come under their files as they are read, the file shown first. The list is
- * virtualized. `↑`/`↓` move, `↵` opens, `Esc` empties the field, then closes. Loaded with Base
- * UI's dialog and autocomplete once the window is idle after the first paint.
+ * The command palette: one field to go to a project, with nothing typed or at all projects, a note
+ * of any book (at all projects), or one of the project on screen's files or notes (`⌘K`), or to
+ * find a text in that project's files (`⌘F`); the other key, or a tab, switches while keeping what
+ * is typed. A note's sub-tasks are found as notes are. Names are ranked in the backend, the best
+ * first; lines found come under their files as they are read, the file shown first. The list is
+ * virtualized. `↑`/`↓` move, `↵` opens, `Esc` empties the field, then closes. Loaded with Base UI's
+ * dialog and autocomplete once the window is idle after the first paint.
  */
 export function CommandPalette({
     open,
@@ -86,11 +86,8 @@ export function CommandPalette({
 function openItem(actions: PaletteActions, item: PaletteItem) {
     if (item.kind === 'project') actions.openProject(item.projectId);
     else if (item.kind === 'file') actions.openFile(item.path);
-    else if (item.kind === 'list') {
-        actions.openNotes(item.book, item.id, null);
-    } else if (item.kind === 'note') {
-        actions.openNotes(item.book, item.list, item.id);
-    } else actions.openFile(item.path, { query: item.query, line: item.number });
+    else if (item.kind === 'note') actions.openNote(item.book, item.id, item.subtask);
+    else actions.openFile(item.path, { query: item.query, line: item.number });
 }
 
 /**
@@ -106,7 +103,7 @@ function Palette({
     filesFolder,
     stoppedDistro,
     currentFile,
-    books,
+    bookName,
     onOpen,
 }: PaletteProps & { onOpen: (item: PaletteItem) => void }) {
     const [query, setQuery] = useState(initialText);
@@ -121,7 +118,7 @@ function Palette({
         filesOf,
         projectId,
         currentFile,
-        books,
+        bookName,
         i18n,
     });
     const { scroller, virtualizer, revealItem } = usePaletteVirtualizer(rows);

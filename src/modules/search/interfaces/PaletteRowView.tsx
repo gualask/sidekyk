@@ -1,9 +1,9 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
-import { IconFile, IconList, IconNote } from '@tabler/icons-react';
+import { IconFile, IconNote } from '@tabler/icons-react';
 import type { CSSProperties } from 'react';
 import type { Highlight } from '@/shared/format/highlight-parts';
 import { CHANGE_MARK_TONE, CHANGE_MARK_WORD } from '@/shared/git/change-mark';
-import { type Translator, useTranslation } from '@/shared/i18n';
+import { RichText, type Translator, useTranslation } from '@/shared/i18n';
 import { FolderPath } from '@/shared/projects/FolderPath';
 import { ProjectAvatar } from '@/shared/projects/ProjectAvatar';
 import { RemoteTag } from '@/shared/projects/RemoteTag';
@@ -121,7 +121,7 @@ function ItemRow({
                         mono={item.kind === 'file' || item.kind === 'line'}
                     />
                 )}
-                <span className="ml-auto shrink-0 text-xs text-ui-text-muted group-data-highlighted:text-ui-accent-on-soft">
+                <span className="ml-auto flex max-w-1/2 shrink-0 overflow-hidden text-xs whitespace-pre text-ui-text-muted group-data-highlighted:text-ui-accent-on-soft">
                     {hint(item, t)}
                 </span>
             </Autocomplete.Item>
@@ -149,11 +149,9 @@ function RowStart({ item }: { item: PaletteItem }) {
     return <KindIcon item={item} />;
 }
 
-const KIND_ICONS = { file: IconFile, list: IconList, note: IconNote };
-
-/** A file, a list, a note. */
+/** A file or a note. */
 function KindIcon({ item }: { item: Exclude<PaletteItem, { kind: 'line' | 'project' }> }) {
-    const Icon = KIND_ICONS[item.kind];
+    const Icon = item.kind === 'file' ? IconFile : IconNote;
     return (
         <Icon
             size={16}
@@ -164,14 +162,24 @@ function KindIcon({ item }: { item: Exclude<PaletteItem, { kind: 'line' | 'proje
 }
 
 /**
- * What a row says on its right: how a file changed, a note's list (and project, at
- * all projects), a list's project at all projects, a project's machine when not this one.
+ * What a row says on its right, in half of it at most: how a file changed, where a note is, a
+ * project's machine when not this one.
  */
 function hint(item: PaletteItem, t: Translator['t']) {
     if (item.kind === 'project') return <RemoteTag folder={item.folder} />;
-    if (item.kind === 'note' || item.kind === 'list') return item.hint;
+    if (item.kind === 'note') return noteHint(item, t);
     if (item.kind !== 'file' || !item.mark) return null;
     return <span className={CHANGE_MARK_TONE[item.mark]}>{t(CHANGE_MARK_WORD[item.mark])}</span>;
+}
+
+/**
+ * A note's book, at all projects; the note a sub-task is in, whose title is cut before the book.
+ */
+function noteHint({ inNote, inBook }: Extract<PaletteItem, { kind: 'note' }>, t: Translator['t']) {
+    if (inNote === null) return <span className="truncate">{inBook}</span>;
+    const note = <span className="truncate">{inNote}</span>;
+    if (inBook === null) return note;
+    return <RichText text={t('palette.noteIn')} parts={{ note, project: inBook }} />;
 }
 
 /** The item's text, with the letters the query matched in bold. */

@@ -1,4 +1,4 @@
-//! Ids the app makes: for notes, their lists and projects. Opaque, compared and never read.
+//! Ids the app makes: for notes, projects and their folders. Opaque, compared and never read.
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};

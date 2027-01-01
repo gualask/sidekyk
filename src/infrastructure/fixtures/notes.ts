@@ -1,33 +1,40 @@
 import {
+    begunIn,
+    canNest,
     hasStatuses,
     INBOX_BOOK,
     isOpen,
-    type MovedList,
+    type Note,
     type NotesPort,
-    type ProjectNotes,
     positionAfter,
+    takenBack,
+    withNested,
+    withNoteBack,
+    withoutStatus,
+    withoutSubtask,
+    withStatus,
+    withSubtask,
+    withSubtaskBack,
+    withSubtaskPlaced,
+    withSubtaskStatus,
+    withTakenOut,
 } from '@/modules/notes';
 import { type FixtureCapturePort, fixtureCapture } from './capture.fixture';
 import { failure } from './failure';
 import { newId } from './new-id';
 import {
-    absorb,
     addedNote,
-    adopt,
     type Book,
-    listOf,
+    changeContent,
+    contentIn,
+    entering,
+    newSubtask,
     noteOf,
-    offBoard,
-    pushList,
     putBelow,
-    putList,
-    removeList,
     replace,
-    sentBack,
     snapshot,
-    takeList,
+    subtaskOf,
     takeOut,
-    targetList,
 } from './note-books.fixture';
 import { type FixtureNoteImages, fixtureNoteImages, imageCommands } from './note-images.fixture';
 import { initialNotes } from './notes.fixture-data';
@@ -37,9 +44,9 @@ import type { Scenario } from './scenario';
 /** The notes port, and what the other fixtures read of it. */
 export type FixtureNotes = NotesPort & {
     agentCreate: (name: string, text: string) => Promise<void>;
-    peek: (book: string) => ProjectNotes;
+    peek: (book: string) => Note[];
     drop: (book: string) => void;
-    merge: (from: string, into: string, label: string) => void;
+    merge: (from: string, into: string) => void;
 };
 
 /**
@@ -63,11 +70,11 @@ export function fixtureNotes(
         peek: (key) => snapshot(book(key)),
         drop,
         ...commands,
+        ...subtaskCommands(books),
         ...moveCommands(books),
-        ...listCommands(books),
         ...imageCommands(book, images),
     };
-    const capture = fixtureCapture({ ...port, note: (key, id) => noteOf(book(key), id) }, onTaken);
+    const capture = fixtureCapture(port, onTaken);
     return { ...port, ...capture };
 }
 
@@ -86,7 +93,7 @@ function fixtureAgent(projects: FixtureProjects, book: FixtureBooks['book']) {
             if (!project || !text.trim()) throw failure('unknown');
             // at the bottom, as an agent's cards go
             const b = book(project.id);
-            putBelow(b, b.openList, [addedNote(b, b.openList, text)]);
+            putBelow(b, [addedNote(b, text, 'todo')]);
             for (const listener of listeners) listener([project.id]);
         },
     } satisfies Partial<FixtureNotes>;
@@ -108,7 +115,7 @@ function fixtureBooks(scenario: Scenario, projects: FixtureProjects, images: Fix
     };
     return {
         book,
-        /** As the store's `project_only`: the Inbox has one list, never changed, and no statuses. */
+        /** As the store's `project_only`: the Inbox has no order nor statuses of its own. */
         projectBook: (key: string) => {
             if (key === INBOX_BOOK) throw failure('unknown');
             return book(key);
@@ -124,38 +131,35 @@ function fixtureBooks(scenario: Scenario, projects: FixtureProjects, images: Fix
 function noteCommands({ book, projectBook }: FixtureBooks) {
     return {
         getNotes: async (key) => snapshot(book(key)),
-        addNote: async (key, listId, text) => ({ ...addedNote(book(key), listId, text) }),
-        setNoteText: async (key, id, text) => {
-            const found = noteOf(book(key), id);
-            if (found.text !== text) {
-                found.text = text;
-                found.edited = Date.now();
-            }
+        addNote: async (key, text, status, subtasks) => ({
+            ...addedNote(book(key), text, status, subtasks),
+        }),
+        setNoteText: async (key, part, text) => {
+            const b = book(key);
+            if (contentIn(b, part).text === text) return { ...noteOf(b, part.note) };
+            return changeContent(b, part, () => ({ text }));
+        },
+        setNoteStatus: async (key, id, status) => {
+            const found = noteOf(projectBook(key), id);
+            found.statuses = withStatus(found.statuses, status, Date.now());
             return { ...found };
         },
-        setNoteStatus: async (key, id, status, since) => {
+        undoNoteStatus: async (key, id, since) => {
             const found = noteOf(projectBook(key), id);
-            if (found.status !== status) {
-                found.status = status;
-                found.since = since ?? Date.now();
-            }
+            found.statuses = withoutStatus(found.statuses, since);
             return { ...found };
         },
         // as the backend, without renumbering: positions here never run out of room
-        placeNote: async (key, id, listId, after) => {
+        placeNote: async (key, id, after) => {
             const b = projectBook(key);
-            listOf(b, listId);
             const moved = noteOf(b, id);
             if (after !== null) noteOf(b, after);
-            moved.position = positionAfter(b.notes, id, listId, after);
-            moved.list = listId;
+            moved.position = positionAfter(b.notes, id, after);
             return [{ ...moved }];
         },
-        restoreNote: async (key, restored) => {
+        restoreNote: async (key, was) => {
             const b = book(key);
-            listOf(b, restored.list);
-            replace(b, restored);
-            return { ...restored };
+            return changed(b, withNoteBack(b.notes, was, Date.now()));
         },
         deleteNote: async (key, id) => {
             const b = book(key);
@@ -176,31 +180,74 @@ function noteCommands({ book, projectBook }: FixtureBooks) {
     } satisfies Partial<NotesPort>;
 }
 
-/** Notes, lists and whole books going to another book, and back. */
+/** Gives the book the notes a change made; those it changed, as the backend answers. */
+function changed(book: Book, notes: Note[]): Note[] {
+    const before = new Set(book.notes);
+    book.notes = notes;
+    return notes.filter((note) => !before.has(note)).map((note) => ({ ...note }));
+}
+
+/** The sub-tasks of a book's notes: the page's own rules, once what they name is found. */
+function subtaskCommands({ book }: FixtureBooks) {
+    return {
+        addSubtask: async (key, note, text) => {
+            const b = book(key);
+            noteOf(b, note);
+            const added = newSubtask({ text, status: 'todo' });
+            return changed(b, withSubtask(b.notes, note, added, Date.now()));
+        },
+        setSubtaskStatus: async (key, note, id, status) => {
+            const b = book(key);
+            subtaskOf(b, note, id);
+            return changed(b, withSubtaskStatus(b.notes, note, id, status, Date.now()));
+        },
+        placeSubtask: async (key, note, id, into, after) => {
+            const b = book(key);
+            subtaskOf(b, note, id);
+            noteOf(b, into);
+            if (after !== null) subtaskOf(b, into, after);
+            return changed(b, withSubtaskPlaced(b.notes, note, id, into, after, Date.now()));
+        },
+        nestNote: async (key, id, into) => {
+            const b = book(key);
+            const note = noteOf(b, id);
+            noteOf(b, into);
+            if (id === into || !canNest(note)) throw failure('unknown');
+            return changed(b, withNested(b.notes, note, into, Date.now()));
+        },
+        takeSubtaskOut: async (key, note, id, status, after) => {
+            const b = book(key);
+            const was = subtaskOf(b, note, id);
+            if (after !== null) noteOf(b, after);
+            const begun = begunIn(key, status);
+            return changed(b, withTakenOut(b.notes, note, was, begun, after, Date.now()));
+        },
+        deleteSubtask: async (key, note, id) => {
+            const b = book(key);
+            subtaskOf(b, note, id);
+            return changed(b, withoutSubtask(b.notes, note, id, Date.now()));
+        },
+        restoreSubtask: async (key, note, was, index) => {
+            const b = book(key);
+            noteOf(b, note);
+            return changed(b, withSubtaskBack(b.notes, note, was, index, Date.now()));
+        },
+    } satisfies Partial<NotesPort>;
+}
+
+/** Notes and whole books going to another book, and back. */
 function moveCommands({ book, projectBook, drop }: FixtureBooks) {
     return {
-        /**
-         * A project merged into another moves its notes there, as the backend's `merge_book`:
-         * each list with notes as a list of its own, `label` the project merged; then its book
-         * goes.
-         */
-        merge: (from, into, label) => {
-            const source = projectBook(from);
-            const dest = projectBook(into);
-            for (const list of source.lists) {
-                const notes = source.notes.filter((n) => n.list === list.id);
-                if (notes.length > 0) adopt(dest, list.name, notes, label);
-            }
+        /** A project merged into another moves its notes there, as the backend's `merge_book`. */
+        merge: (from, into) => {
+            putBelow(projectBook(into), projectBook(from).notes);
             drop(from);
         },
-        moveNote: async (from, id, key, target) => {
-            if (key === INBOX_BOOK && target.kind !== 'open') throw failure('unknown');
+        moveNote: async (from, id, key) => {
             const source = book(from);
             const dest = book(key);
-            const moved = noteOf(source, id);
-            const list = targetList(dest, target);
-            const position = positionAfter(dest.notes, id, list, null);
-            const placed = { ...(hasStatuses(key) ? moved : offBoard(moved)), list, position };
+            const moved = entering(dest, noteOf(source, id));
+            const placed = { ...moved, position: positionAfter(dest.notes, id, null) };
             takeOut(source, id);
             replace(dest, placed);
             return { to: key, note: { ...placed } };
@@ -208,60 +255,11 @@ function moveCommands({ book, projectBook, drop }: FixtureBooks) {
         unmoveNote: async (at, original, home) => {
             const giving = book(at);
             const back = book(home);
-            listOf(back, original.list);
-            const note = sentBack(giving, original, hasStatuses(at));
-            takeOut(giving, original.id);
+            const taken = takenBack(giving.notes, original, hasStatuses(at), Date.now());
+            giving.notes = taken.rest;
+            const note = entering(back, taken.note);
             replace(back, note);
             return { ...note };
         },
-        moveList: async (from, listId, key) => {
-            const source = projectBook(from);
-            const dest = projectBook(key);
-            const left = takeList(source, listId);
-            const result: MovedList = {
-                from,
-                to: key,
-                left,
-                ...absorb(dest, left.list.name, left.notes),
-            };
-            return result;
-        },
-        unmoveList: async (moved) => {
-            const source = projectBook(moved.from);
-            const dest = projectBook(moved.to);
-            const notes = moved.left.notes.map((was) => sentBack(dest, was, true));
-            putList(source, { ...moved.left, notes });
-            for (const back of moved.left.notes) takeOut(dest, back.id);
-            const empty = !dest.notes.some((n) => n.list === moved.into);
-            if (!moved.joined && empty && dest.lists.length > 1) removeList(dest, moved.into);
-        },
     } satisfies Partial<FixtureNotes>;
-}
-
-/** A project's lists. */
-function listCommands({ projectBook }: FixtureBooks) {
-    return {
-        addList: async (key, name) => {
-            const b = projectBook(key);
-            const added = pushList(b, name);
-            b.openList = added.id;
-            return { ...added };
-        },
-        renameList: async (key, id, name) => {
-            const found = listOf(projectBook(key), id);
-            found.name = name.trim();
-            return { ...found };
-        },
-        deleteList: async (key, id) => takeList(projectBook(key), id),
-        restoreList: async (key, deleted) => {
-            const b = projectBook(key);
-            putList(b, deleted);
-            return snapshot(b);
-        },
-        openList: async (key, id) => {
-            const b = projectBook(key);
-            listOf(b, id);
-            b.openList = id;
-        },
-    } satisfies Partial<NotesPort>;
 }

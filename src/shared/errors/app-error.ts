@@ -22,7 +22,6 @@ const USER_MESSAGES: Record<string, MessageKey> = {
     image_unsupported: 'error.imageUnsupported',
     invalid_commit: 'error.invalidCommit',
     invalid_shortcut: 'error.invalidShortcut',
-    note_list_missing: 'error.noteListMissing',
     note_missing: 'error.noteMissing',
     note_too_long: 'error.noteTooLong',
     notes_unreadable: 'error.notesUnreadable',
@@ -33,6 +32,7 @@ const USER_MESSAGES: Record<string, MessageKey> = {
     repository_unsafe_owner: 'error.repositoryUnsafeOwner',
     shortcut_in_use: 'error.shortcutInUse',
     shortcut_taken: 'error.shortcutTaken',
+    too_many_subtasks: 'error.tooManySubtasks',
 };
 
 function isAppErrorPayload(error: unknown): error is AppErrorPayload {

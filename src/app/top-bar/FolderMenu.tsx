@@ -57,7 +57,7 @@ export function FolderMenu({
                                 </Menu.RadioItem>
                             ))}
                         </Menu.RadioGroup>
-                        <Menu.Separator className="mx-1 my-1 h-px bg-ui-border" />
+                        <Menu.Separator className="menu-separator" />
                         <Menu.Item className="menu-item gap-2" onClick={onEdit}>
                             <MenuSlot>
                                 <IconFolderCog size={14} />

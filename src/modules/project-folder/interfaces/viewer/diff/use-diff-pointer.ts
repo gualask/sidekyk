@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { DiffRow } from '../../../domain/diff/diff-rows';
 import { sameSelection, type TextSelection } from '../../../domain/diff/text-selection';
-import { rowOf, selectedRows } from '../text-selection/selected-rows';
+import { GUTTER_ATTRIBUTE, indexOf, rowOf, selectedRows } from '../text-selection/selected-rows';
 import { sameTarget, type Target, targetAt } from './diff-target';
 
 /** The target under an element of the list. */
@@ -9,7 +9,7 @@ function targetOf(rows: readonly DiffRow[], node: EventTarget | null): Target | 
     if (!(node instanceof Element)) return null;
     const row = rowOf(node);
     if (!row) return null;
-    return targetAt(rows, Number(row.dataset.row), node.closest('[data-part="gutter"]') !== null);
+    return targetAt(rows, indexOf(row), node.closest(`[${GUTTER_ATTRIBUTE}]`) !== null);
 }
 
 /** The main button pressed over the rows: what a click there copies, and the text selected then. */

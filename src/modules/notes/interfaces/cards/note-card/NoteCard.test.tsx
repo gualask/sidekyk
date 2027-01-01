@@ -36,10 +36,11 @@ function board() {
                                             {...shared}
                                             book="shop"
                                             note={NOTE}
-                                            flash={false}
+                                            flash={null}
                                             actions={{} as NoteActions}
                                             copied={null}
                                             order={null}
+                                            onNest={null}
                                             dropping={false}
                                             onOpen={() => undefined}
                                             onCopy={() => undefined}

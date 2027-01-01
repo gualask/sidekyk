@@ -70,22 +70,26 @@ export const tauriNotes: NotesPort = {
     },
     endEdit: (token) => invoke('end_note_edit', { token }),
     getNotes: (book) => invoke('get_notes', { book }),
-    addNote: (book, list, text) => invoke('add_note', { book, list, text }),
-    setNoteText: (book, id, text) => invoke('set_note_text', { book, id, text }),
-    setNoteStatus: (book, id, status, since) =>
-        invoke('set_note_status', { book, id, status, since }),
-    placeNote: (book, id, list, after) => invoke('place_note', { book, id, list, after }),
-    restoreNote: (book, note) => invoke('restore_note', { book, note }),
+    addNote: (book, text, status, subtasks) => invoke('add_note', { book, text, status, subtasks }),
+    setNoteText: (book, part, text) => invoke('set_note_text', { book, part, text }),
+    setNoteStatus: (book, id, status) => invoke('set_note_status', { book, id, status }),
+    undoNoteStatus: (book, id, since) => invoke('undo_note_status', { book, id, since }),
+    placeNote: (book, id, after) => invoke('place_note', { book, id, after }),
+    restoreNote: (book, was) => invoke('restore_note', { book, was }),
     deleteNote: (book, id) => invoke('delete_note', { book, id }),
-    moveNote: (from, id, to, list) => invoke('move_note', { from, id, to, list }),
+    addSubtask: (book, note, text) => invoke('add_subtask', { book, note, text }),
+    setSubtaskStatus: (book, note, id, status) =>
+        invoke('set_subtask_status', { book, note, id, status }),
+    placeSubtask: (book, note, id, into, after) =>
+        invoke('place_subtask', { book, note, id, into, after }),
+    nestNote: (book, id, into) => invoke('nest_note', { book, id, into }),
+    takeSubtaskOut: (book, note, id, status, after) =>
+        invoke('take_subtask_out', { book, note, id, status, after }),
+    deleteSubtask: (book, note, id) => invoke('delete_subtask', { book, note, id }),
+    restoreSubtask: (book, note, was, index) =>
+        invoke('restore_subtask', { book, note, was, index }),
+    moveNote: (from, id, to) => invoke('move_note', { from, id, to }),
     unmoveNote: (at, original, home) => invoke('unmove_note', { at, original, home }),
-    moveList: (from, list, to) => invoke('move_list', { from, list, to }),
-    unmoveList: (moved) => invoke('unmove_list', { moved }),
-    addList: (book, name) => invoke('add_note_list', { book, name }),
-    renameList: (book, id, name) => invoke('rename_note_list', { book, id, name }),
-    deleteList: (book, id) => invoke('delete_note_list', { book, id }),
-    restoreList: (book, deleted) => invoke('restore_note_list', { book, deleted }),
-    openList: (book, id) => invoke('open_note_list', { book, id }),
     countNotes: (book) => invoke('count_notes', { book }),
     exportNotes: (projectId) => invoke('export_notes', { projectId }),
     // the bytes cross raw, as the body; the book and the target as headers (`pasted` in
@@ -95,9 +99,11 @@ export const tauriNotes: NotesPort = {
             headers: { 'x-book': book, 'x-target': JSON.stringify(target) },
         }),
     // `mark_note_image`: the marking, then the PNG drawn with its marks, none without
-    markImage: (book, id, image, marks, drawn) =>
-        invoke('mark_note_image', jsonLineThen({ book, id, image, marks }, drawn ? [drawn] : [])),
-    removeImage: (book, id, image) => invoke('remove_note_image', { book, id, image }),
+    markImage: (book, part, image, marks, drawn) =>
+        invoke('mark_note_image', jsonLineThen({ book, part, image, marks }, drawn ? [drawn] : [])),
+    removeImage: (book, part, image) => invoke('remove_note_image', { book, part, image }),
+    restoreImage: (book, part, image, index) =>
+        invoke('restore_note_image', { book, part, image, index }),
     copyNote: (book, id) => invoke('copy_note', { book, id }),
     imagePng: async (book, image) =>
         new Blob(

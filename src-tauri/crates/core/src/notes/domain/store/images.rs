@@ -1,11 +1,11 @@
 //! The store's images of notes: added, marked or taken out, written before the notes that name
 //! them, read back, and copied with a note moved to another book.
 
-use super::notes::target_note;
+use super::notes::target_part;
 use super::{now, KeptBook, NotesStore};
 use crate::notes::domain::book::{NoteBook, Touched};
 use crate::notes::domain::contracts::{
-    Book, ImageKind, ImageTarget, Mark, MarkedImage, Note, NoteImage, SourceImage,
+    Book, ImageKind, ImageTarget, Mark, MarkedImage, Note, NoteImage, NotePart, SourceImage,
 };
 use crate::notes::domain::images::{
     check_marks, file_named, image_file, image_files, image_of_file, thumb_file, PreparedImage,
@@ -18,18 +18,15 @@ use crate::shared::sync::lock;
 /// A new id no image of `book` has, nor one of `taken`.
 pub(super) fn new_image_id(book: &NoteBook, taken: &[NoteImage]) -> String {
     new_id_unused(|id| {
-        taken.iter().any(|i| i.ids().any(|used| used == id))
-            || book
-                .notes
-                .iter()
-                .flat_map(|n| &n.images)
-                .any(|i| i.ids().any(|used| used == id))
+        let theirs = book.notes.iter().flat_map(Note::every_image);
+        theirs.chain(taken).any(|i| i.ids().any(|used| used == id))
     })
 }
 
 impl NotesStore {
-    /// Adds images to a note, or to a new one on top of a list: their files first, then the note
-    /// that names them. Files written for a change that fails are removed at the next session.
+    /// Adds images to a part of a note, or to a new note on top of the book: their files first,
+    /// then the note that names them. Files written for a change that fails are removed at the next
+    /// session.
     pub fn add_images(
         &self,
         storage: &dyn NotesStorage,
@@ -47,43 +44,58 @@ impl NotesStore {
             }
             let notes = &mut kept.notes;
             let now = now();
-            let (id, mut touched) = target_note(notes, target, None, now)?;
-            let (note, more) = notes.add_images(&id, added, now)?;
+            let (part, mut touched) = target_part(book, notes, target, None, now)?;
+            let (note, more) = notes.add_images(&part, added, now)?;
             touched.extend(more);
             Ok((note, touched))
         })
     }
 
-    /// Takes an image out of a note; `restore_note` with the note as it was puts it back.
     pub fn remove_image(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
-        id: &str,
+        part: &NotePart,
         image: &str,
     ) -> anyhow::Result<Note> {
-        self.change(storage, book, |notes| notes.remove_image(id, image, now()))
+        self.change(storage, book, |notes| {
+            notes.remove_image(part, image, now())
+        })
     }
 
-    /// Marks a note's image anew: `marked`, the PNG drawn with `marks` over the image as given,
+    /// Puts an image taken out back at `index`, the others as they are by then (undo).
+    pub fn restore_image(
+        &self,
+        storage: &dyn NotesStorage,
+        book: &Book,
+        part: &NotePart,
+        image: NoteImage,
+        index: usize,
+    ) -> anyhow::Result<Note> {
+        self.change(storage, book, |notes| {
+            notes.restore_image(part, image, index, now())
+        })
+    }
+
+    /// Marks an image anew: `marked`, the PNG drawn with `marks` over the image as given,
     /// takes its place with a new id; no marks give the image as given back. The files of a
     /// marked image replaced stay until the book is next read, as a removed image's.
     pub fn mark_image(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
-        id: &str,
+        part: &NotePart,
         image: &str,
         marks: Vec<Mark>,
         marked: Option<PreparedImage>,
     ) -> anyhow::Result<Note> {
         self.change_kept(storage, book, |kept| {
-            let source = image_of_note(&kept.notes, id, image)?.source();
+            let source = kept.notes.image_of(part, image)?.source();
             // the note has an image: its folder is written already
             let folder = self.folder(storage, book, kept)?;
             let replacement =
                 with_marks(storage, &folder, &kept.notes, &[], source, marks, marked)?;
-            kept.notes.replace_image(id, image, replacement, now())
+            kept.notes.replace_image(part, image, replacement, now())
         })
     }
 
@@ -121,7 +133,7 @@ impl NotesStore {
             .notes
             .notes
             .iter()
-            .flat_map(|n| &n.images)
+            .flat_map(Note::every_image)
             .find_map(|i| i.kind_of(id));
         Ok(match (kind, &kept.folder) {
             (Some(_), Some(folder)) if file == thumb_file(id) => {
@@ -134,23 +146,25 @@ impl NotesStore {
         })
     }
 
-    /// A note's text and where its images are, in their order: what its copy is made of.
+    /// A note and where each of its images is, its sub-tasks' included, as `every_image` gives
+    /// them: what its copy is made of.
     pub fn note_copy(
         &self,
         storage: &dyn NotesStorage,
         book: &Book,
         id: &str,
-    ) -> anyhow::Result<(String, Vec<String>)> {
+    ) -> anyhow::Result<(Note, Vec<String>)> {
         let mut books = lock(&self.books);
         let kept = self.kept_book(&mut books, storage, book)?;
         let note = kept.notes.find(id)?;
-        let mut images = Vec::with_capacity(note.images.len());
-        if let Some(folder) = &kept.folder {
-            for image in &note.images {
-                images.push(storage.location(folder, &image_file(image))?);
-            }
-        }
-        Ok((note.text.clone(), images))
+        let images = match &kept.folder {
+            Some(folder) => note
+                .every_image()
+                .map(|image| storage.location(folder, &image_file(image)))
+                .collect::<anyhow::Result<_>>()?,
+            None => Vec::new(),
+        };
+        Ok((note.clone(), images))
     }
 
     /// Copies the image files of the notes a book took in (`took`) from the folder of the book
@@ -172,7 +186,7 @@ impl NotesStore {
                 Touched::Note(id) => taking.notes.note(id),
                 _ => None,
             })
-            .flat_map(|note| note.images.iter().cloned())
+            .flat_map(|note| note.every_image().cloned())
             .collect();
         if images.is_empty() {
             return Ok(());
@@ -248,27 +262,14 @@ pub(super) fn write_image(
     Ok(note_image)
 }
 
-/// The image `image` of the note `id` in `book`.
-pub(super) fn image_of_note<'a>(
-    book: &'a NoteBook,
-    id: &str,
-    image: &str,
-) -> anyhow::Result<&'a NoteImage> {
-    book.find(id)?
-        .images
-        .iter()
-        .find(|i| i.id == image)
-        .ok_or_else(|| anyhow::anyhow!("no image {image} in note {id}"))
-}
-
 #[cfg(test)]
 pub(super) mod tests {
     use std::sync::atomic::Ordering;
 
     use super::super::tests::*;
     use super::*;
-    use crate::notes::domain::contracts::ListTarget;
-    use crate::notes::domain::files::{note_file, LISTS_FILE, PROJECT_FILE};
+    use crate::notes::domain::contracts::NoteStatus;
+    use crate::notes::domain::files::{note_file, PROJECT_FILE};
 
     pub(in crate::notes::domain) fn screenshot() -> PreparedImage {
         let png = crate::notes::domain::images::tests::encoded(64, 32, image::ImageFormat::Png);
@@ -291,12 +292,13 @@ pub(super) mod tests {
     fn images_make_a_new_note_their_files_written_first() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
         let note = store
             .add_images(
                 &storage,
                 &shop(),
-                ImageTarget::New { list: general },
+                ImageTarget::New {
+                    status: NoteStatus::Todo,
+                },
                 vec![screenshot(), screenshot()],
             )
             .unwrap();
@@ -308,9 +310,8 @@ pub(super) mod tests {
         let mut files = files_of(&storage, image);
         files.sort();
         assert_eq!(files, [image_file(image), thumb_file(&image.id)]);
-        // the project's folder and lists came with them
+        // the project's folder came with them
         assert!(storage.names().iter().any(|(_, f)| f == PROJECT_FILE));
-        assert!(storage.names().iter().any(|(_, f)| f == LISTS_FILE));
 
         let (kind, bytes) = store
             .image(&storage, &shop(), &image_file(image))
@@ -337,17 +338,12 @@ pub(super) mod tests {
     fn images_join_a_note_below_its_own() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
-        let note = store
-            .add_note(&storage, &shop(), &general, "the rail".into())
-            .unwrap();
+        let part = NotePart::own(&written(&store, &storage, &shop(), "the rail").id);
         let first = store
             .add_images(
                 &storage,
                 &shop(),
-                ImageTarget::Note {
-                    id: note.id.clone(),
-                },
+                ImageTarget::Part { part: part.clone() },
                 vec![screenshot()],
             )
             .unwrap();
@@ -355,7 +351,7 @@ pub(super) mod tests {
             .add_images(
                 &storage,
                 &shop(),
-                ImageTarget::Note { id: note.id },
+                ImageTarget::Part { part },
                 vec![screenshot()],
             )
             .unwrap();
@@ -363,29 +359,33 @@ pub(super) mod tests {
         assert_eq!(second.images.len(), 2);
         assert_eq!(second.images[0], first.images[0]);
         let read = NotesStore::default().notes(&storage, &shop()).unwrap();
-        assert_eq!(read.notes[0].images, second.images);
+        assert_eq!(read[0].images, second.images);
     }
 
     #[test]
     fn an_image_taken_out_keeps_its_files_until_the_next_session() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
         let note = store
             .add_images(
                 &storage,
                 &shop(),
-                ImageTarget::New { list: general },
+                ImageTarget::New {
+                    status: NoteStatus::Todo,
+                },
                 vec![screenshot()],
             )
             .unwrap();
         let image = note.images[0].clone();
+        let part = NotePart::own(&note.id);
         store
-            .remove_image(&storage, &shop(), &note.id, &image.id)
+            .remove_image(&storage, &shop(), &part, &image.id)
             .unwrap();
         assert_eq!(files_of(&storage, &image).len(), 2);
-        // undone: the note as it was finds its files
-        store.restore_note(&storage, &shop(), note.clone()).unwrap();
+        // undone: the image finds its files
+        store
+            .restore_image(&storage, &shop(), &part, image.clone(), 0)
+            .unwrap();
         assert!(store
             .image(&storage, &shop(), &image_file(&image))
             .unwrap()
@@ -401,12 +401,13 @@ pub(super) mod tests {
     fn a_session_reading_a_book_twice_removes_its_stray_images_once() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
         let note = store
             .add_images(
                 &storage,
                 &shop(),
-                ImageTarget::New { list: general },
+                ImageTarget::New {
+                    status: NoteStatus::Todo,
+                },
                 vec![screenshot()],
             )
             .unwrap();
@@ -417,9 +418,8 @@ pub(super) mod tests {
         next.delete_note(&storage, &shop(), &note.id).unwrap();
         // a failed write drops the book; read again, it keeps the files for an undo
         storage.fail_writes.store(true, Ordering::Relaxed);
-        let general = next.notes(&storage, &shop()).unwrap().open_list;
         assert!(next
-            .add_note(&storage, &shop(), &general, "x".into())
+            .add_note(&storage, &shop(), "x".into(), NoteStatus::Todo, Vec::new())
             .is_err());
         storage.fail_writes.store(false, Ordering::Relaxed);
         next.notes(&storage, &shop()).unwrap();
@@ -430,12 +430,13 @@ pub(super) mod tests {
     fn a_book_refused_keeps_every_image() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
         let note = store
             .add_images(
                 &storage,
                 &shop(),
-                ImageTarget::New { list: general },
+                ImageTarget::New {
+                    status: NoteStatus::Todo,
+                },
                 vec![screenshot()],
             )
             .unwrap();
@@ -451,18 +452,19 @@ pub(super) mod tests {
     fn a_note_moved_takes_copies_of_its_images() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
         let note = store
             .add_images(
                 &storage,
                 &shop(),
-                ImageTarget::New { list: general },
+                ImageTarget::New {
+                    status: NoteStatus::Todo,
+                },
                 vec![screenshot()],
             )
             .unwrap();
         let image = note.images[0].clone();
         let moved = store
-            .move_note(&storage, &shop(), &note.id, &docs(), ListTarget::Open)
+            .move_note(&storage, &shop(), &note.id, &docs())
             .unwrap();
         assert_eq!(moved.note.images, note.images);
         assert!(store
@@ -486,21 +488,22 @@ pub(super) mod tests {
     fn a_copy_names_where_the_images_are() {
         let storage = MemoryStorage::default();
         let store = NotesStore::default();
-        let general = store.notes(&storage, &shop()).unwrap().open_list;
         let note = store
             .add_images(
                 &storage,
                 &shop(),
-                ImageTarget::New { list: general },
+                ImageTarget::New {
+                    status: NoteStatus::Todo,
+                },
                 vec![screenshot()],
             )
             .unwrap();
         let note = store
-            .set_note_text(&storage, &shop(), &note.id, "look".into())
+            .set_text(&storage, &shop(), &NotePart::own(&note.id), "look".into())
             .unwrap();
         let folder = storage.names()[0].0.clone();
-        let (text, images) = store.note_copy(&storage, &shop(), &note.id).unwrap();
-        assert_eq!(text, "look");
+        let (copied, images) = store.note_copy(&storage, &shop(), &note.id).unwrap();
+        assert_eq!(copied, note);
         assert_eq!(
             images,
             [format!(
@@ -534,12 +537,13 @@ pub(super) mod tests {
 
     /// A note of `shop()` with `screenshot()`, then that image marked with an A.
     fn a_marked_note(storage: &MemoryStorage, store: &NotesStore) -> (Note, Note) {
-        let general = store.notes(storage, &shop()).unwrap().open_list;
         let note = store
             .add_images(
                 storage,
                 &shop(),
-                ImageTarget::New { list: general },
+                ImageTarget::New {
+                    status: NoteStatus::Todo,
+                },
                 vec![screenshot()],
             )
             .unwrap();
@@ -547,7 +551,7 @@ pub(super) mod tests {
             .mark_image(
                 storage,
                 &shop(),
-                &note.id,
+                &NotePart::own(&note.id),
                 &note.images[0].id,
                 vec![letter("A")],
                 Some(marked_screenshot()),
@@ -585,7 +589,7 @@ pub(super) mod tests {
             );
         }
         assert_eq!(
-            store.notes(&storage, &shop()).unwrap().notes[0].images,
+            store.notes(&storage, &shop()).unwrap()[0].images,
             marked.images
         );
         let folder = storage.names()[0].0.clone();
@@ -605,7 +609,7 @@ pub(super) mod tests {
             .mark_image(
                 &storage,
                 &shop(),
-                &note.id,
+                &NotePart::own(&note.id),
                 &marked.images[0].id,
                 vec![letter("A"), letter("B")],
                 Some(marked_screenshot()),
@@ -616,7 +620,14 @@ pub(super) mod tests {
         assert_eq!(image.source(), note.images[0]);
         assert_eq!(image.marked.as_ref().unwrap().marks.len(), 2);
         let back = store
-            .mark_image(&storage, &shop(), &note.id, &image.id, Vec::new(), None)
+            .mark_image(
+                &storage,
+                &shop(),
+                &NotePart::own(&note.id),
+                &image.id,
+                Vec::new(),
+                None,
+            )
             .unwrap();
         assert_eq!(back.images, note.images);
     }
@@ -627,7 +638,8 @@ pub(super) mod tests {
         let store = NotesStore::default();
         let (note, marked) = a_marked_note(&storage, &store);
         let id = &marked.images[0].id;
-        let mark = |marks, drawn| store.mark_image(&storage, &shop(), &note.id, id, marks, drawn);
+        let part = NotePart::own(&note.id);
+        let mark = |marks, drawn| store.mark_image(&storage, &shop(), &part, id, marks, drawn);
         assert!(mark(vec![letter("A")], None).is_err());
         let small = crate::notes::domain::images::prepare(
             crate::notes::domain::images::tests::encoded(32, 32, image::ImageFormat::Png),
@@ -644,7 +656,7 @@ pub(super) mod tests {
             ..letter("A")
         };
         assert!(mark(vec![outside], Some(marked_screenshot())).is_err());
-        assert_eq!(store.notes(&storage, &shop()).unwrap().notes[0], marked);
+        assert_eq!(store.notes(&storage, &shop()).unwrap()[0], marked);
     }
 
     #[test]
@@ -659,7 +671,7 @@ pub(super) mod tests {
         assert_eq!(files_of(&storage, &given).len(), 2);
         assert_eq!(files_of(&storage, &image).len(), 2);
 
-        next.move_note(&storage, &shop(), &note.id, &docs(), ListTarget::Open)
+        next.move_note(&storage, &shop(), &note.id, &docs())
             .unwrap();
         for file in [
             image_file(&image),

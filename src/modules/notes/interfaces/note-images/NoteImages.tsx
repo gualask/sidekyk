@@ -4,43 +4,46 @@ import { useTranslation } from '@/shared/i18n';
 import type { NoteActions } from '../../application/note-actions/note-actions';
 import { useNotesPort } from '../../application/notes.port';
 import { thumbBox } from '../../domain/notes';
-import type { Note, NoteImage } from '../../domain/notes.types';
+import type { NoteImage, NotePart } from '../../domain/notes.types';
 import { ImageViewer } from './ImageViewer';
 
 /**
- * A note's images below its text, on its card and in its box: thumbnails of a fixed height, so what
- * holds them never moves while they load. A click opens the image large; on hover a × takes it out
- * (with Undo).
+ * The images of a part of a note below its text, on its card and in its box: thumbnails of a fixed
+ * height, so what holds them never moves while they load. A click opens the image large; on hover a
+ * × takes it out (with Undo).
  */
 export function NoteImages({
     book,
-    note,
+    part,
+    images,
     actions,
 }: {
     book: string;
-    note: Note;
+    part: NotePart;
+    images: readonly NoteImage[];
     actions: NoteActions;
 }) {
     const [open, setOpen] = useState<number | null>(null);
     const { t } = useTranslation();
-    if (note.images.length === 0) return null;
+    if (images.length === 0) return null;
     return (
         <>
             <ul className="mt-1 flex flex-wrap gap-1.5" aria-label={t('notes.images')}>
-                {note.images.map((image, index) => (
+                {images.map((image, index) => (
                     <Thumbnail
                         key={image.id}
                         book={book}
                         image={image}
                         onOpen={() => setOpen(index)}
-                        onRemove={() => void actions.removeImage(note, image)}
+                        onRemove={() => void actions.removeImage(part, image)}
                     />
                 ))}
             </ul>
-            {open !== null && note.images[open] ? (
+            {open !== null && images[open] ? (
                 <ImageViewer
                     book={book}
-                    note={note}
+                    part={part}
+                    images={images}
                     actions={actions}
                     index={open}
                     onIndex={setOpen}

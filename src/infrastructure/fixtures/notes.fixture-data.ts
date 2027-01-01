@@ -1,7 +1,7 @@
-import { INBOX_BOOK, type Note, type NoteList } from '@/modules/notes';
+import { INBOX_BOOK, type Note, type NoteStatus, type Subtask } from '@/modules/notes';
 import { REPOSITORY_IMAGES } from './fixture-files';
 import { newId } from './new-id';
-import { type Book, emptyBook } from './note-books.fixture';
+import type { Book } from './note-books.fixture';
 import type { FixtureNoteImages } from './note-images.fixture';
 import { TOPIC_PROJECT } from './projects.fixture-data';
 import { FIXTURE_REPOSITORY } from './review.fixture-data';
@@ -49,43 +49,44 @@ const LOGO = { ...REPOSITORY_IMAGES['public/logo.png'], width: 128, height: 128 
 
 /** A note of the mock. */
 interface NoteRow {
-    list: string;
     text: string;
     /** To do, unless it says so. */
-    status?: Note['status'];
+    status?: NoteStatus;
     /** How long ago its text last changed. */
     age: number;
     /** How long ago its status began, when not with its text. */
     began?: number;
     images?: readonly (typeof HERO)[];
+    subtasks?: readonly SubtaskRow[];
 }
 
-/** The notes of the scenario's project: in `General`, some in each column of the board. */
+/** A sub-task of one: its text alone, to do, or with the rest of what it has. */
+type SubtaskRow =
+    string | { text: string; status?: Subtask['status']; images?: readonly (typeof HERO)[] };
+
+const done = (text: string): SubtaskRow => ({ text, status: 'done' });
+
+/** The notes of the scenario's project: some in each column of its board, To do past its height. */
 const REVIEW_NOTES: readonly NoteRow[] = [
     {
-        list: 'General',
         text: 'Palette with 10k files: does it stay under 16 ms per keystroke?',
         age: 20 * MINUTE,
     },
     {
-        list: 'General',
         text: `Shipping is added twice when a coupon is used
 src/cart/total.ts:12 adds it to the total, then src/cart/shipping.ts adds it again for an order over the free limit. Seen with the coupon of the README (@README.md), not without. The rule is written at https://example.com/shop/shipping-rules.`,
         age: 2 * HOUR,
     },
     {
-        list: 'General',
         text: 'Esc inside a note should leave the note, not zoom out',
         age: 26 * HOUR,
         images: [HERO],
     },
     {
-        list: 'General',
         text: 'Golden rule: measure before and after, nothing runs while idle, every dependency is discussed first, no work for what nobody sees',
         age: 2 * DAY,
     },
     {
-        list: 'General',
         text: `Wide scrollbar setting
 Read the setting once, at the first paint, and again only as it changes. The width goes in a variable on the root, so no list has to know about it.`,
         age: 3 * DAY,
@@ -93,21 +94,30 @@ Read the setting once, at the first paint, and again only as it changes. The wid
         began: 35 * MINUTE,
     },
     {
-        list: 'General',
         text: 'Coalesce the events of the watcher per directory',
         age: 4 * DAY,
         status: 'in_progress',
         began: 2 * DAY,
+        subtasks: [
+            done('Count the wakeups of a checkout of 2,000 files'),
+            done('macOS: FSEvents already batches'),
+            {
+                text: `Linux: one timer per watched root, not one per directory
+inotify tells of every file on its own. The timer starts with the first event and ends 120 ms later, whatever comes meanwhile: @src/cart/total.ts saved twice is one event.`,
+                status: 'in_progress',
+                images: [HERO],
+            },
+            'Windows: the same timer, tried on a network share that reports a directory once for many files',
+            'The numbers in the docs',
+        ],
     },
     {
-        list: 'General',
-        text: `Which list opens first?
+        text: `Which folder opens first?
 Both work: the one left open, as now, or the first of the project. The first is steadier for an agent, which never sees what is open; the one left open is what you expect coming back to a project after a week. I would keep it as it is. Do you agree?`,
         age: 50 * MINUTE,
         status: 'question',
     },
     {
-        list: 'General',
         text: `Order of the search's results
 Changed: a file whose name starts with the query comes before one that has it inside.
 Checked: the 12 cases of the palette's tests, and by hand with "total" and "cart".`,
@@ -116,107 +126,110 @@ Checked: the 12 cases of the palette's tests, and by hand with "total" and "cart
         images: [LOGO, HERO],
     },
     {
-        list: 'General',
         text: 'Remember the width of the sidebar',
         age: 3 * DAY,
         status: 'done',
         began: DAY,
     },
     {
-        list: 'General',
         text: 'Try `[`/`]` against the overview for switching',
         age: 4 * DAY,
         status: 'done',
         began: 2 * DAY,
+        subtasks: [done('On an Italian keyboard'), done('On a US one'), 'With the overview open'],
     },
     {
-        list: 'Architecture',
         text: '"Coalescing events per directory instead of per file would cut wakeups during a large checkout, at the cost of one extra status call."',
         age: 3 * HOUR,
     },
-    { list: 'Architecture', text: LONG_ANSWER, age: 5 * HOUR },
+    { text: LONG_ANSWER, age: 5 * HOUR },
     {
-        list: 'Architecture',
         text: 'Panels as modules behind one contract: app composes them, modules never import each other',
         age: 6 * DAY,
+        subtasks: [
+            done('The contract'),
+            done('Overview'),
+            done('Changes'),
+            done('Files'),
+            done('Search'),
+            done('Notes'),
+            done('Branches'),
+            { text: 'Preview', status: 'in_progress' },
+            'History',
+            'Settings',
+            'The check that no module imports another',
+            'The docs',
+        ],
     },
-    { list: 'Architecture', text: LONG_REPORT, age: 2 * HOUR, status: 'to_confirm' },
+    { text: LONG_REPORT, age: 2 * HOUR, status: 'to_confirm' },
     {
-        list: 'Observability',
         text: 'Log the snapshot duration at debug, not info: it runs on every change',
         age: 40 * MINUTE,
     },
     {
-        list: 'Observability',
         text: 'One span per git command, with its exit code and how long it took',
         age: 2 * HOUR,
     },
-    // lists enough for their chips to overflow one row, and `⌄` to list them
     {
-        list: 'Release checklist',
         text: 'Bump the version in Cargo.toml and package.json together',
         age: DAY,
     },
-    { list: 'Onboarding', text: 'A first-run hint for the palette, once', age: 2 * DAY },
-    { list: 'Performance budget', text: 'Level 0 within one frame on 40 projects', age: 3 * DAY },
+    { text: 'A first-run hint for the palette, once', age: 2 * DAY },
     {
-        list: 'Ideas for later',
+        text: 'Level 0 within one frame on 40 projects',
+        age: 3 * DAY,
+        subtasks: ['macOS', 'Linux', 'Windows'],
+    },
+    {
         text: 'A dimmed row for a project not opened in a month',
         age: 5 * DAY,
     },
-    { list: 'Windows', text: 'Check the splitter cursor on WebView2', age: 6 * DAY },
+    { text: 'Check the splitter cursor on WebView2', age: 6 * DAY },
 ];
 
-/** The Inbox's notes in `review` and `clean`, newest first, in its one list. */
+/** The Inbox's notes in `review` and `clean`, newest first. */
 const INBOX_NOTES: readonly NoteRow[] = [
     {
-        list: 'General',
         text: 'Ask whether the WSL helper needs its own log file',
         age: 15 * MINUTE,
         images: [LOGO, HERO],
     },
-    { list: 'General', text: 'Dentist on Thursday, 9:30: move the standup', age: 3 * HOUR },
+    { text: 'Dentist on Thursday, 9:30: move the standup', age: 3 * HOUR },
     {
-        list: 'General',
         text: '"Keep the watcher per repository and coalesce per directory" (from the agent, to try on the large fixture)',
         age: 28 * HOUR,
     },
     {
-        list: 'General',
-        text: 'Book idea: a field guide to small tools that stay out of the way',
+        text: "For Saturday's dinner",
         age: 3 * DAY,
+        subtasks: [done('Olive oil'), 'Bread', 'Four lemons', 'Ice, on the way back'],
     },
 ];
 
 /** The notes of a project without folder, on a topic. */
 const TOPIC_NOTES: readonly NoteRow[] = [
     {
-        list: 'Chapter 2',
         text: 'Reread the section on related work: too long',
         age: 26 * HOUR,
     },
-    { list: 'Chapter 2', text: 'Ask Prof. Rossi about the second dataset', age: 2 * DAY },
+    { text: 'Ask Prof. Rossi about the second dataset', age: 2 * DAY },
     {
-        list: 'Chapter 2',
         text: 'Fix the figure numbering',
         age: 5 * DAY,
         status: 'done',
         began: 3 * DAY,
     },
     {
-        list: 'Reading',
         text: 'Lamport, "Time, Clocks, and the Ordering of Events"',
         age: 4 * DAY,
     },
     {
-        list: 'Reading',
         text: 'Kleppmann, chapter 9',
         age: 9 * DAY,
         status: 'done',
         began: 6 * DAY,
     },
     {
-        list: 'Reading',
         text: 'Brewer, "CAP twelve years later"',
         age: 12 * DAY,
         status: 'done',
@@ -225,37 +238,37 @@ const TOPIC_NOTES: readonly NoteRow[] = [
 ];
 
 /** A book filled from rows of the mock, in their order from the top. */
-function bookOf(rows: readonly NoteRow[], images: FixtureNoteImages): Book {
+function bookOf(key: string, rows: readonly NoteRow[], images: FixtureNoteImages): Book {
     const now = Date.now();
-    const lists: NoteList[] = [];
-    const notes = rows.map((row, index): Note => {
-        let list = lists.find((l) => l.name === row.list);
-        if (!list) {
-            list = { id: newId(), name: row.list };
-            lists.push(list);
-        }
-        return {
+    const subtaskOf = (row: SubtaskRow): Subtask => {
+        const {
+            text,
+            status = 'todo',
+            images: files = [],
+        } = typeof row === 'string' ? { text: row } : row;
+        return { id: newId(), text, status, images: files.map(images.served) };
+    };
+    const notes = rows.map(
+        (row, index): Note => ({
             id: newId(),
-            list: list.id,
             position: index,
             text: row.text,
             edited: now - row.age,
-            status: row.status ?? 'todo',
-            since: now - (row.began ?? row.age),
+            statuses: [{ status: row.status ?? 'todo', since: now - (row.began ?? row.age) }],
             images: (row.images ?? []).map(images.served),
-        };
-    });
-    return { lists, notes, openList: lists[0].id };
+            subtasks: (row.subtasks ?? []).map(subtaskOf),
+        }),
+    );
+    return { key, notes };
 }
 
 const LARGE_STATUSES = ['todo', 'todo', 'question', 'in_progress', 'done'] as const;
 
-/** In `large`, a thousand notes in the list open: its columns need their cards virtualized. */
-function largeBook(images: FixtureNoteImages): Book {
-    const rows = Array.from(
-        { length: 1200 },
+/** In `large`, a thousand notes on the board: its columns need their cards virtualized. */
+function largeRows(): readonly NoteRow[] {
+    return Array.from(
+        { length: 1000 },
         (_, n): NoteRow => ({
-            list: n % 6 === 5 ? 'Long' : 'General',
             text:
                 n % 7 === 0
                     ? `${n}: ${LONG_ANSWER}`
@@ -264,7 +277,17 @@ function largeBook(images: FixtureNoteImages): Book {
             status: LARGE_STATUSES[n % LARGE_STATUSES.length],
         }),
     );
-    return bookOf(rows, images);
+}
+
+/** The mock's rows for a book in `scenario`. */
+function rowsFor(scenario: Scenario, book: string): readonly NoteRow[] {
+    if (book === INBOX_BOOK) {
+        return scenario === 'review' || scenario === 'clean' ? INBOX_NOTES : [];
+    }
+    if (book === TOPIC_PROJECT.id) return TOPIC_NOTES;
+    const data = book === FIXTURE_REPOSITORY.id ? scenarioData(scenario) : null;
+    if (data === null) return [];
+    return data === 'large' ? largeRows() : REVIEW_NOTES;
 }
 
 /**
@@ -273,13 +296,5 @@ function largeBook(images: FixtureNoteImages): Book {
  * book with none. Their images are kept in `images`.
  */
 export function initialNotes(scenario: Scenario, book: string, images: FixtureNoteImages): Book {
-    if (book === INBOX_BOOK) {
-        return scenario === 'review' || scenario === 'clean'
-            ? bookOf(INBOX_NOTES, images)
-            : emptyBook();
-    }
-    if (book === TOPIC_PROJECT.id) return bookOf(TOPIC_NOTES, images);
-    const data = book === FIXTURE_REPOSITORY.id ? scenarioData(scenario) : null;
-    if (data === null) return emptyBook();
-    return data === 'large' ? largeBook(images) : bookOf(REVIEW_NOTES, images);
+    return bookOf(book, rowsFor(scenario, book), images);
 }

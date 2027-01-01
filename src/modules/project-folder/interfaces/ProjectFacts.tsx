@@ -68,7 +68,7 @@ function Facts({
         <span className="flex min-w-0 items-center gap-5 text-xs whitespace-nowrap text-ui-text-muted">
             <button
                 type="button"
-                aria-label={t('branch.switch')}
+                aria-label={t('common.switchBranch')}
                 onClick={onSwitchBranch}
                 className="-mx-1 flex min-w-0 rounded-md px-1 py-0.5 transition-colors hover:bg-ui-surface-hover hover:text-ui-text-secondary focus-visible:outline-2 focus-visible:outline-ui-accent"
             >

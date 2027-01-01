@@ -6,8 +6,7 @@ use tauri::{AppHandle, LogicalPosition, LogicalRect, LogicalSize, Size, WebviewW
 
 use crate::desktop::infrastructure::window::{self as system, Display};
 
-/// The quick note's size; the page's box has it too (`QuickNote.tsx`), for a window that cannot
-/// shrink.
+/// The quick note's size.
 const QUICK_NOTE: LogicalSize<f64> = LogicalSize::new(560.0, 168.0);
 
 /// The capture window's share of its display at most, each way.

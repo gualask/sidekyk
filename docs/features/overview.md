@@ -63,7 +63,7 @@ Level 0, all projects: the projects' column on the left, the selected row's note
   two lists alike as one list. Rows on the window's background keep the break between the
   columns with no box per project.
 - A row says what the project is, the work not committed and the recent pace (the maintainer).
-  The work not committed on its own line under the branch, said so: beside the week it read as
+  The work not committed on its own line under the branch, said so: beside the week it would read as
   the week's.
 - A click selects a row, its notes beside, level 0 staying; entering
   is `↵`, a double click, `›` or Open. One mark for the row selected, the project on screen.
@@ -71,4 +71,4 @@ Level 0, all projects: the projects' column on the left, the selected row's note
   lines a day matter only when looked for, and always shown weigh on every row. Lines only, not
   commits or files.
 - Without git, open notes, not activity: a folder's last change means walking its tree at level 0
-  (`files.md`: never), seconds for a large one, and the disk keeps only each file's last change.
+  (`files-tree.md`: never), seconds for a large one, and the disk keeps only each file's last change.

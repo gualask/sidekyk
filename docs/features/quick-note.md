@@ -29,24 +29,22 @@ and the field that says where a note goes: `notes.md`. The box that writes a car
 
 ## How it is built
 
-- `QuickNote` (`notes/interfaces/note-box/`) shares the Inbox field's logic (`useNoteDraft`), the
+- `QuickNote` (`notes/interfaces/compact-window/`) shares the Inbox field's logic (`useNoteDraft`), the
   drops (`useImageDrops`) and Move's destination field (`DestinationField`, `useDestination`,
-  `domain/destination.ts`: subject `new`, `settled` when the field is left). It stays mounted while
-  closed: its draft is its own state.
-- The note goes into the Inbox, then where its chips say through the Inbox's `moveNote` with the
-  `Move` they make (`moveOf`): a list to make, the images and the toast with Undo are Move's, the
-  toast saying "Added to …", with the list when one is named. Undo puts it back into the Inbox, and
-  a move that failed leaves it there: a note written from another app is never lost.
+  `domain/destination.ts`: subject `new`). It stays mounted while closed: its draft is its own state.
+- The note goes into the Inbox, then where its chip says through the Inbox's `moveNote`: the images
+  and the toast with Undo are Move's, the toast saying "Added to …". Undo puts it back into the Inbox,
+  and a move that failed leaves it there: a note written from another app is never lost.
 
 ## Decisions
 
 - The Inbox unless chosen (the maintainer): a note
   whose place is known goes there without a later Move. Not the project last on screen. The
-  destination is a second field below the note, not chips inside it nor `#list` in its text:
+  destination is a second field below the note, not a chip inside it nor `#project` in its text:
   writing comes first and the Inbox costs no key; the field is Move's own, one way to choose a
   place everywhere.
-- Added to the Inbox, then moved: no second path for new lists, images and
-  failures; the cost is one write more (about 5 ms).
+- Added to the Inbox, then moved: no second path for images and failures; the cost is one write more
+  (about 5 ms).
 - The field alone, no header nor bordered box: a header would repeat the Inbox's, a box
   inside a box. Fixed height: notes are short, and a growing window
   resizes at each line. No capture icon: capture has its own shortcut.

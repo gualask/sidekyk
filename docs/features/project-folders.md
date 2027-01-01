@@ -26,10 +26,8 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
   the name waits for Save. The folders are on one machine (this one, or one WSL distro;
   `folder_elsewhere`), none the same as another, inside or holding one (`folder_overlaps`).
 - A folder that is another project's offers to merge that project: "web is already a project.
-  Merge it into Shop?" Its folders come after the project's, its lists of notes move whole (one
-  whose name the project has gets its project's after it, "General (web)", then a number while that
-  is taken too, so nothing mixes unseen; a list without notes stays behind), and it goes. "Keep apart"
-  leaves both.
+  Merge it into Shop?" Its folders come after the project's, its notes below the project's own, in
+  their order, and it goes. "Keep apart" leaves both.
 - A folder without git picked first in New project, with repositories right inside it (a parent of
   api and web): "Projects holds 4 repositories: api, billing, docs (in Docs), …", and what it
   becomes: One project (its repositories no project has, the default), A project each ("Create 2
@@ -75,8 +73,8 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
 
 - Several folders in one project: the notes. A product split in repositories has
   notes of the whole (a flow across api and web), and a global capture lands in the project on
-  screen; one project per repository would split them. Lists stay the topics inside it (a list per
-  repository if wanted), not another level of notes.
+  screen; one project per repository would split them. One board for all of them, not one a folder:
+  a card often spans two.
 - One on screen, not sections: switching costs `Esc` and a click, two diffs are read
   one after the other anyway, and sections with summed views would make every file a folder and a
   path in every module. As Zed's git panel, one repository at a time with a picker; VS Code shows
@@ -86,12 +84,12 @@ screen at a time; its notes are the project's. Identity and kind: `projects.md`;
   make the depth differ per project; the menu tells which repository changed. Again if projects of
   5+ repositories outgrow it.
 - Asked at each entering, not the last shown: entering one knows which repository it
-  is for, and nobody remembers which was shown last, so restoring it entered the wrong one. A
+  is for, and nobody remembers which was shown last, so restoring it would enter the wrong one. A
   dialog, not a menu under the row nor rows under it: one place for every entry (row,
   palette, keys), room for each folder's place and facts, the row unchanged. The order fixed, not
   the last used first, so the keys stay the same.
 - A parent of repositories asks: VS Code finds repositories one level below the
   folder opened by default (its `git.repositoryScanMaxDepth` setting, 1), Zed at any depth; taken
-  silently as a folder without git it showed no changes.
+  silently as a folder without git it would show no changes.
 - `⌘K` searches the files of the folder on screen: across folders it needs a file as folder and
   path everywhere, the cost avoided; added if missed.

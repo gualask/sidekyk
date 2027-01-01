@@ -4,7 +4,7 @@ import type { Translator } from '@/shared/i18n';
 import { useContentSearch } from '../application/content-search';
 import { useSearch } from '../application/search.queries';
 import { contentRows } from '../domain/content-rows';
-import type { PaletteBook, PaletteRow } from '../domain/palette-items';
+import type { PaletteRow } from '../domain/palette-items';
 import { paletteRows } from '../domain/palette-rows';
 
 const ROW_HEIGHT = { group: 28, item: 34, more: 30, file: 28 } as const;
@@ -24,7 +24,7 @@ export function usePaletteRows({
     filesOf,
     projectId,
     currentFile,
-    books,
+    bookName,
     i18n,
 }: {
     query: string;
@@ -32,7 +32,7 @@ export function usePaletteRows({
     filesOf: string | null;
     projectId: string | null;
     currentFile: string | null;
-    books: (book: string) => PaletteBook;
+    bookName: (book: string) => string;
     i18n: Translator;
 }) {
     const names = useSearch(query, projectId, !contents);
@@ -44,12 +44,12 @@ export function usePaletteRows({
                 : { items: [], rows: [] };
         // typed or not as the query the matches on screen answer, not the one still coming
         const shown = names.data;
-        // inside a project, every list and note found is its own
-        const rowBooks = projectId ? null : books;
+        // inside a project, every note found is its own
+        const bookOf = projectId ? null : bookName;
         return shown
-            ? paletteRows(shown.results, shown.query.trim() !== '', rowBooks, i18n)
+            ? paletteRows(shown.results, shown.query.trim() !== '', bookOf, i18n)
             : { items: [], rows: [] };
-    }, [contents, found, currentFile, names.data, projectId, books, i18n]);
+    }, [contents, found, currentFile, names.data, projectId, bookName, i18n]);
     const answered = contents ? found?.query : names.data?.query;
     return { names: names.data, found, items, rows, pending: answered !== query };
 }

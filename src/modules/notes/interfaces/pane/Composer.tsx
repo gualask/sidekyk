@@ -26,7 +26,6 @@ export interface ComposerHandle {
  */
 export function Composer({
     ref,
-    list,
     focus,
     onFocused,
     onAdd,
@@ -34,8 +33,6 @@ export function Composer({
     dropping,
 }: {
     ref: Ref<ComposerHandle>;
-    /** The Inbox's one list. */
-    list: string;
     /** The field takes the focus (as it shows). */
     focus: boolean;
     onFocused: () => void;
@@ -88,7 +85,7 @@ export function Composer({
                         void port.startCapture({
                             kind: 'into',
                             book: INBOX_BOOK,
-                            target: { kind: 'new', list },
+                            target: { kind: 'new', status: 'todo' },
                         })
                     }
                 />

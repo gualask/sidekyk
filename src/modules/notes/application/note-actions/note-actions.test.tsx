@@ -1,87 +1,64 @@
 // @vitest-environment happy-dom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { renderHook } from '@/shared/testing/render-hook';
-import { type ToastRequest, ToastsProvider } from '@/shared/ui/toasts';
-import type { Move } from '../../domain/destination';
+import type { MoveBook } from '../../domain/destination';
+import { ownPart } from '../../domain/notes';
 import {
     type ImageTarget,
     INBOX_BOOK,
     type Note,
     type NoteImage,
+    type NotePart,
     type NoteStatus,
-    type ProjectNotes,
 } from '../../domain/notes.types';
-import { testNote } from '../../domain/testing';
-import { type NotesPort, NotesProvider } from '../notes.port';
-import { notesKey } from '../notes.queries';
+import { withoutStatus, withStatus } from '../../domain/status';
+import { begun, testNote } from '../../domain/testing';
+import type { NotesPort } from '../notes.port';
 import { droppedImages } from '../pending-images';
-import { useNoteActions } from './note-actions';
+import { actionsOver } from './testing';
 
 /** A note just written into the Inbox. */
-const WRITTEN = testNote('n1', { list: 'inbox', text: 'buy bulbs' });
+const WRITTEN = testNote('n1', { text: 'buy bulbs' });
 
-/** The same note where it went: another book gives it another id. */
-const THERE: Note = { ...WRITTEN, id: 'n9', list: 'general' };
+const SHOP: MoveBook = { book: 'shop', name: 'shop', folder: null };
 
-const TO_SHOP: Move = { to: 'shop', list: { kind: 'open' }, name: 'shop', listName: 'General' };
-
-const INTO_INBOX = { kind: 'list', id: 'inbox' } as const;
+/** When the backend begins a status given. */
+const NOW = 9;
 
 /** The Inbox's actions over a backend that takes them all, and the toasts shown. */
 function inboxActions(note = WRITTEN) {
+    let { statuses } = note;
     const port = {
-        moveNote: vi.fn(async () => ({ to: 'shop', note: THERE })),
+        moveNote: vi.fn(async () => ({ to: 'shop', note: WRITTEN })),
         unmoveNote: vi.fn(async () => WRITTEN),
         deleteNote: vi.fn(async () => undefined),
-        removeImage: vi.fn(async () => ({ ...note, images: [] })),
-        setNoteText: vi.fn(async (_book: string, _id: string, text: string) => ({
+        removeImage: vi.fn(async () => note),
+        setNoteText: vi.fn(async (_book: string, _part: NotePart, text: string) => ({
             ...note,
-            images: [],
             text,
         })),
+        restoreImage: vi.fn(async () => note),
         restoreNote: vi.fn(async (_book: string, restored: Note) => restored),
-        addList: vi.fn(async (_book: string, name: string) => ({ id: 'later', name })),
-        addNote: vi.fn(async (_book: string, list: string, text: string) => ({
-            ...note,
-            id: 'n2',
-            list,
-            text,
-        })),
-        setNoteStatus: vi.fn(
-            async (_book: string, id: string, status: NoteStatus, since: number | null) => ({
-                ...note,
-                id,
-                status,
-                since: since ?? 9,
-            }),
+        addNote: vi.fn(async (_book: string, text: string, status: NoteStatus) =>
+            testNote('n2', { text, statuses: begun(status) }),
         ),
+        setNoteStatus: vi.fn(async (_book: string, id: string, status: NoteStatus) => {
+            statuses = withStatus(statuses, status, NOW);
+            return { ...note, id, statuses };
+        }),
+        undoNoteStatus: vi.fn(async (_book: string, id: string, since: number) => {
+            statuses = withoutStatus(statuses, since);
+            return { ...note, id, statuses };
+        }),
     };
-    const toasts: ToastRequest[] = [];
-    const client = new QueryClient();
-    client.setQueryData(notesKey(INBOX_BOOK), {
-        lists: [{ id: 'inbox', name: 'Inbox' }],
-        notes: [note],
-        openList: 'inbox',
-    });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>
-            <ToastsProvider value={(toast) => toasts.push(toast)}>
-                <NotesProvider value={port as unknown as NotesPort}>{children}</NotesProvider>
-            </ToastsProvider>
-        </QueryClientProvider>
-    );
-    const { result } = renderHook(() => useNoteActions(INBOX_BOOK), { wrapper });
-    const shown = () => client.getQueryData<ProjectNotes>(notesKey(INBOX_BOOK))?.notes ?? [];
-    return { actions: () => result.current, port, toasts, shown };
+    const over = actionsOver(INBOX_BOOK, [note], port as unknown as NotesPort);
+    return { ...over, port };
 }
 
 describe('a note moved', () => {
-    it('just written, for there: its toast names the list, Undo puts it back into the Inbox', async () => {
+    it('just written, for there: Undo puts it back into the Inbox', async () => {
         const { actions, port, toasts } = inboxActions();
-        await actions().moveNote(WRITTEN, TO_SHOP, { added: true });
-        expect(toasts.map((toast) => toast.title)).toEqual(['Added to shop, General']);
+        await actions().moveNote(WRITTEN, SHOP, { added: true });
+        expect(toasts.map((toast) => toast.title)).toEqual(['Added to shop']);
         toasts[0].action?.run();
         await vi.waitFor(() =>
             expect(port.unmoveNote).toHaveBeenCalledWith('shop', WRITTEN, INBOX_BOOK),
@@ -89,61 +66,73 @@ describe('a note moved', () => {
         expect(port.deleteNote).not.toHaveBeenCalled();
     });
 
-    it('by Move: its toast names where, and no list', async () => {
-        const { actions, toasts } = inboxActions();
-        await actions().moveNote(WRITTEN, { ...TO_SHOP, listName: null });
+    it('by Move, leaves at once and its toast says where', async () => {
+        const { actions, toasts, shown } = inboxActions();
+        const moved = actions().moveNote(WRITTEN, SHOP);
+        expect(shown()).toEqual([]);
+        await moved;
         expect(toasts.map((toast) => toast.title)).toEqual(['Moved to shop']);
     });
 });
 
 describe('an image taken out of a note', () => {
-    it('comes back with Undo, and what was written since stays', async () => {
-        const image: NoteImage = {
-            id: 'i1',
+    it('goes back with Undo where it was, what was written since on screen with it', async () => {
+        const image = (id: string): NoteImage => ({
+            id,
             kind: 'png',
             width: 1,
             height: 1,
             bytes: 1,
             marked: null,
-        };
-        const note = { ...WRITTEN, images: [image] };
-        const { actions, port, toasts } = inboxActions(note);
-        await actions().removeImage(note, image);
-        await actions().setText(note.id, 'buy bulbs, four');
+        });
+        const [first, second] = ['i1', 'i2'].map(image);
+        const note = { ...WRITTEN, images: [first, second] };
+        const part = ownPart(note.id);
+        const { actions, port, toasts, shown } = inboxActions(note);
+        port.removeImage.mockResolvedValue({ ...note, images: [first] });
+        port.setNoteText.mockResolvedValue({ ...note, images: [first], text: 'four' });
+        port.restoreImage.mockResolvedValue({ ...note, text: 'four' });
+        const removed = actions().removeImage(part, second);
+        expect(shown()[0].images).toEqual([first]);
+        await removed;
+        await actions().setText(part, 'four');
         toasts[0].action?.run();
+        // before the backend answers
+        expect(shown()).toEqual([{ ...note, text: 'four' }]);
         await vi.waitFor(() =>
-            expect(port.restoreNote).toHaveBeenCalledWith(INBOX_BOOK, {
-                ...note,
-                text: 'buy bulbs, four',
-            }),
+            expect(port.restoreImage).toHaveBeenCalledWith(INBOX_BOOK, part, second, 1),
         );
     });
 });
 
 describe('a note given a status', () => {
-    it('says so with Undo, which gives back its status and when it began', async () => {
-        const started: Note = { ...WRITTEN, status: 'in_progress', since: 5 };
+    const started: Note = { ...WRITTEN, statuses: begun('in_progress', 5) };
+
+    it('done, says so with Undo, which takes it off the record as the backend began it', async () => {
         const { actions, port, toasts, shown } = inboxActions(started);
         await actions().setStatus(started, 'done');
         expect(toasts.map((toast) => toast.title)).toEqual(['Done']);
-        expect(shown()).toEqual([{ ...started, status: 'done', since: 9 }]);
+        const done = [...started.statuses, { status: 'done', since: NOW }];
+        expect(shown()).toEqual([{ ...started, statuses: done }]);
         toasts[0].action?.run();
-        await vi.waitFor(() => expect(port.setNoteStatus).toHaveBeenCalledTimes(2));
-        expect(port.setNoteStatus).toHaveBeenLastCalledWith(INBOX_BOOK, 'n1', 'in_progress', 5);
-        expect(shown()).toEqual([started]);
+        await vi.waitFor(() =>
+            expect(port.undoNoteStatus).toHaveBeenCalledWith(INBOX_BOOK, 'n1', NOW),
+        );
+        await vi.waitFor(() => expect(shown()).toEqual([started]));
         expect(toasts).toHaveLength(1);
     });
 
-    it('opened again, is to do from now, and nothing is said', async () => {
-        const done: Note = { ...WRITTEN, status: 'done', since: 5 };
-        const { actions, toasts, shown } = inboxActions(done);
-        await actions().setStatus(done, 'todo');
-        expect(shown()).toEqual([{ ...done, status: 'todo', since: 9 }]);
-        expect(toasts).toEqual([]);
+    it('done and then opened again, keeps it all in its record: Undo comes too late', async () => {
+        const { actions, toasts, shown } = inboxActions(started);
+        await actions().setStatus(started, 'done');
+        await actions().setStatus(shown()[0], 'todo');
+        const { statuses } = shown()[0];
+        expect(statuses.map(({ status }) => status)).toEqual(['in_progress', 'done', 'todo']);
+        // nothing is said of it
+        expect(toasts).toHaveLength(1);
     });
 
     it('keeps when its status began if it is given the same again', async () => {
-        const started: Note = { ...WRITTEN, status: 'in_progress', since: 5 };
         const { actions, port, shown } = inboxActions(started);
         await actions().setStatus(started, 'in_progress');
         expect(port.setNoteStatus).not.toHaveBeenCalled();
@@ -164,8 +153,7 @@ describe('a note deleted or just added', () => {
 
     it('just added, is taken away by Undo for good', async () => {
         const { actions, port, toasts, shown } = inboxActions();
-        const place = { to: INBOX_BOOK, list: { kind: 'open' }, name: 'Inbox', listName: null };
-        actions().toldAdded(WRITTEN, place as Move);
+        actions().toldAdded(WRITTEN, { book: INBOX_BOOK, name: 'Inbox', folder: null });
         toasts[0].action?.run();
         await vi.waitFor(() => expect(port.deleteNote).toHaveBeenCalledWith(INBOX_BOOK, 'n1'));
         expect(shown()).toEqual([]);
@@ -174,28 +162,6 @@ describe('a note deleted or just added', () => {
 });
 
 describe('a note added', () => {
-    it('to a list made for it, takes its status before its images', async () => {
-        const { actions, port, shown } = inboxActions();
-        const add = vi.fn(async () => ({ ...WRITTEN, id: 'n2', status: 'question' as const }));
-        const { note, left } = await actions().addNote({
-            list: { kind: 'new', name: 'Later' },
-            text: 'bulbs',
-            status: 'question',
-            images: [droppedImages({ names: ['a.png'], add })],
-        });
-        expect(port.addList).toHaveBeenCalledWith(INBOX_BOOK, 'Later');
-        expect(port.addNote).toHaveBeenCalledWith(INBOX_BOOK, 'later', 'bulbs');
-        expect(port.setNoteStatus).toHaveBeenCalledWith(INBOX_BOOK, 'n2', 'question', null);
-        expect(port.setNoteStatus).toHaveBeenCalledBefore(add);
-        expect([note?.id, left]).toEqual(['n2', []]);
-        expect(shown().map(({ id, status }) => [id, status])).toEqual([
-            ['n1', 'todo'],
-            ['n2', 'question'],
-        ]);
-    });
-});
-
-describe('a note added with images', () => {
     /** Images waiting, and what they were added to; `fails` refuses them. */
     const pending = (name: string, asked: ImageTarget[], fails = false) =>
         droppedImages({
@@ -203,22 +169,23 @@ describe('a note added with images', () => {
             add: async (_book, target) => {
                 asked.push(target);
                 if (fails) throw new Error('not an image');
-                return { ...WRITTEN, id: target.kind === 'note' ? target.id : 'n3' };
+                return { ...WRITTEN, id: target.kind === 'part' ? target.part.note : 'n3' };
             },
         });
 
-    it('goes in with its text, then each image; one refused stays, with those after it', async () => {
-        const { actions, toasts } = inboxActions();
+    it('goes in with its text and status, then each image; one refused stays, with those after it', async () => {
+        const { actions, port, toasts } = inboxActions();
         const asked: ImageTarget[] = [];
         const refused = pending('b.pdf', asked, true);
         const after = pending('c.png', asked);
         const images = [pending('a.png', asked), refused, after];
-        const into = { list: INTO_INBOX, status: 'todo' } as const;
-        const { note, left } = await actions().addNote({ ...into, text: 'bulbs', images });
+        const written = { text: 'bulbs', status: 'question', images } as const;
+        const { note, left } = await actions().addNote(written);
+        expect(port.addNote).toHaveBeenCalledWith(INBOX_BOOK, 'bulbs', 'question', []);
         expect([note?.id, left]).toEqual(['n2', [refused, after]]);
         expect(asked).toEqual([
-            { kind: 'note', id: 'n2' },
-            { kind: 'note', id: 'n2' },
+            { kind: 'part', part: ownPart('n2') },
+            { kind: 'part', part: ownPart('n2') },
         ]);
         expect(toasts).toHaveLength(1);
     });
@@ -227,12 +194,15 @@ describe('a note added with images', () => {
         const { actions, port } = inboxActions();
         const asked: ImageTarget[] = [];
         const images = [pending('a.png', asked), pending('b.png', asked)];
-        const into = { list: INTO_INBOX, status: 'todo' } as const;
-        const { note, left } = await actions().addNote({ ...into, text: ' ', images });
+        const { note, left } = await actions().addNote({
+            text: ' ',
+            status: 'in_progress',
+            images,
+        });
         expect([note?.id, left]).toEqual(['n3', []]);
         expect(asked).toEqual([
-            { kind: 'new', list: 'inbox' },
-            { kind: 'note', id: 'n3' },
+            { kind: 'new', status: 'in_progress' },
+            { kind: 'part', part: ownPart('n3') },
         ]);
         expect(port.addNote).not.toHaveBeenCalled();
     });

@@ -57,7 +57,7 @@
     .dialog-foot {
         @apply flex gap-3.5 border-t border-ui-border px-4 py-2.5 text-[11.5px] text-ui-text-muted;
     }
-    /* a menu's popup and its items (Base UI's Menu) */
+    /* a menu's popup, its items and what separates them (Base UI's Menu) */
     .menu-popup {
         @apply min-w-44 rounded-[10px] border border-ui-border-hover bg-ui-surface p-1 shadow-[0_12px_32px_var(--ui-shadow-soft)] outline-none;
     }
@@ -66,6 +66,9 @@
     }
     .menu-item.danger {
         @apply text-ui-danger;
+    }
+    .menu-separator {
+        @apply mx-1.5 my-1 h-px bg-ui-border;
     }
 
     /* Where a wrapped line of code goes on to its next row (`soft-wrap.ts`), at its indentation:
@@ -143,8 +146,8 @@
         }
     }
 
-    /* A note brought into view: a ring that fades, for as long as `FLASH_MS` says
-       (`use-revealed-note.ts`). */
+    /* A note brought into view, or a sub-task's row: a ring that fades, for as long as `FLASH_MS`
+       says (`use-revealed-note.ts`). */
     .note-flash {
         animation: note-flash 1200ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
@@ -156,7 +159,8 @@
     @media (prefers-reduced-motion: reduce) {
         .note-flash {
             animation: none;
-            border-color: var(--ui-accent);
+            outline: 1px solid var(--ui-accent);
+            outline-offset: -1px;
         }
     }
 }

@@ -1,12 +1,13 @@
 //! Wire contracts shared with the frontend (`src/modules/notes/domain/notes.types.ts`), and the
 //! forms notes are stored in.
 //!
-//! A stored form is known by its structure alone, `Note` and `NoteList` with what they hold
-//! included: a field it does not know, or one missing, refuses the file, so no write loses what
-//! another build put there. Serde reads a missing `Option` as `None`: `Option::deserialize` asks
-//! for the field.
+//! A stored form is known by its structure alone, `Note` with what it holds included: a field it
+//! does not know, or one missing, refuses the file, so no write loses what another build put
+//! there. Serde reads a missing `Option` as `None`: `Option::deserialize` asks for the field.
 
 use serde::{Deserialize, Serialize};
+
+use super::status::Statuses;
 
 /// The Inbox's book on the wire. No project id is it: ids are 16 hex digits.
 pub const INBOX_BOOK: &str = "inbox";
@@ -15,7 +16,7 @@ pub const INBOX_BOOK: &str = "inbox";
 /// id, made a `Book` where the projects are known. Two books are the same when their keys are.
 #[derive(Clone, Debug)]
 pub enum Book {
-    /// Where notes of no project wait to be sorted: one list, never shown, and no statuses.
+    /// Where notes of no project wait to be sorted, all of them to do.
     Inbox,
     /// A project's, by its id; its name names the folder made for them.
     Project { id: String, name: String },
@@ -30,28 +31,13 @@ impl Book {
         }
     }
 
-    /// Whether its notes have a status: one moved to the Inbox loses its own.
+    /// Whether its notes have a status: one moved to the Inbox is to do.
     pub fn has_statuses(&self) -> bool {
         !matches!(self, Self::Inbox)
     }
 }
 
-/// The list of its book a moved note goes to.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "kind")]
-pub enum ListTarget {
-    /// The list the book opens on; the Inbox's only one.
-    Open,
-    List {
-        id: String,
-    },
-    /// A list made for it, last.
-    New {
-        name: String,
-    },
-}
-
-/// Where a note goes in a list; an agent writes `top`, `bottom` or the id of the note to follow.
+/// Where a note goes on its board; an agent writes `top`, `bottom` or the id of the note to follow.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Place {
@@ -59,6 +45,13 @@ pub enum Place {
     Bottom,
     #[serde(untagged)]
     After(String),
+}
+
+impl Place {
+    /// Right after a note, or on top without one.
+    pub(super) fn right_after(note: Option<&str>) -> Self {
+        note.map_or(Self::Top, |note| Self::After(note.into()))
+    }
 }
 
 /// The formats a note takes: those every webview shows.
@@ -194,12 +187,32 @@ pub struct MarkPoint {
     pub y: u32,
 }
 
-/// The note images go to, as the frontend names it: one there, or a new one on top of a list.
+/// Whose text and images a change is about: a note's own, or those of one of its sub-tasks.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NotePart {
+    pub note: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub subtask: Option<String>,
+}
+
+impl NotePart {
+    /// A note's own text and images.
+    pub fn own(note: &str) -> Self {
+        Self {
+            note: note.into(),
+            subtask: None,
+        }
+    }
+}
+
+/// Where images go, as the frontend names it: a part of a note there, or a new note on top of the
+/// book's, begun with a status.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum ImageTarget {
-    Note { id: String },
-    New { list: String },
+    Part { part: NotePart },
+    New { status: NoteStatus },
 }
 
 /// How far a note's work is, spelled alike for the page, the files and the agents. One waiting for
@@ -217,44 +230,71 @@ pub enum NoteStatus {
     Done,
 }
 
-/// One note: a card of plain text in a list of a book, and its images below the text.
+/// A status a note took, and when it began.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusEntry {
+    pub status: NoteStatus,
+    /// In milliseconds since the Unix epoch, as every time here.
+    pub since: u64,
+}
+
+/// One note: a card of plain text on the board of its book, its images below the text, then its
+/// sub-tasks.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Note {
     pub id: String,
-    /// The list it is in.
-    pub list: String,
-    /// Its place among the notes of its list, kept whatever its status: lowest on top, where what
+    /// Its place among the notes of its book, kept whatever its status: lowest on top, where what
     /// matters most is. Only the order means anything: a note moved between two others takes a
     /// value between theirs.
     pub position: f64,
     pub text: String,
-    /// When its text or its images last changed, in milliseconds since the Unix epoch, as every
-    /// time here.
+    /// When its text, its images or its sub-tasks last changed.
     pub edited: u64,
-    pub status: NoteStatus,
-    /// When its status began.
-    pub since: u64,
+    pub statuses: Statuses,
+    /// In the order they came in.
+    pub images: Vec<NoteImage>,
+    /// In the user's order.
+    pub subtasks: Vec<Subtask>,
+}
+
+/// How far a sub-task is: what waits for the user is its note's to say.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SubtaskStatus {
+    #[default]
+    Todo,
+    InProgress,
+    Done,
+}
+
+/// A part of a note's work: a card inside it, with no sub-tasks of its own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Subtask {
+    /// From the one space of the notes' ids: either becomes the other and keeps it.
+    pub id: String,
+    pub text: String,
+    pub status: SubtaskStatus,
     /// In the order they came in.
     pub images: Vec<NoteImage>,
 }
 
-/// A list of notes, by topic.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// A sub-task to add: with its note, or to one there.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct NoteList {
-    pub id: String,
-    pub name: String,
+pub struct NewSubtask {
+    pub text: String,
+    pub status: SubtaskStatus,
 }
 
-/// Every note of a book, its lists in the user's order (at least one), and the list open.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectNotes {
-    pub lists: Vec<NoteList>,
-    /// In no particular order: `list_order` sorts a list's.
-    pub notes: Vec<Note>,
-    pub open_list: String,
+impl Note {
+    /// Every image it has: its own, then its sub-tasks', in their order.
+    pub fn every_image(&self) -> impl Iterator<Item = &NoteImage> {
+        let theirs = self.subtasks.iter().flat_map(|s| &s.images);
+        self.images.iter().chain(theirs)
+    }
 }
 
 /// How many notes a book has: the open ones on a project's row, all of them before its removal.
@@ -265,16 +305,6 @@ pub struct NotesCount {
     pub done: u32,
 }
 
-/// A list deleted with its notes, handed back to bring them all back (undo).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DeletedList {
-    pub list: NoteList,
-    /// Where it was among the lists.
-    pub index: u32,
-    pub notes: Vec<Note>,
-}
-
 /// A note moved, as it is now, and the book it went to.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -283,40 +313,11 @@ pub struct MovedNote {
     pub note: Note,
 }
 
-/// A list moved to another project, handed back to undo it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MovedList {
-    /// The books, on the wire.
-    pub from: String,
-    pub to: String,
-    /// The list as it left `from`, brought back there as a deleted list is.
-    pub left: DeletedList,
-    /// The list of `to` that took its notes.
-    pub into: String,
-    /// Whether `into` was there before, a list of the same name: undo leaves it.
-    pub joined: bool,
-}
-
 /// `project.json`: which project a folder of notes belongs to. Written once, with its folder, it
 /// loses nothing: a field it does not know is ignored.
 #[derive(Serialize, Deserialize)]
 pub(super) struct StoredProject {
     pub(super) id: String,
-}
-
-/// `lists.json`: the lists, in the user's order.
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct StoredLists {
-    pub(super) lists: Vec<NoteList>,
-}
-
-/// `state.json`: what the panel showed last, kept on this machine only.
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct StoredState {
-    pub(super) open_list: String,
 }
 
 #[cfg(test)]
@@ -334,41 +335,37 @@ mod tests {
     fn note() -> Note {
         Note {
             id: "0123456789abcdef".into(),
-            list: "fedcba9876543210".into(),
             position: -1.5,
             text: "Try the rail".into(),
             edited: 2,
-            status: NoteStatus::Todo,
-            since: 1,
+            statuses: Statuses::begun(NoteStatus::InProgress, 1),
             images: Vec::new(),
+            subtasks: vec![Subtask {
+                id: "00112233445566ff".into(),
+                text: "On Linux".into(),
+                status: SubtaskStatus::Done,
+                images: Vec::new(),
+            }],
         }
     }
 
     #[test]
-    fn project_notes_serialize_with_the_frontend_field_names() {
-        let notes = ProjectNotes {
-            lists: vec![NoteList {
-                id: "fedcba9876543210".into(),
-                name: "General".into(),
-            }],
-            notes: vec![note()],
-            open_list: "fedcba9876543210".into(),
-        };
+    fn a_note_serializes_with_the_frontend_field_names() {
         assert_eq!(
-            serde_json::to_value(&notes).unwrap(),
+            serde_json::to_value(note()).unwrap(),
             serde_json::json!({
-                "lists": [{ "id": "fedcba9876543210", "name": "General" }],
-                "notes": [{
-                    "id": "0123456789abcdef",
-                    "list": "fedcba9876543210",
-                    "position": -1.5,
-                    "text": "Try the rail",
-                    "edited": 2,
-                    "status": "todo",
-                    "since": 1,
+                "id": "0123456789abcdef",
+                "position": -1.5,
+                "text": "Try the rail",
+                "edited": 2,
+                "statuses": [{ "status": "in_progress", "since": 1 }],
+                "images": [],
+                "subtasks": [{
+                    "id": "00112233445566ff",
+                    "text": "On Linux",
+                    "status": "done",
                     "images": []
-                }],
-                "openList": "fedcba9876543210"
+                }]
             })
         );
     }
@@ -379,6 +376,28 @@ mod tests {
         assert_eq!(
             serde_json::to_value([Todo, InProgress, Question, ToConfirm, Done]).unwrap(),
             serde_json::json!(["todo", "in_progress", "question", "to_confirm", "done"])
+        );
+        let own = [
+            SubtaskStatus::Todo,
+            SubtaskStatus::InProgress,
+            SubtaskStatus::Done,
+        ];
+        assert_eq!(
+            serde_json::to_value(own).unwrap(),
+            serde_json::json!(["todo", "in_progress", "done"])
+        );
+    }
+
+    #[test]
+    fn a_sub_task_to_add_reads_as_the_frontend_sends_it() {
+        let sent = serde_json::json!({ "text": "On Linux", "status": "in_progress" });
+        read_whole_or_refused::<NewSubtask>(&sent);
+        assert_eq!(
+            serde_json::from_value::<NewSubtask>(sent).unwrap(),
+            NewSubtask {
+                text: "On Linux".into(),
+                status: SubtaskStatus::InProgress,
+            }
         );
     }
 
@@ -401,14 +420,12 @@ mod tests {
 
     #[test]
     fn what_a_stored_file_holds_is_read_whole_or_refused() {
-        let note = serde_json::json!({
+        let mut note = serde_json::json!({
             "id": "0123456789abcdef",
-            "list": "fedcba9876543210",
             "position": 0.5,
             "text": "Look",
             "edited": 2,
-            "status": "question",
-            "since": 1,
+            "statuses": [{ "status": "todo", "since": 1 }, { "status": "question", "since": 2 }],
             "images": [{
                 "id": "1111111111111111",
                 "kind": "png",
@@ -419,6 +436,12 @@ mod tests {
                     "source": { "id": "00112233445566ff", "kind": "jpeg", "bytes": 70 },
                     "marks": [{ "x": 1, "y": 2, "text": "A", "tail": { "x": 3, "y": 4 } }]
                 }
+            }],
+            "subtasks": [{
+                "id": "2222222222222222",
+                "text": "One place",
+                "status": "in_progress",
+                "images": []
             }]
         });
         let image = &note["images"][0];
@@ -430,103 +453,58 @@ mod tests {
         read_whole_or_refused::<SourceImage>(&marked["source"]);
         read_whole_or_refused::<Mark>(mark);
         read_whole_or_refused::<MarkPoint>(&mark["tail"]);
+        read_whole_or_refused::<StatusEntry>(&note["statuses"][0]);
+        read_whole_or_refused::<Subtask>(&note["subtasks"][0]);
 
-        let list = serde_json::json!({ "id": "fedcba9876543210", "name": "Release" });
-        read_whole_or_refused::<NoteList>(&list);
-        read_whole_or_refused::<StoredLists>(&serde_json::json!({ "lists": [list] }));
-        let state = serde_json::json!({ "openList": "fedcba9876543210" });
-        read_whole_or_refused::<StoredState>(&state);
-    }
-
-    #[test]
-    fn a_deleted_list_goes_and_comes_back_in_the_same_form() {
-        let deleted = DeletedList {
-            list: NoteList {
-                id: "fedcba9876543210".into(),
-                name: "Release".into(),
-            },
-            index: 2,
-            notes: vec![Note {
-                status: NoteStatus::Done,
-                since: 3,
-                ..note()
-            }],
-        };
-        let json = serde_json::to_value(&deleted).unwrap();
-        assert_eq!(json["index"], 2);
-        assert_eq!(json["notes"][0]["since"], 3);
-        assert_eq!(
-            serde_json::from_value::<DeletedList>(json).unwrap(),
-            deleted
-        );
-    }
-
-    #[test]
-    fn list_targets_read_as_the_frontend_sends_them() {
-        let list = |json| serde_json::from_value::<ListTarget>(json).unwrap();
-        assert_eq!(
-            list(serde_json::json!({ "kind": "open" })),
-            ListTarget::Open
-        );
-        assert_eq!(
-            list(serde_json::json!({ "kind": "list", "id": "fedcba9876543210" })),
-            ListTarget::List {
-                id: "fedcba9876543210".into()
-            }
-        );
-        assert_eq!(
-            list(serde_json::json!({ "kind": "new", "name": "Spesa" })),
-            ListTarget::New {
-                name: "Spesa".into()
-            }
-        );
+        // a note has a status, a sub-task one of its own three
+        note["statuses"] = serde_json::json!([]);
+        assert!(serde_json::from_value::<Note>(note.clone()).is_err());
+        note["statuses"] = serde_json::json!([{ "status": "todo", "since": 1 }]);
+        note["subtasks"][0]["status"] = "question".into();
+        assert!(serde_json::from_value::<Note>(note).is_err());
     }
 
     #[test]
     fn an_image_target_reads_as_the_frontend_sends_it() {
         let target = |json| serde_json::from_value::<ImageTarget>(json).unwrap();
         assert_eq!(
-            target(serde_json::json!({ "kind": "note", "id": "0123456789abcdef" })),
-            ImageTarget::Note {
-                id: "0123456789abcdef".into()
+            target(serde_json::json!({
+                "kind": "part",
+                "part": { "note": "0123456789abcdef", "subtask": null }
+            })),
+            ImageTarget::Part {
+                part: NotePart::own("0123456789abcdef")
             }
         );
         assert_eq!(
-            target(serde_json::json!({ "kind": "new", "list": "fedcba9876543210" })),
+            target(serde_json::json!({
+                "kind": "part",
+                "part": { "note": "0123456789abcdef", "subtask": "00112233445566ff" }
+            })),
+            ImageTarget::Part {
+                part: NotePart {
+                    note: "0123456789abcdef".into(),
+                    subtask: Some("00112233445566ff".into()),
+                }
+            }
+        );
+        assert_eq!(
+            target(serde_json::json!({ "kind": "new", "status": "in_progress" })),
             ImageTarget::New {
-                list: "fedcba9876543210".into()
+                status: NoteStatus::InProgress
             }
         );
     }
 
     #[test]
-    fn a_move_tells_where_it_went_and_comes_back_to_be_undone() {
-        assert_eq!(
-            serde_json::to_value(MovedNote {
-                to: INBOX_BOOK.into(),
-                note: note()
-            })
-            .unwrap()["to"],
-            "inbox"
-        );
-        let moved = MovedList {
-            from: "0123456789abcdef".into(),
-            to: "00112233445566ff".into(),
-            left: DeletedList {
-                list: NoteList {
-                    id: "fedcba9876543210".into(),
-                    name: "Release".into(),
-                },
-                index: 1,
-                notes: vec![note()],
-            },
-            into: "1111111111111111".into(),
-            joined: false,
+    fn a_move_tells_where_it_went() {
+        let moved = MovedNote {
+            to: INBOX_BOOK.into(),
+            note: note(),
         };
-        let json = serde_json::to_value(&moved).unwrap();
-        assert_eq!(json["left"]["index"], 1);
-        assert_eq!(json["joined"], false);
-        assert_eq!(serde_json::from_value::<MovedList>(json).unwrap(), moved);
+        let json = serde_json::to_value(moved).unwrap();
+        assert_eq!(json["to"], "inbox");
+        assert_eq!(json["note"], serde_json::to_value(note()).unwrap());
     }
 
     #[test]

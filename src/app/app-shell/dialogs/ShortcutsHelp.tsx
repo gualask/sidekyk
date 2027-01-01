@@ -62,7 +62,7 @@ const SECTIONS: Section[] = [
         ],
     },
     {
-        title: 'panel.notes',
+        title: 'common.notes',
         shortcuts: [
             { label: 'common.newTodo', keys: ['Mod+KeyN'] },
             { label: 'shortcuts.wrapNote', keys: ['Alt+KeyZ'] },

@@ -1,4 +1,4 @@
-import type { CaptureEvent, Note, NotesPort } from '@/modules/notes';
+import { type CaptureEvent, contentOf, type Note, type NotesPort, ownPart } from '@/modules/notes';
 import { failure } from './failure';
 import { REPOSITORY_IMAGES } from './fixture-files';
 import { newId } from './new-id';
@@ -22,10 +22,7 @@ export type FixtureCapturePort = Pick<
  * crops are the hero image's bytes; writing one goes through the notes' own commands.
  */
 export function fixtureCapture(
-    notes: Pick<NotesPort, 'addImage' | 'markImage' | 'setNoteText'> & {
-        /** A note of a book, as it is. */
-        note: (book: string, id: string) => Note;
-    },
+    notes: Pick<NotesPort, 'addImage' | 'markImage' | 'setNoteText'>,
     onTaken: (width: number, height: number) => void,
 ): FixtureCapturePort {
     const crops = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -58,25 +55,27 @@ export function fixtureCapture(
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
-        // as the backend's `write_capture`, step by step: the note with its first crop, the
-        // others after it, the marks, the text
+        // as the backend's `write_capture`, step by step: each crop, a new note made by the first,
+        // its marks or those of an image there, then the text
         writeCapture: async ({ book, target, text, images }) => {
-            let found = target.kind === 'note' ? notes.note(book, target.id) : null;
+            let part = target.kind === 'part' ? target.part : null;
+            let note: Note | undefined;
             for (const image of images) {
-                const before = found?.images.length ?? 0;
+                let id = image.kind === 'image' ? image.id : undefined;
                 if (image.kind === 'crop') {
-                    const into = found ? ({ kind: 'note', id: found.id } as const) : target;
-                    found = await notes.addImage(book, into, cropOf(image.crop));
+                    const into = part ? ({ kind: 'part', part } as const) : target;
+                    note = await notes.addImage(book, into, cropOf(image.crop));
+                    part ??= ownPart(note.id);
+                    id = contentOf([note], part)?.images.at(-1)?.id;
                 }
-                const id = image.kind === 'crop' ? found?.images[before]?.id : image.id;
-                if (found && id && (image.marks.length > 0 || image.kind === 'image')) {
-                    found = await notes.markImage(book, found.id, id, image.marks, image.drawn);
+                if (part && id && (image.marks.length > 0 || image.kind === 'image')) {
+                    note = await notes.markImage(book, part, id, image.marks, image.drawn);
                 }
             }
-            if (!found) throw failure('unknown');
-            if (text !== null) found = await notes.setNoteText(book, found.id, text);
+            if (part && text !== null) note = await notes.setNoteText(book, part, text);
+            if (!note) throw failure('unknown');
             for (const image of images) if (image.kind === 'crop') crops.delete(image.crop);
-            return found;
+            return note;
         },
         dropCrops: async (dropped) => {
             for (const crop of dropped) crops.delete(crop);

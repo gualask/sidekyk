@@ -26,13 +26,14 @@ type Reader = 'pointer' | 'focus';
  * The card leaves its column, whose edges would cut it, and its place there stays. Whether it is cut
  * is measured only then: nothing at rest, nor for a pointer passing by.
  *
- * It closes as its reader leaves it, but for its menu; with `Esc`, which then does nothing else; as
- * what it is in scrolls, by the wheel over it too when its own text has no more to show; as another
- * opens, whose `closeWhole` is the same.
+ * It closes as its reader leaves it, but for its menus; with `Esc`, which then does nothing else;
+ * as what it is in scrolls, by the wheel over it too when it has no more to show; as another opens,
+ * whose `closeWhole` is the same.
  */
 export function useWholeCard(closeWhole: RefObject<(() => void) | null>) {
     const place = useRef<HTMLDivElement>(null);
-    const text = useRef<HTMLDivElement>(null);
+    const body = useRef<HTMLDivElement>(null);
+    const text = useRef<HTMLButtonElement>(null);
     const [whole, setWhole] = useState<{ box: WholeBox; reader: Reader } | null>(null);
     const pointer = usePointerRest(() => open('pointer'));
     const close = () => {
@@ -69,11 +70,16 @@ export function useWholeCard(closeWhole: RefObject<(() => void) | null>) {
             },
             onWheel: () => {
                 const scrolls =
-                    text.current && text.current.scrollHeight > text.current.clientHeight;
+                    body.current && body.current.scrollHeight > body.current.clientHeight;
                 if (whole && !scrolls) close();
             },
         },
         cardStyle: whole ? styleOf(whole.box) : undefined,
+        /** The card's text and its sub-tasks take these: what the window cannot hold scrolls. */
+        bodyProps: {
+            ref: body,
+            className: whole ? 'min-h-0 overflow-y-auto overscroll-contain' : undefined,
+        },
         /** The card's text takes these. */
         textProps: {
             ref: text,
@@ -86,7 +92,7 @@ export function useWholeCard(closeWhole: RefObject<(() => void) | null>) {
                 });
             },
         },
-        /** The card's menu closed: its reader may have left it from there. */
+        /** A menu of the card closed: its reader may have left it from there. */
         menuClosed: () => {
             if (!whole) return;
             const there = whole.reader === 'pointer' ? ':hover' : ':focus-within';

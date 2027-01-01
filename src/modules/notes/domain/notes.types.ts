@@ -9,10 +9,6 @@
  */
 export const INBOX_BOOK = 'inbox';
 
-/** The list of its book a note goes to: the one open (the Inbox's only one), one there, or one to make. */
-export type ListTarget =
-    { kind: 'open' } | { kind: 'list'; id: string } | { kind: 'new'; name: string };
-
 /** The formats a note takes: those every webview shows. */
 type ImageKind = 'png' | 'jpeg' | 'gif' | 'webp';
 
@@ -52,13 +48,20 @@ export interface Mark extends MarkPoint {
     tail: MarkPoint | null;
 }
 
-/** The note images go to: one there, or a new one on top of a list. */
-export type ImageTarget = { kind: 'note'; id: string } | { kind: 'new'; list: string };
+/** Whose text and images: a note's own (no `subtask`), or those of one of its sub-tasks. */
+export interface NotePart {
+    note: string;
+    subtask: string | null;
+}
+
+/** Where images go: a part of a note there, or a new note on top of its book, with its status. */
+export type ImageTarget = { kind: 'part'; part: NotePart } | { kind: 'new'; status: NoteStatus };
 
 /**
- * Where a capture goes, as the entry that started it says (the backend's `CaptureInto`): the place
- * last chosen for a capture (the global shortcut, the tray, the capture window's +), or a list or a
- * note of a book (a Notes field, a note's "Add capture").
+ * Where a capture goes, as the entry that started it says (the backend's `CaptureInto`): the book
+ * last chosen for a capture (the global shortcut, the tray, the capture window's +), or a new note of
+ * a book or a part of one there (the button of the Inbox's field or of a box, a card's "Add
+ * capture").
  */
 export type CaptureInto = { kind: 'last' } | { kind: 'into'; book: string; target: ImageTarget };
 
@@ -73,14 +76,14 @@ export type CaptureEvent =
     | { kind: 'failed' };
 
 /**
- * An image of a capture's note, as written: a crop, or one of the note's own marked anew; `drawn`
- * the PNG of `marks` over the image under them, none without marks.
+ * An image of a capture, as written: a crop, or one there already marked anew; `drawn` the PNG of
+ * `marks` over the image under them, none without marks.
  */
 export type CaptureImage =
     | { kind: 'crop'; crop: string; marks: Mark[]; drawn: Uint8Array<ArrayBuffer> | null }
     | { kind: 'image'; id: string; marks: Mark[]; drawn: Uint8Array<ArrayBuffer> | null };
 
-/** A capture's note, written in one step: where, its text (none: unchanged), its images. */
+/** A capture, written in one step: where, its text (none: unchanged), its images. */
 export interface CaptureWrite {
     book: string;
     target: ImageTarget;
@@ -94,68 +97,52 @@ export interface CaptureWrite {
  */
 export type NoteStatus = 'todo' | 'in_progress' | 'question' | 'to_confirm' | 'done';
 
+/** A status a note took, and when it began. */
+export interface StatusEntry {
+    status: NoteStatus;
+    since: number;
+}
+
+/** How far a sub-task's work is: a review is its card's. */
+export type SubtaskStatus = Exclude<NoteStatus, 'question' | 'to_confirm'>;
+
+/** A part of a card: a text and images as a card has, in its card, with a status of its own. */
+export interface Subtask {
+    id: string;
+    text: string;
+    status: SubtaskStatus;
+    images: NoteImage[];
+}
+
+/** A sub-task to add: with its note, or to one there. */
+export type NewSubtask = Pick<Subtask, 'text' | 'status'>;
+
 /**
- * One note: a card of plain text in a list of a book, its images below the text. Times are
+ * One note: a card of plain text on a book's one board, its images below the text. Times are
  * milliseconds since the epoch.
  */
 export interface Note {
     id: string;
-    /** The list it is in. */
-    list: string;
     /**
-     * Its place among the notes of its list, kept whatever its status: lowest on top, where what
+     * Its place among the notes of its book, kept whatever its status: lowest on top, where what
      * matters most is. Only the order means anything.
      */
     position: number;
     text: string;
-    /** When its text or its images last changed. */
+    /** When its text, its images or its sub-tasks last changed. */
     edited: number;
-    status: NoteStatus;
-    /** When its status began. */
-    since: number;
+    /** Every status it took, from the one it was made with to the one it has: never none. */
+    statuses: StatusEntry[];
     /** In the order they came in. */
     images: NoteImage[];
-}
-
-/** A list of notes, by topic. */
-export interface NoteList {
-    id: string;
-    name: string;
-}
-
-/** Every note of a book, its lists in the user's order (at least one), and the list open. */
-export interface ProjectNotes {
-    lists: NoteList[];
-    /** In no particular order. */
-    notes: Note[];
-    openList: string;
-}
-
-/** A list deleted with its notes, handed back to bring them all back (undo). */
-export interface DeletedList {
-    list: NoteList;
-    /** Where it was among the lists. */
-    index: number;
-    notes: Note[];
+    /** In the user's order. */
+    subtasks: Subtask[];
 }
 
 /** A note moved, as it is now, and the book it went to. */
 export interface MovedNote {
     to: string;
     note: Note;
-}
-
-/** A list moved to another project, handed back to undo it. */
-export interface MovedList {
-    /** The books. */
-    from: string;
-    to: string;
-    /** The list as it left `from`, brought back there as a deleted list is. */
-    left: DeletedList;
-    /** The list of `to` that took its notes. */
-    into: string;
-    /** Whether `into` was there before, a list of the same name: undo leaves it. */
-    joined: boolean;
 }
 
 /** How many notes a book has: the open ones on a project's row, all of them before its removal. */

@@ -8,7 +8,7 @@ import type { ContentFile, SearchResults } from '../domain/search.types';
 import { usePaletteRows } from './use-palette-list';
 
 const EN = createTranslator('en', 'en');
-const bookOf = () => ({ name: 'shop', inbox: false });
+const bookName = () => 'shop';
 
 /** The palette's rows for a text typed, each search answered once `answer` says so. */
 function paletteRows(contents: boolean, typed: string) {
@@ -22,7 +22,6 @@ function paletteRows(contents: boolean, typed: string) {
                     projects: [],
                     files,
                     moreFiles: 0,
-                    lists: [],
                     notes: [],
                 };
                 names.set(query, () => resolve(found));
@@ -47,7 +46,7 @@ function paletteRows(contents: boolean, typed: string) {
                 filesOf: 'shop',
                 projectId: 'shop',
                 currentFile: null,
-                books: bookOf,
+                bookName,
                 i18n: EN,
             }),
         {

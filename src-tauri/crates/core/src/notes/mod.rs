@@ -1,4 +1,4 @@
-//! Notes: books, lists, images, captures; their export, copy, references and a project removed
+//! Notes: books, images, captures; their export, copy, references and a project removed
 //! or merged with its notes.
 
 pub mod application;

@@ -82,9 +82,7 @@ pub fn given_images(
 
 /// The bytes of one image file a user gave: a regular file, at most `MAX_IMAGE_BYTES`.
 fn given_image(files: &dyn GivenFiles, path: &Path) -> anyhow::Result<Vec<u8>> {
-    let size = files
-        .regular_file_size(path)?
-        .ok_or_else(|| user_facing(UserFacingErrorCode::ImageUnsupported))?;
+    let size = files.regular_file_size(path)?.ok_or_else(unsupported)?;
     if size > MAX_IMAGE_BYTES {
         return Err(too_large());
     }
@@ -446,7 +444,7 @@ pub(super) mod tests {
             Some("00112233445566ff")
         );
         assert_eq!(image_of_file("00112233445566ff.json"), None);
-        assert_eq!(image_of_file("lists.json"), None);
+        assert_eq!(image_of_file("project.json"), None);
         assert_eq!(image_of_file("notes.png"), None);
         assert_eq!(image_of_file("00112233445566ff.png.tmp"), None);
     }

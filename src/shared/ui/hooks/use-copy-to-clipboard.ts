@@ -6,7 +6,7 @@ export type CopyState = { id: string; ok: boolean } | null;
 /** What a copy control says: `idle` until used, then whether it worked. */
 export function copyLabel(copied: CopyState, idle: string, i18n: Translator): string {
     if (!copied) return idle;
-    return i18n.t(copied.ok ? 'copy.done' : 'copy.failed');
+    return i18n.t(copied.ok ? 'copy.done' : 'common.copyFailed');
 }
 
 /**

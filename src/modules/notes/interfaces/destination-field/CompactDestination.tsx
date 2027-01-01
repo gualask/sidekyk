@@ -1,7 +1,6 @@
 import type { RefObject } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { KeyHint } from '@/shared/ui/KeyCaps';
-import { picked } from '../../domain/destination';
 import { DestinationField } from './DestinationField';
 import type { Choice } from './use-choice';
 import type { Destination } from './use-destination';
@@ -35,9 +34,9 @@ export function CompactDestination({
             place="min-w-0 flex-1"
             onFocus={choice.start}
             onBlur={choice.end}
-            onEnter={(row) => {
-                if (row) destination.setState(picked(destination.state, row));
-                else if (destination.state.chip) onWrite();
+            onEnter={(book) => {
+                if (book) destination.setState({ kind: 'chosen', book });
+                else if (destination.chosen) onWrite();
             }}
             onEscape={() => {
                 choice.restore();

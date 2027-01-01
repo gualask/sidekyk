@@ -10,7 +10,7 @@ import { type Size, useRoom } from './use-room';
 
 /**
  * An image fitted (never scaled up) with the marks of `session` over it: a click places the next
- * letter (after those of `taken` too, the note's other images), a drag from a spot places it at
+ * letter (after those of `taken` too, the images beside it), a drag from a spot places it at
  * the release with its tail pointing back; a mark drags, the handle of the one selected moves its
  * tail's tip (dropped on the label, the tail goes); a double click writes its text. `onFieldEnd`
  * when a key closes the text's field, for the focus to go back.

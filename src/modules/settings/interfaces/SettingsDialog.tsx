@@ -34,13 +34,13 @@ const THEMES: { value: Theme; label: MessageKey }[] = [
 ];
 
 const DIFF_VIEWS: { value: DiffView; label: MessageKey }[] = [
-    { value: 'changes', label: 'diffView.changes' },
-    { value: 'file', label: 'diffView.file' },
+    { value: 'changes', label: 'common.viewChanges' },
+    { value: 'file', label: 'common.viewFile' },
 ];
 
 const FILE_VIEWS: { value: FileView; label: MessageKey }[] = [
-    { value: 'preview', label: 'fileView.preview' },
-    { value: 'code', label: 'fileView.code' },
+    { value: 'preview', label: 'common.viewPreview' },
+    { value: 'code', label: 'common.viewCode' },
 ];
 
 const DIFF_SCROLLBARS: { value: DiffScrollbar; label: MessageKey }[] = [
@@ -157,7 +157,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                             onChange={set('fileView')}
                         />
                     </Section>
-                    <Section title={t('panel.notes')}>
+                    <Section title={t('common.notes')}>
                         <ChoiceSetting
                             label={t('settings.lines.label')}
                             description={t('settings.noteLines.description', {

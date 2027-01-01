@@ -1,7 +1,7 @@
 # Languages
 
 The UI in English and Italian: the frontend's text, and what the backend writes for the user
-(tray, dialog titles, an export of notes, a project's first list).
+(tray, dialog titles, an export of notes).
 
 ## Behaviour
 
@@ -19,15 +19,15 @@ The UI in English and Italian: the frontend's text, and what the backend writes 
   listed as a label (a project's folders, the files waiting) are parted by a comma in every language,
   not joined by its `and`: they stay short, and read alike.
 - Text that leaves the app follows the UI's language: the copy marker `(removed in a1b2c3d)`, the
-  export's headings, the first list (`General` / `Generale`, kept once created).
+  export's headings.
 - Not translated: git's and the backend's errors without a code (`unknown`), shown as they come.
 
 ## How it is built
 
 - Frontend (`src/shared/i18n/`): flat catalogs `messages/en.json` and `messages/it.json`, dotted keys
-  by area, `{name}` placeholders; a text several areas show is `common.*`, so an area's keys are
-  its own to change. English is the source: `MessageKey` is `keyof` its catalog, so a key missing in
-  Italian fails `tsc`.
+  by area, `{name}` placeholders; a text that several areas show (a module, `app`, `shared`) is
+  `common.*`, so an area's keys are its own to change. English is the source: `MessageKey` is `keyof`
+  its catalog, so a key missing in Italian fails `tsc`.
 - `useTranslation()` gives a `Translator`: `t(key, values)`, `tp(key, count, values)` (plural by
   `Intl.PluralRules`; a form the catalog lacks takes `other`), `locale`, `formatTag`. Pure
   functions take it as their last argument. `RichText` fills placeholders with elements. Maps from
@@ -37,10 +37,11 @@ The UI in English and Italian: the frontend's text, and what the backend writes 
   first frame is in the stored language.
 - `pnpm i18n:check` (`scripts/check-i18n.mjs`): every catalog has English's keys and placeholders;
   every key is used by the code as a string literal (parsed with Vite's parser, tests and
-  `src/infrastructure/fixtures/` excluded); no key built at runtime.
+  `src/infrastructure/fixtures/` excluded), in one area unless it is `common.*`; no key built at
+  runtime.
 - Backend: `Settings.language` (`None` until the first start stores one); `shared/texts.rs`, one
   `Texts` per language (the struct makes both complete): tray menu, dialog titles, export name
-  and words, the first list's name. Applied at startup and by `set_settings` (`tray::speak`).
+  and words. Applied at startup and by `set_settings` (`tray::speak`).
 
 ## Decisions
 

@@ -1,6 +1,5 @@
 export { type SearchPort, SearchProvider } from './application/search.port';
 export { useFileSearch, useNameRanking } from './application/search.queries';
-export type { PaletteBook } from './domain/palette-items';
 export { type PaletteMode, paletteModeForKey } from './domain/palette-modes';
 export type {
     ContentEnd,

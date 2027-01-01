@@ -6,7 +6,7 @@ export function CaptureButton({
     className = '',
     onCapture,
 }: {
-    /** What the capture is for: a new note, or the one there. */
+    /** What the capture is for: a new note, or a part of one there. */
     label: string;
     className?: string;
     onCapture: () => void;

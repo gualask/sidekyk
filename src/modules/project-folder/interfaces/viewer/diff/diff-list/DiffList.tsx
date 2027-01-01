@@ -6,7 +6,7 @@ import type { DiffHunk, DiffLine } from '../../../../domain/diff/diff-parser';
 import type { DiffRow } from '../../../../domain/diff/diff-rows';
 import type { LineWrapper } from '../../../../domain/text/soft-wrap/wrap';
 import { blocksOf, type FileSyntax } from '../../../../domain/text/syntax';
-import { shownAndSelected } from '../../text-selection/selected-rows';
+import { ROW_ATTRIBUTE, shownAndSelected } from '../../text-selection/selected-rows';
 import {
     CODE_TEXT,
     type DiffLayout,
@@ -150,7 +150,7 @@ export function DiffList({
                     return (
                         <div
                             key={item.key}
-                            data-row={item.index}
+                            {...{ [ROW_ATTRIBUTE]: item.index }}
                             className="absolute top-0 left-0 w-full"
                             style={{ transform: `translateY(${item.start - topSpace}px)` }}
                         >

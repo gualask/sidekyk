@@ -14,7 +14,7 @@ export const notesKey = (book: string) => ['notes', book] as const;
 const countKey = (book: string) => [...notesKey(book), 'count'] as const;
 export const openKey = (book: string) => [...notesKey(book), 'open'] as const;
 
-/** Refresh active lists and row counts together after the local queue settles. */
+/** Refresh the notes on screen and row counts together after the local queue settles. */
 export function useNotesSubscription() {
     const client = useQueryClient();
     const port = useNotesPort();

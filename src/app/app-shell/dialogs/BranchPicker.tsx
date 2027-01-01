@@ -70,7 +70,7 @@ export function BranchPicker({ folder, onClose }: { folder: ProjectFolder; onClo
             onOpenChange={(open) => {
                 if (!open) onClose();
             }}
-            title={t('branch.switch')}
+            title={t('common.switchBranch')}
             description={folderName(folder)}
             initialFocus={input}
             width="w-[min(520px,calc(100vw-32px))]"

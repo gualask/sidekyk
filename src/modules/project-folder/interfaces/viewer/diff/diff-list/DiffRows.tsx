@@ -5,6 +5,7 @@ import type { DiffHunk, DiffLine, LineEnd } from '../../../../domain/diff/diff-p
 import type { LineBreaks } from '../../../../domain/text/soft-wrap/wrap';
 import { type LineSpans, textParts } from '../../../../domain/text/syntax';
 import { TONE_CLASS } from '../../text/syntax-tones';
+import { GUTTER_ATTRIBUTE, TEXT_ATTRIBUTE } from '../../text-selection/selected-rows';
 import {
     BRACKET_WIDTH,
     HUNK_ROW_HEIGHT,
@@ -96,7 +97,10 @@ export function HunkHeaderRow({
             style={{ height: HUNK_ROW_HEIGHT }}
         >
             {/* cut at the edge while lines wrap; otherwise the list is as wide as the widest */}
-            <span data-part="text" className="min-w-0 overflow-hidden text-ellipsis whitespace-pre">
+            <span
+                {...{ [TEXT_ATTRIBUTE]: '' }}
+                className="min-w-0 overflow-hidden text-ellipsis whitespace-pre"
+            >
                 {hunk.header}
             </span>
         </button>
@@ -187,10 +191,10 @@ function tonedPart(
 }
 
 /**
- * A line, its number and sign in the gutter (`data-part="gutter"`, which a click turns into a
- * copy of the whole hunk): its number in the file now, or for a removed line where it was, as a
- * copy names it. Its text (`data-part="text"`, where a selection's ends are placed) in its syntax
- * colors, if read; `found` marks the text looked for in it.
+ * A line, its number and sign in the gutter (which a click turns into a copy of the whole hunk):
+ * its number in the file now, or for a removed line where it was, as a copy names it. Its text
+ * (where a selection's ends are placed) in its syntax colors, if read; `found` marks the text looked
+ * for in it.
  * While long lines wrap, `wrap` says where its rows start; the gutter runs along all of them.
  * Rendered again only when what it shows changes: a scroll leaves the rows already on screen as
  * they are, and a new width the lines that fit it (they share one `LineBreaks`).
@@ -214,7 +218,7 @@ export const DiffLineRow = memo(function DiffLineRow({
             className={`relative flex cursor-pointer leading-5 ${ROW_TONE[line.kind]}`}
             style={{ height: rows * LINE_ROW_HEIGHT }}
         >
-            <span data-part="gutter" className="flex shrink-0">
+            <span {...{ [GUTTER_ATTRIBUTE]: '' }} className="flex shrink-0">
                 {/* where a hunk's bracket goes */}
                 <span className={gutter} style={{ width: BRACKET_WIDTH }} />
                 {/* one column: the line in the file now, or where a removed line was */}
@@ -230,7 +234,7 @@ export const DiffLineRow = memo(function DiffLineRow({
             </span>
             {/* wrapped, the spaces hanging past the edge are cut, not scrolled to */}
             <span
-                data-part="text"
+                {...{ [TEXT_ATTRIBUTE]: '' }}
                 className={`flex-1 whitespace-pre ${wrap ? 'min-w-0 overflow-hidden' : ''} ${
                     line.kind === 'note' ? '' : 'text-ui-syntax-text'
                 }`}

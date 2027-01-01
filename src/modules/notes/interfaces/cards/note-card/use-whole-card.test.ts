@@ -9,9 +9,9 @@ type CloseWhole = Parameters<typeof useWholeCard>[0];
 /** A card in the page with `hidden` pixels of its text cut away, and the hook that opens it. */
 function cardWith(hidden: number, closeWhole: CloseWhole = { current: null }) {
     const place = document.createElement('div');
-    place.innerHTML = `<div><p ${CUT_ATTRIBUTE}></p></div><button aria-haspopup="menu">⋯</button>`;
+    place.innerHTML = `<button><span ${CUT_ATTRIBUTE}></span></button><button aria-haspopup="menu">⋯</button>`;
     document.body.append(place);
-    const [text, menu] = place.children as unknown as [HTMLDivElement, HTMLButtonElement];
+    const [text, menu] = place.children as unknown as HTMLButtonElement[];
     const cut = text.children[0];
     vi.spyOn(cut, 'clientHeight', 'get').mockReturnValue(40);
     vi.spyOn(cut, 'scrollHeight', 'get').mockReturnValue(40 + hidden);

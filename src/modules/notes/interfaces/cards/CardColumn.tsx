@@ -1,7 +1,9 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { type ReactNode, type Ref, useImperativeHandle, useRef } from 'react';
-import type { Note } from '../../domain/notes.types';
+import type { Note, NotePart } from '../../domain/notes.types';
+import { rowElement } from '../subtasks/subtask-attributes';
 import { CARDS_ATTRIBUTE } from './card-attributes';
+import { openCard } from './open-cards';
 import { useRevealedNote } from './use-revealed-note';
 
 /** The room between cards, and around them, in pixels. */
@@ -21,8 +23,10 @@ export interface CardColumnHandle {
 export interface CardPlace {
     /** Its place in the column, from 0. */
     index: number;
-    /** Lit up for a moment: it was just brought into view (`reveal`). */
-    flash: boolean;
+    /** The note above it, if any. */
+    above: Note | null;
+    /** What of it is lit up for a moment, just brought into view (`reveal`): it, or a sub-task. */
+    flash: NotePart | null;
     /** Brings a place of the column into view, scrolling no further than it takes. */
     show: (index: number) => void;
 }
@@ -42,8 +46,11 @@ export function CardColumn({
 }: {
     ref?: Ref<CardColumnHandle>;
     notes: readonly Note[];
-    /** A note to bring into view and light up; one that is not here is let go. */
-    reveal: string | null;
+    /**
+     * A note to bring into view and light up, or a sub-task of one, whose card opens; one that is
+     * not here is let go.
+     */
+    reveal: NotePart | null;
     onRevealed: () => void;
     /** A note's card. */
     children: (note: Note, place: CardPlace) => ReactNode;
@@ -66,11 +73,19 @@ export function CardColumn({
     useImperativeHandle(ref, () => ({ toTop: () => show(0) }));
     const flash = useRevealedNote({
         reveal,
-        index: notes.findIndex((note) => note.id === reveal),
-        show: (index) => {
+        index: notes.findIndex((note) => note.id === reveal?.note),
+        show: (index, { note, subtask }) => {
             // sideways too, where columns are side by side
             scroller.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-            virtualizer.scrollToIndex(index, { align: 'center' });
+            if (subtask) openCard(note);
+            virtualizer.scrollToIndex(index, {
+                align: 'center',
+                // its card, open, can be taller than the column
+                onSettled: (reached) => {
+                    const row = reached && subtask ? rowElement(scroller.current, subtask) : null;
+                    row?.scrollIntoView({ block: 'nearest' });
+                },
+            });
         },
         onRevealed,
     });
@@ -92,7 +107,12 @@ export function CardColumn({
                             className="absolute left-0 w-full"
                             style={{ top: row.start }}
                         >
-                            {children(note, { index: row.index, flash: flash === note.id, show })}
+                            {children(note, {
+                                index: row.index,
+                                above: notes[row.index - 1] ?? null,
+                                flash: flash?.note === note.id ? flash : null,
+                                show,
+                            })}
                         </div>
                     );
                 })}

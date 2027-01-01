@@ -60,7 +60,6 @@ user_facing_codes! {
     ImageUnsupported => "image_unsupported",
     InvalidCommit => "invalid_commit",
     InvalidShortcut => "invalid_shortcut",
-    NoteListMissing => "note_list_missing",
     NoteMissing => "note_missing",
     NoteTooLong => "note_too_long",
     /// A book's notes do not read, or another version of Sidekyk wrote them: never written over.
@@ -75,6 +74,8 @@ user_facing_codes! {
     /// Another of Sidekyk's global shortcuts has these keys.
     ShortcutInUse => "shortcut_in_use",
     ShortcutTaken => "shortcut_taken",
+    /// A note takes no more sub-tasks.
+    TooManySubtasks => "too_many_subtasks",
 }
 
 impl UserFacingErrorCode {
@@ -245,7 +246,6 @@ mod tests {
             (UserFacingErrorCode::ImageUnsupported, "image_unsupported"),
             (UserFacingErrorCode::InvalidCommit, "invalid_commit"),
             (UserFacingErrorCode::InvalidShortcut, "invalid_shortcut"),
-            (UserFacingErrorCode::NoteListMissing, "note_list_missing"),
             (UserFacingErrorCode::NoteMissing, "note_missing"),
             (UserFacingErrorCode::NoteTooLong, "note_too_long"),
             (UserFacingErrorCode::NotesUnreadable, "notes_unreadable"),
@@ -262,6 +262,7 @@ mod tests {
             ),
             (UserFacingErrorCode::ShortcutInUse, "shortcut_in_use"),
             (UserFacingErrorCode::ShortcutTaken, "shortcut_taken"),
+            (UserFacingErrorCode::TooManySubtasks, "too_many_subtasks"),
         ];
         for (code, wire) in cases {
             assert_eq!(code.as_str(), wire);

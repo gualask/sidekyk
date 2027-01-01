@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 
 // The UI's catalogs (`src/shared/i18n/messages`) against English and the code: every catalog has
-// English's keys and placeholders, every key is used, no key is built at runtime (a key the code
-// builds cannot be seen as used, nor its removal as dead).
+// English's keys and placeholders, every key is used, one that several areas show is `common.*` (so
+// an area's keys are its own to change), no key is built at runtime (a key the code builds cannot be
+// seen as used, nor its removal as dead).
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -15,6 +16,7 @@ const MESSAGES_DIR = path.join(ROOT_DIR, 'src/shared/i18n/messages');
 const BASE_LOCALE = 'en';
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx']);
 const TRANSLATE_CALLS = new Set(['t', 'tp']);
+const COMMON = 'common.';
 
 async function readCatalogs() {
     const entries = await fs.readdir(MESSAGES_DIR, { withFileTypes: true });
@@ -32,7 +34,6 @@ function placeholders(message) {
 }
 
 /** Source files the app runs: tests and fixtures may name keys without keeping them alive. */
-/** The app's sources under `src`: neither the tests nor the fixtures. */
 function collectSourceFiles(directory) {
     return filesUnder(directory, {
         enter: (relative) => relative !== 'src/infrastructure/fixtures',
@@ -67,13 +68,22 @@ function lineAt(text, offset) {
     return text.slice(0, offset).split('\n').length;
 }
 
-/** Every string the code holds that is a key, or a plural's base; template keys passed to `t`. */
+/** The area a source file is of: a module, `app` or `shared`. */
+function areaOf(file) {
+    const [top, name] = path.relative(SOURCE_DIR, file).split(path.sep);
+    return top === 'modules' ? name : top;
+}
+
+/**
+ * The keys no code uses, and those several areas show without being common: every string the code
+ * holds that is a key, or a plural's base, uses it. Template keys passed to `t`.
+ */
 async function scanSources(keys) {
     const pluralKeys = pluralKeysByBase(keys);
-    const used = new Set();
-    const mark = (value) => {
-        if (keys.has(value)) used.add(value);
-        for (const key of pluralKeys.get(value) ?? []) used.add(key);
+    const areas = new Map([...keys].map((key) => [key, new Set()]));
+    const mark = (value, area) => {
+        areas.get(value)?.add(area);
+        for (const key of pluralKeys.get(value) ?? []) areas.get(key).add(area);
     };
     const dynamic = [];
 
@@ -82,14 +92,21 @@ async function scanSources(keys) {
         walk(parseSource(file, text), [], (node, ancestors) => {
             const value = staticString(node, ancestors);
             if (value !== undefined) {
-                mark(value);
+                mark(value, areaOf(file));
             } else if (isBuiltKey(node, ancestors)) {
                 const source = text.slice(node.start, node.end).replaceAll('\n', ' ');
                 dynamic.push(`${relativePath(file)}:${lineAt(text, node.start)} ${source}`);
             }
         });
     }
-    return { unused: [...keys].filter((key) => !used.has(key)).sort(), dynamic };
+    const used = [...areas].sort(([a], [b]) => a.localeCompare(b));
+    return {
+        unused: used.filter(([, by]) => by.size === 0).map(([key]) => key),
+        shared: used
+            .filter(([key, by]) => by.size > 1 && !key.startsWith(COMMON))
+            .map(([key, by]) => `${key}: ${[...by].sort().join(', ')}`),
+        dynamic,
+    };
 }
 
 /** The keys of each plural (`<base>.one`, `<base>.other`) by its base. */
@@ -149,15 +166,18 @@ async function main() {
         if (locale !== BASE_LOCALE) problems += reportCatalog(locale, messages, base);
     }
 
-    const { unused, dynamic } = await scanSources(new Set(baseKeys));
+    const { unused, shared, dynamic } = await scanSources(new Set(baseKeys));
     problems += report('Keys no code uses', unused);
+    problems += report(`Keys several areas show: name them ${COMMON}*`, shared);
     problems += report('Keys built at runtime: name each key whole', dynamic);
 
     if (problems > 0) {
         process.exitCode = 1;
         return;
     }
-    console.log(`i18n ok: ${catalogs.size} languages, ${baseKeys.length} keys, none unused.`);
+    console.log(
+        `i18n ok: ${catalogs.size} languages, ${baseKeys.length} keys, none unused, those of several areas common.`,
+    );
 }
 
 /** A catalog against English's: its keys missing and extra, its placeholders unlike; how many. */

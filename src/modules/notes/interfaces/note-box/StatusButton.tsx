@@ -6,26 +6,29 @@ import { REVIEW_REASONS, STATUS_NAMES } from '../../domain/status';
 import { StatusItems } from '../StatusItems';
 
 /**
- * The column of the note a box writes, in Review why it is there, as its tag says; its menu gives
- * another of `statuses`.
+ * The status of what a box writes: the column of a note, in Review why it is there, as its tag
+ * says, or a sub-task's own. Its menu gives another of `statuses`.
  */
-export function StatusButton({
+export function StatusButton<S extends NoteStatus>({
+    label,
     value,
     statuses,
     onChange,
 }: {
-    value: NoteStatus;
-    statuses: readonly NoteStatus[];
-    onChange: (status: NoteStatus) => void;
+    /** What it says to a screen reader, with the status in it. */
+    label: 'notes.column' | 'subtasks.status';
+    value: S;
+    statuses: readonly S[];
+    onChange: (status: S) => void;
 }) {
     const { t } = useTranslation();
-    const label = t('notes.column', { name: t(STATUS_NAMES[value]) });
+    const name = t(label, { name: t(STATUS_NAMES[value]) });
     return (
         <Menu.Root>
             <Menu.Trigger
                 className="btn-ghost-sm min-h-[34px] shrink-0 text-[13px] text-ui-text-secondary"
-                title={label}
-                aria-label={label}
+                title={name}
+                aria-label={name}
             >
                 {t(REVIEW_REASONS[value] ?? STATUS_NAMES[value])}
                 <IconChevronDown size={14} />

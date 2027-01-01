@@ -6,7 +6,8 @@ the others point to it.
 
 - `product.md`: what Sidekyk is for, guardrails, layout, what is not taken, out of scope.
 - `architecture.md`: data flow, the frontend's map and layer rules, logs.
-- `backend.md`: the Rust workspace, its crates, modules and layers, the files the app writes.
+- `backend.md`: the Rust workspace, its crates, modules and layers, the core.
+- `backend-app.md`: the desktop app's crate, the window's session, the files the app writes.
 - `git-and-watching.md`: how git runs, the watcher on each system.
 - `features/`: one file per area as built: behaviour, how it is built, decisions.
   - `workspace.md`: the two levels, the zoom, sidebars, the top bar.
@@ -24,18 +25,22 @@ the others point to it.
     selected.
   - `history.md`: recent commits as a graph, the branch switch.
   - `syntax-colors.md`
-  - `files.md`: the Files panel: its views, the tree and its filter, the selection.
+  - `files.md`: the Files panel: its views, the file shown, the selection.
+  - `files-tree.md`: the tree: what it lists, its look, the filter, how it is read and kept.
   - `without-git.md`: a folder without git: its tree walked and dimmed, Recent.
   - `disk-space.md`: the room the folder takes on disk, in the top bar.
   - `previews.md`: Markdown, SVG and images as they read; links, images loaded from the app.
   - `diagrams.md`: Mermaid diagrams in the preview: colors, font, zoom, merman.
   - `search.md`: palette, by name, notes, in contents.
-  - `notes.md`: cards, lists as chips, the Inbox, the notes at level 0, the Move dialog.
-  - `notes-board.md`: a list as a board: a card's statuses, their columns, the order, dragging.
-  - `note-box.md`: the box a card is written in, a new one (`⌘N`) or one already there.
+  - `notes.md`: cards, the Inbox, the notes at level 0, copy, export, the Move dialog.
+  - `notes-board.md`: a project's board: a card's statuses, their columns, the order, dragging.
+  - `sub-tasks.md`: the parts of a card: their statuses, their rows, a card made one and back.
+  - `note-box.md`: the box a card or a sub-task is written in, a new one (`⌘N`) or one already there.
   - [agents-mcp.md](features/agents-mcp.md) covers the global switch, project selection and local clients.
-  - `agents-tools.md`: what agents read and change of the notes, how the tools' texts are written.
-  - `note-storage.md`: books, their files, the store in memory, moves, export, removal.
+  - `agents-tools.md`: what agents read and change of the notes.
+  - `agents-texts.md`: how the tools' texts are written, what clients keep of them, models tried.
+  - `note-storage.md`: books, their files, a note's record of statuses, the store in memory, moves,
+    export, removal.
   - `note-images.md`: images in notes: in, thumbnails, copy, export, files.
   - `note-marks.md`: the letters, texts and arrows drawn on an image.
   - `note-references.md`: files and addresses in a note's text, `@` suggesting files.

@@ -97,7 +97,7 @@ export function CopyFlash({
                         style={{ top: layout.starts[flash.first] ?? 0, right: flash.right + 8 }}
                     >
                         {copied.ok ? <IconCheck size={11} /> : <IconCopyOff size={11} />}
-                        {copied.ok ? flash.label : i18n.t('copy.failed')}
+                        {copied.ok ? flash.label : i18n.t('common.copyFailed')}
                     </span>
                 </div>
             ) : null}

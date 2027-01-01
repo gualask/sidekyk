@@ -1,5 +1,5 @@
 //! The text the backend writes for the user, in the UI's language (`Settings::language`): the
-//! tray, the dialogs' titles, an export of notes, a project's first list. The frontend's own is in
+//! tray, the dialogs' titles, an export of notes. The frontend's own is in
 //! `src/shared/i18n/messages`; both languages have every field, as the struct asks. Statics, so
 //! that a language's texts live as long as the app.
 
@@ -22,7 +22,6 @@ pub(crate) struct Texts {
     /// The file an export suggests; `{name}`: the project's.
     pub(crate) export_file: &'static str,
     pub(crate) export: ExportTexts,
-    pub(crate) first_list: &'static str,
 }
 
 /// The words of an export of notes (`ExportWords`), a board's columns and why a card is in review
@@ -30,6 +29,7 @@ pub(crate) struct Texts {
 pub(crate) struct ExportTexts {
     pub(crate) notes: &'static str,
     pub(crate) no_notes: &'static str,
+    pub(crate) todo: &'static str,
     pub(crate) in_progress: &'static str,
     pub(crate) review: &'static str,
     pub(crate) done: &'static str,
@@ -50,13 +50,13 @@ pub(crate) static ENGLISH: Texts = Texts {
     export: ExportTexts {
         notes: "notes",
         no_notes: "No notes.",
+        todo: "To do",
         in_progress: "In progress",
         review: "Review",
         done: "Done",
         question: "Question",
         to_confirm: "To confirm",
     },
-    first_list: "General",
 };
 
 static ITALIAN: Texts = Texts {
@@ -72,13 +72,13 @@ static ITALIAN: Texts = Texts {
     export: ExportTexts {
         notes: "note",
         no_notes: "Nessuna nota.",
+        todo: "Da fare",
         in_progress: "In corso",
         review: "Da rivedere",
         done: "Fatto",
         question: "Domanda",
         to_confirm: "Da confermare",
     },
-    first_list: "Generale",
 };
 
 /// The texts in effect, by `ALL`'s index: read apart from the settings' lock, which a change holds
@@ -119,6 +119,7 @@ mod tests {
         for (texts, catalog) in ALL.into_iter().zip(catalogs) {
             let page: serde_json::Value = serde_json::from_str(catalog).unwrap();
             for (word, key) in [
+                (texts.export.todo, "board.todo"),
                 (texts.export.in_progress, "board.inProgress"),
                 (texts.export.review, "board.review"),
                 (texts.export.done, "board.done"),

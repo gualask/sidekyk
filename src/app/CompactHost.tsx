@@ -74,7 +74,10 @@ export function CompactHost({ children }: { children: ReactNode }) {
     return (
         <>
             {noteMounted ? (
-                <QuickNote open={view === 'quickNote'} onDone={() => port.close()} />
+                <QuickNote
+                    size={open?.view === 'quickNote' ? open : null}
+                    onDone={() => port.close()}
+                />
             ) : null}
             {open?.view === 'capture' ? (
                 <CaptureWindow size={open} closeAsked={closeAsked} onDone={() => port.close()} />

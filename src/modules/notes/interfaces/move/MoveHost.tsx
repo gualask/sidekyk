@@ -1,32 +1,32 @@
 import { lazy, Suspense } from 'react';
 import type { NoteActions } from '../../application/note-actions/note-actions';
-import type { Moving } from '../../domain/destination';
+import type { Note } from '../../domain/notes.types';
 
 const MoveDialog = lazy(() =>
     import('./MoveDialog').then((module) => ({ default: module.MoveDialog })),
 );
 
-/** The Move dialog while something is being moved, which `actions` then moves. */
+/** The Move dialog while a note of `book` is being moved, which `actions` then moves. */
 export function MoveHost({
-    moving,
+    book,
+    note,
     actions,
     onClose,
 }: {
-    moving: Moving | null;
+    book: string;
+    /** The note being moved, if any. */
+    note: Note | null;
     actions: NoteActions;
     onClose: () => void;
 }) {
-    if (!moving) return null;
+    if (!note) return null;
     return (
         <Suspense fallback={null}>
             <MoveDialog
-                subject={moving}
+                book={book}
+                note={note}
                 onClose={onClose}
-                onMove={(move) =>
-                    moving.kind === 'note'
-                        ? void actions.moveNote(moving.note, move)
-                        : void actions.moveList(moving.list.id, move)
-                }
+                onMove={(to) => void actions.moveNote(note, to)}
             />
         </Suspense>
     );

@@ -19,17 +19,16 @@ impl Notes<'_> {
             .map(|((), list)| list)
     }
 
-    /// Merges the project `from` into `into`: its folders follow `into`'s, its lists of notes move
-    /// into it (one whose name is taken named after `from`), and `from` goes. The notes go first,
-    /// once the folders are known to merge: if they cannot, nothing else changes.
+    /// Merges the project `from` into `into`: its folders follow `into`'s, its notes go below
+    /// `into`'s, and `from` goes. The notes go first, once the folders are known to merge: if they
+    /// cannot, nothing else changes.
     pub fn merge_projects(&self, into: &str, from: &str) -> anyhow::Result<ProjectList> {
         self.projects
             .update(|list, case| {
                 let source = project_book(list.find(from)?);
                 let target = project_book(list.find(into)?);
                 list.check_merge(into, from, case)?;
-                self.store
-                    .merge_book(self.storage, &source, &target, &list.find(from)?.name)?;
+                self.store.merge_book(self.storage, &source, &target)?;
                 list.merge(into, from, case)
             })
             .map(|((), list)| list)

@@ -39,53 +39,49 @@ export interface FileMatches {
     more: number;
 }
 
-/** A list of notes of the project searched, or of any project at all projects. */
-interface ListMatch {
-    /** Its book: its project's id. */
-    book: string;
-    id: string;
-    name: string;
-    /** As `ProjectMatch.score`. */
-    score: number;
-    /** In the name. */
-    highlights: Highlight[];
-}
-
 /** Part of a note around the text found in it, on one line, `…` where cut. */
 interface Snippet {
     text: string;
     highlights: Highlight[];
 }
 
-/** A note of the project searched, or of any book at all projects, holding every word typed. */
+/**
+ * A note of the project searched, or of any book at all projects, or a sub-task of one, holding
+ * every word typed.
+ */
 interface NoteMatch {
     /** Its book: its project's id, or the Inbox's. */
     book: string;
+    /** The note, or the one the sub-task found is in. */
     id: string;
-    list: string;
-    listName: string;
-    /** Its first line that is not blank. */
+    /** The sub-task found; null for the note itself. */
+    subtask: FoundSubtask | null;
+    /** The first line that is not blank of what was found. */
     title: string;
     /** As `ProjectMatch.score`. */
     score: number;
     /** In the title; none when the words are not all in it. */
     highlights: Highlight[];
-    /** Where the first word is in the note, when they are not all in the title. */
+    /** Where the first word is in the text, when they are not all in the title. */
     snippet: Snippet | null;
 }
 
+/** Which sub-task of a note was found, and that note's title, which its row says. */
+interface FoundSubtask {
+    id: string;
+    noteTitle: string;
+}
+
 /**
- * The matches, best first in each group. Typed: the projects, with the lists and notes of every
- * book, when no project is searched; a project's own files, lists and notes when one is, no other
- * project. With nothing typed: every project, inside one too (where to go), no files, lists or
- * notes.
+ * The matches, best first in each group. Typed: the projects, with the notes of every book, when no
+ * project is searched; a project's own files and notes when one is, no other project. With nothing
+ * typed: every project, inside one too (where to go), no files or notes.
  */
 export interface SearchResults {
     projects: ProjectMatch[];
     files: FileMatch[];
     /** The files that matched past the ones sent. */
     moreFiles: number;
-    lists: ListMatch[];
     notes: NoteMatch[];
 }
 

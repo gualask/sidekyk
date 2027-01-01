@@ -86,17 +86,17 @@ describe("the palette's targets", () => {
         expect(entry.enter).not.toHaveBeenCalled();
     });
 
-    it("goes to a list or note at all projects, its book's row selected", async () => {
+    it("goes to a note at all projects, or a sub-task of one, its book's row selected", async () => {
         const { actions, entry, nav } = await paletteAt(1);
-        actions.openNotes('shop', 'l2', null);
+        actions.openNote('shop', 'n3', null);
         expect(entry.select).toHaveBeenLastCalledWith('shop');
-        expect(nav.toNotes).toHaveBeenLastCalledWith('shop', notesTarget('l2', null));
-        actions.openNotes('shop', 'l1', 'n3');
-        expect(nav.toNotes).toHaveBeenLastCalledWith('shop', notesTarget('l1', 'n3'));
-        // an Inbox note: the Inbox's row
-        actions.openNotes(INBOX_BOOK, 'inbox', 'n9');
+        const note = { note: 'n3', subtask: null };
+        expect(nav.toNotes).toHaveBeenLastCalledWith('shop', notesTarget(note));
+        // of an Inbox note: the Inbox's row
+        actions.openNote(INBOX_BOOK, 'n9', 's1');
         expect(entry.select).toHaveBeenLastCalledWith(null);
-        expect(nav.toNotes).toHaveBeenLastCalledWith(INBOX_BOOK, notesTarget('inbox', 'n9'));
+        const subtask = { note: 'n9', subtask: 's1' };
+        expect(nav.toNotes).toHaveBeenLastCalledWith(INBOX_BOOK, notesTarget(subtask));
     });
 
     it("opens a file in the project's panel, only while its folder shows in Files", async () => {

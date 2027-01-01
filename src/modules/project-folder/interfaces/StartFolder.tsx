@@ -23,7 +23,9 @@ function Start({ folder, distro }: { folder: ProjectFolder; distro: string }) {
     return (
         <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             {start.isPending ? (
-                <p className="text-sm text-ui-text-muted">{t('projects.starting', { distro })}</p>
+                <p className="text-sm text-ui-text-muted">
+                    {t('common.machineStarting', { distro })}
+                </p>
             ) : (
                 <>
                     <p className="text-sm text-ui-text-secondary">

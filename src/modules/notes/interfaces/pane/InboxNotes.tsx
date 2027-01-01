@@ -4,8 +4,7 @@ import { useTranslation } from '@/shared/i18n';
 import type { PanelTarget } from '@/shared/panels/panel';
 import { useNoteActions } from '../../application/note-actions/note-actions';
 import { useNotes } from '../../application/notes.queries';
-import type { Moving } from '../../domain/destination';
-import { INBOX_BOOK } from '../../domain/notes.types';
+import { INBOX_BOOK, type Note, type NotePart } from '../../domain/notes.types';
 import { openNotes } from '../../domain/status';
 import { CardColumn } from '../cards/CardColumn';
 import { NoteCard } from '../cards/note-card/NoteCard';
@@ -18,7 +17,7 @@ import { useTarget } from './use-target';
 /**
  * The Inbox's notes: whatever comes to mind, put down to be sorted later. A field on top, the notes
  * below, newest first; a note is edited, copied or deleted here, and leaves by being moved or
- * deleted: no lists, no statuses, no order of its own. A note to bring into view (found in the
+ * deleted: no statuses, no order of its own. A note to bring into view (found in the
  * palette, just added), or the field (`↵` on the Inbox's row), comes as a target.
  */
 export function InboxNotes({
@@ -35,21 +34,15 @@ export function InboxNotes({
         target,
         targetTaken,
     );
-    const [moving, setMoving] = useState<Moving | null>(null);
+    const [moving, setMoving] = useState<Note | null>(null);
     const i18n = useTranslation();
     const { t } = i18n;
 
-    // its one list, never shown, made with the Inbox
-    const list = notes?.lists[0];
-    const shown = useMemo(
-        () => (notes && list ? openNotes(notes.notes, list.id) : []),
-        [notes, list],
-    );
+    const shown = useMemo(() => openNotes(notes ?? []), [notes]);
     const composer = useRef<ComposerHandle>(null);
     const { root, addedTo, add, dropping, box, cardOf } = useNoteCards({
         book: INBOX_BOOK,
         notes: shown,
-        list: list?.id ?? '',
         actions,
         reveal,
         onDropped: (images) => composer.current?.take([images]),
@@ -60,11 +53,10 @@ export function InboxNotes({
             <InboxHead />
             {error ? (
                 <p className="px-4 py-2 text-sm text-ui-danger">{errorMessage(error, i18n)}</p>
-            ) : list ? (
+            ) : notes ? (
                 <div ref={root} className="flex min-h-0 flex-1 flex-col">
                     <Composer
                         ref={composer}
-                        list={list.id}
                         focus={focusComposer}
                         onFocused={composerFocused}
                         onAdd={add}
@@ -78,14 +70,12 @@ export function InboxNotes({
                             reveal={reveal}
                             onRevealed={revealed}
                         >
-                            {(note, { flash }) => (
+                            {(note, { above, flash }) => (
                                 <NoteCard
-                                    {...cardOf(note)}
+                                    {...cardOf(note, above)}
                                     flash={flash}
                                     order={null}
-                                    onMove={() =>
-                                        setMoving({ kind: 'note', book: INBOX_BOOK, note })
-                                    }
+                                    onMove={() => setMoving(note)}
                                 />
                             )}
                         </CardColumn>
@@ -93,7 +83,12 @@ export function InboxNotes({
                     {box}
                 </div>
             ) : null}
-            <MoveHost moving={moving} actions={actions} onClose={() => setMoving(null)} />
+            <MoveHost
+                book={INBOX_BOOK}
+                note={moving}
+                actions={actions}
+                onClose={() => setMoving(null)}
+            />
         </>
     );
 }
@@ -107,10 +102,10 @@ function useAsked(
     target: PanelTarget | null,
     targetTaken: (target: PanelTarget) => void,
 ) {
-    const [reveal, setReveal] = useState<string | null>(null);
+    const [reveal, setReveal] = useState<NotePart | null>(null);
     const [focusComposer, setFocusComposer] = useState(false);
     useTarget(ready, target, targetTaken, (shown) => {
-        setReveal(shown.note);
+        setReveal(shown.part);
         if (shown.write) setFocusComposer(true);
     });
     return {

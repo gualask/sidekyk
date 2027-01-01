@@ -2,7 +2,7 @@ import { IconChevronRight } from '@tabler/icons-react';
 import { CHANGE_MARK_TONE, CHANGE_MARK_WORD, type ChangeMark } from '@/shared/git/change-mark';
 import { type Translator, useTranslation } from '@/shared/i18n';
 import type { TreeRow } from '../../../domain/tree/file-tree';
-import { LIST_MONO, LIST_MORE } from '../../lists/list-styles';
+import { LIST_MONO, LIST_MORE, ROWS_ATTRIBUTE } from '../../lists/list-styles';
 import { useVirtualRows } from '../../lists/use-virtual-rows';
 import { VirtualItems } from '../../lists/VirtualItems';
 import {
@@ -83,7 +83,7 @@ export function FileTree({
     return (
         <div
             ref={scrollRef}
-            data-rows
+            {...{ [ROWS_ATTRIBUTE]: '' }}
             role="tree"
             aria-label={label}
             className={`h-full overflow-y-auto overflow-x-hidden ${LIST_MONO}`}

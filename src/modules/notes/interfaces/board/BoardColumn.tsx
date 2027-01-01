@@ -2,7 +2,7 @@ import { IconChevronDown } from '@tabler/icons-react';
 import { type ReactNode, type Ref, useEffect, useId, useRef } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { KeyHint } from '@/shared/ui/KeyCaps';
-import type { Note } from '../../domain/notes.types';
+import type { Note, NotePart } from '../../domain/notes.types';
 import { COLUMN_NAMES, type Column } from '../../domain/status';
 import { CardColumn, type CardColumnHandle, type CardPlace } from '../cards/CardColumn';
 import { COLUMN_ATTRIBUTE } from './card-drag/landing';
@@ -34,10 +34,10 @@ export function BoardColumn({
     fold?: { shown: boolean; onToggle: () => void } | null;
     /** Files dragged over the board would make a note here: it is lit. */
     dropping?: boolean;
-    /** The list has no note: how to write one. */
+    /** The board has no note: how to write one. */
     hint?: boolean;
-    /** A note of the column to bring into view. */
-    reveal: string | null;
+    /** A note of the column to bring into view, or a sub-task of one. */
+    reveal: NotePart | null;
     onRevealed: () => void;
     /** A note's card. */
     children: (note: Note, place: CardPlace) => ReactNode;

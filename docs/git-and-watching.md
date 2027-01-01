@@ -37,7 +37,7 @@ data flow they feed: `architecture.md`, Data flow; the crates and layers: `backe
 
 - macOS and Windows: one recursive watch of the root (and of the git dir when outside it).
 - Linux (the app and the helper): inotify watches one folder at a time, and notify's
-  recursive watch took every folder, `node_modules/` included, and gave up the project at the first
+  recursive watch takes every folder, `node_modules/` included, and gives up the project at the first
   failure (`max_user_watches`); fanotify needs `CAP_SYS_ADMIN`. So, as VS Code and
   Zed, `watch/folders.rs` watches each folder git does not ignore
   (`check-ignore` once per level), each before reading it, not inside a submodule nor through a

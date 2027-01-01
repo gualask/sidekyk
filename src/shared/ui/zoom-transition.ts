@@ -10,14 +10,18 @@ export const ZOOM_NAMES = {
     content: 'zoom-content',
 };
 
+/** The attribute of what a zoom goes into (a project's row), and that of its control (its `›`). */
+export const ZOOM_ATTRIBUTE = 'data-zoom';
+export const ZOOM_IN_ATTRIBUTE = 'data-zoom-in';
+
 /**
- * The control that zooms in on what is under the pointer: an element marked `data-zoom` (a
- * project's row) holds one marked `data-zoom-in` (its `›`). `⌘`+scroll and a pinch press it, so
- * the zoom takes the same path as a click.
+ * The control that zooms in on what is under the pointer: `⌘`+scroll and a pinch press it, so the
+ * zoom takes the same path as a click.
  */
 export function zoomControlAt(target: EventTarget | null): HTMLElement | null {
     if (!(target instanceof Element)) return null;
-    return target.closest('[data-zoom]')?.querySelector<HTMLElement>('[data-zoom-in]') ?? null;
+    const zoomed = target.closest(`[${ZOOM_ATTRIBUTE}]`);
+    return zoomed?.querySelector<HTMLElement>(`[${ZOOM_IN_ATTRIBUTE}]`) ?? null;
 }
 
 /**

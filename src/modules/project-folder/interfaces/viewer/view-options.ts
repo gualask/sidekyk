@@ -17,23 +17,23 @@ export interface ViewSwitch<V extends string = string> {
 }
 
 export const DIFF_VIEWS: readonly ViewOption<DiffView>[] = [
-    { value: 'changes', label: 'diffView.changes', title: 'fileHeader.changesTitle' },
-    { value: 'file', label: 'diffView.file', title: 'fileHeader.fileTitle' },
+    { value: 'changes', label: 'common.viewChanges', title: 'fileHeader.changesTitle' },
+    { value: 'file', label: 'common.viewFile', title: 'fileHeader.fileTitle' },
 ];
 
 export const PREVIEW_VIEW: ViewOption<'preview'> = {
     value: 'preview',
-    label: 'fileView.preview',
+    label: 'common.viewPreview',
     title: 'fileHeader.previewTitle',
 };
 
 /** A changed image's: its two sides, or as it reads; it has no whole file. */
 export const IMAGE_VIEWS: readonly ViewOption<'changes' | 'preview'>[] = [
-    { value: 'changes', label: 'diffView.changes', title: 'fileHeader.imageChangesTitle' },
+    { value: 'changes', label: 'common.viewChanges', title: 'fileHeader.imageChangesTitle' },
     PREVIEW_VIEW,
 ];
 
 export const FILE_VIEWS: readonly ViewOption<FileView>[] = [
-    { value: 'code', label: 'fileView.code', title: 'fileHeader.codeTitle' },
+    { value: 'code', label: 'common.viewCode', title: 'fileHeader.codeTitle' },
     PREVIEW_VIEW,
 ];

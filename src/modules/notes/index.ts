@@ -5,26 +5,54 @@ export { type ImageDrop, type NotesPort, NotesProvider } from './application/not
 export { useForgetBooks, useNotesSubscription } from './application/notes.queries';
 export { NotesSettingsProvider } from './application/notes-settings';
 // for the adapters: the fixtures keep notes as the backend does
-export { imageFile, noteTitle, positionAfter, sourceImage } from './domain/notes';
+export {
+    contentOf,
+    imageFile,
+    noteTitle,
+    ownPart,
+    positionAfter,
+    sourceImage,
+    withContent,
+    withItemAt,
+} from './domain/notes';
 export {
     type CaptureEvent,
-    type DeletedList,
     type ImageTarget,
     INBOX_BOOK,
-    type ListTarget,
-    type MovedList,
+    type NewSubtask,
     type Note,
     type NoteImage,
-    type NoteList,
-    type ProjectNotes,
+    type NotePart,
+    type NoteStatus,
+    type Subtask,
 } from './domain/notes.types';
-// for the fixtures too
-export { doneNotes, hasStatuses, isOpen, openNotes } from './domain/status';
+export {
+    begunIn,
+    doneNotes,
+    hasStatuses,
+    isOpen,
+    openNotes,
+    statusNow,
+    withoutStatus,
+    withStatus,
+} from './domain/status';
+export {
+    canNest,
+    takenBack,
+    withNested,
+    withNoteBack,
+    withoutSubtask,
+    withSubtask,
+    withSubtaskBack,
+    withSubtaskPlaced,
+    withSubtaskStatus,
+    withTakenOut,
+} from './domain/subtasks';
 export { inboxFieldTarget, notesTarget } from './domain/targets';
-export { CaptureWindow } from './interfaces/capture-window/CaptureWindow';
+export { CaptureWindow } from './interfaces/compact-window/capture-window/CaptureWindow';
+export { QuickNote } from './interfaces/compact-window/QuickNote';
 export { InboxCount } from './interfaces/InboxCount';
-export { NewNoteBox } from './interfaces/note-box/NewNoteBox';
-export { QuickNote } from './interfaces/note-box/QuickNote';
+export { NewNoteBox } from './interfaces/note-box/new-card/NewNoteBox';
 export { NotesPane } from './interfaces/pane/NotesPane';
 export type { ProjectActions } from './interfaces/pane/PaneHead';
 export { notesSummary } from './row-summary';

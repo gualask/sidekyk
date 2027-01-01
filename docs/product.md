@@ -18,11 +18,10 @@ Level 0: the projects in a column, the selected row's notes beside it (`features
 `features/notes.md`); level 1: the project's panel, Files, a folder's changes and tree in one
 sidebar beside the viewer (`features/files.md`); `features/workspace.md`. Moving between the
 levels is instant, so notes have one place, beside the projects: moving among the rows shows
-their notes. Level 1 is reached knowing what to look at: an overview of the project in tiles did
-little (the maintainer). A free canvas (React Flow) was rejected: wheel conflicts between pan and
-scroll, focus and text in a scaled layer, every panel live when zoomed out. Approved mock:
-`.local/mocks/flows.html` (local); `workspace.html`, the tiles', frozen as history; revisions are
-in `features/`.
+their notes. Level 1 is reached knowing what to look at: an overview of the project in tiles would
+add little (the maintainer). Not a free canvas (React Flow): wheel conflicts between pan and scroll,
+focus and text in a scaled layer, every panel live when zoomed out. Approved mock:
+`.local/mocks/flows.html` (local); revisions are in `features/`.
 
 ## Not taken
 
@@ -37,7 +36,7 @@ in `features/`.
 - Comparing against the default branch or merge base.
 - More references in a note's text: a capture's markers (`A` is a word too, and the
   letters are drawn in the image an agent reads), commit hashes (hex words, and only the recent
-  commits to open), `#list` (the quick note has a destination field instead), dates and reminders
+  commits to open), `#project` (the quick note has a destination field instead), dates and reminders
   (a task manager; a timer while idle).
 - Following the terminal: no automatic switch to the project of the terminal used last. Every
   signal breaks on some axis: terminal APIs (an adapter per terminal, blind under tmux), agent

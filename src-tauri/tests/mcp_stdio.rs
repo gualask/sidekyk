@@ -56,7 +56,6 @@ fn discovery_over_stdio_needs_no_desktop_and_exits_on_eof() {
         names,
         [
             "list_projects",
-            "list_lists",
             "list_todos",
             "get_todo",
             "get_image",

@@ -128,9 +128,10 @@ export function nextLetter(marks: readonly Mark[]): string {
 }
 
 /**
- * The marks of a note's images, `byImage` in their order, but the one at `index`: a letter placed
- * on that one comes after theirs, so the note's letters never repeat across its images. Each
- * caller gives the marks as it holds them: a note's as kept, a draft's as being marked.
+ * The marks of the images beside a text, `byImage` in their order, but those of the one at `index`:
+ * a letter placed on that one comes after theirs, so the letters the text names never repeat. A
+ * note and each of its sub-tasks count their own, as each has its text. Each caller gives the marks
+ * as it holds them: as kept, or a draft's as being marked.
  */
 export function marksBesides(byImage: readonly (readonly Mark[])[], index: number): Mark[] {
     return byImage.flatMap((marks, at) => (at === index ? [] : marks));

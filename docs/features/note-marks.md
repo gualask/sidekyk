@@ -1,8 +1,8 @@
 # Marks on images
 
-The letters, texts and arrows drawn on a note's image, so that the note's text can name a spot of it:
-how they are placed, the image they make. Images in notes: `note-images.md`. The capture window marks
-its crops with the same stage and the same keys: `capture-window.md`.
+The letters, texts and arrows drawn on an image of a note or of a sub-task, so that the text beside it
+can name a spot of it: how they are placed, the image they make. Images in notes: `note-images.md`.
+The capture window marks its crops with the same stage and the same keys: `capture-window.md`.
 
 ## Behaviour
 
@@ -19,9 +19,10 @@ its crops with the same stage and the same keys: `capture-window.md`.
   (`Ctrl+Z`/`Ctrl+Y`).
 - A label stays whole inside the image, moved in from an edge, so the PNG never cuts it; at most
   100 marks of 200 characters, the backend's limits.
-- A letter placed never changes: the next is the one after the highest on any image of the note
-  (B deleted, D after C; A, B on the first image, C next on the second), since the message names
-  them; past Z, the first free one.
+- A letter placed never changes, since the text names it: the next is the one after the highest on
+  any image beside the same text (B deleted, D after C; A, B on the first image, C next on the
+  second); past Z, the first free one. A card and each of its sub-tasks count their own: each has a
+  text of its own, which a copy, an export and an agent give with its own images.
 
 ## How it is built
 

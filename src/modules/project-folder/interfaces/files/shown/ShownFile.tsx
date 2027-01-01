@@ -165,7 +165,7 @@ function Clean({
     if (!snapshot.isPending || !machine) return null;
     return (
         <div className="flex h-full items-center justify-center text-sm text-ui-text-muted">
-            {i18n.t('projects.starting', { distro: machine })}
+            {i18n.t('common.machineStarting', { distro: machine })}
         </div>
     );
 }

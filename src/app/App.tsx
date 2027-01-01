@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { AppProviders } from '@/app/providers';
+import { AppProviders, LOCALE_ATTRIBUTE } from '@/app/providers';
 import { createTranslator, detectLocale, formatTag } from '@/shared/i18n';
 import { CrashNotice } from '@/shared/ui/CrashNotice';
 import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
@@ -35,11 +35,11 @@ function App() {
 /**
  * What the window shows when something outside a panel broke: a reload brings the page back,
  * the backend and what it saved untouched. In the language the app chose, read from the page
- * (`data-locale`), not the providers, which may be what broke.
+ * (`LOCALE_ATTRIBUTE`), not the providers, which may be what broke.
  */
 function WindowCrash({ error }: { error: unknown }) {
     // the language the app chose, once it did; before, the system's (`index.html` says `en`)
-    const chosen = document.documentElement.dataset.locale;
+    const chosen = document.documentElement.getAttribute(LOCALE_ATTRIBUTE);
     const languages = chosen ? [chosen, ...navigator.languages] : navigator.languages;
     const locale = detectLocale(languages);
     const i18n = createTranslator(locale, formatTag(locale, navigator.languages));

@@ -2,6 +2,7 @@ import { splitPath } from '@/shared/projects/file-path';
 import type { FileChange } from '../../../domain/project-folder.types';
 import { LineCounts } from '../../LineCounts';
 import { KindBadge } from './KindBadge';
+import { FILE_PARTS } from './list-layout';
 
 /** A file row's height, which the virtualized lists lay their rows out with. */
 export const FILE_ROW_HEIGHT = 32;
@@ -31,16 +32,19 @@ export function FileRow({
             }`}
         >
             <KindBadge kind={file.kind} />
-            <span data-file-text className="min-w-0 flex-1 truncate">
-                <span data-file-name className="font-medium">
+            <span {...{ [FILE_PARTS.text]: '' }} className="min-w-0 flex-1 truncate">
+                <span {...{ [FILE_PARTS.name]: '' }} className="font-medium">
                     {name}
                 </span>
                 {/* there with no folder too, for its font to be read */}
-                <span data-file-dir className="ml-1.5 text-xs text-ui-text-muted empty:hidden">
+                <span
+                    {...{ [FILE_PARTS.dir]: '' }}
+                    className="ml-1.5 text-xs text-ui-text-muted empty:hidden"
+                >
                     {dir}
                 </span>
             </span>
-            <span data-file-counts className="shrink-0 text-[11px]">
+            <span {...{ [FILE_PARTS.counts]: '' }} className="shrink-0 text-[11px]">
                 <LineCounts
                     additions={file.additions}
                     deletions={file.deletions}

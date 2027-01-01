@@ -77,6 +77,9 @@ export function AppProviders({
     );
 }
 
+/** The attribute the page keeps the language chosen in, for what shows without the providers. */
+export const LOCALE_ATTRIBUTE = 'data-locale';
+
 /**
  * The UI's language: the settings', else the system's, which the first start stores (the tray and
  * the backend's dialogs speak the stored one). The window shows once the settings are read
@@ -94,10 +97,10 @@ function TranslationBridge({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (unstored) change((current) => ({ ...current, language: locale }));
     }, [unstored, change, locale]);
-    // the page's language, and the one chosen, for the window's crash notice (`App.tsx`)
+    // the page's language, and the one chosen, for the window's crash notice
     useEffect(() => {
         document.documentElement.lang = locale;
-        document.documentElement.dataset.locale = locale;
+        document.documentElement.setAttribute(LOCALE_ATTRIBUTE, locale);
     }, [locale]);
     return <TranslationProvider value={translator}>{children}</TranslationProvider>;
 }

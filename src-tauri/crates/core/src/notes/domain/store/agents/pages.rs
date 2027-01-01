@@ -1,18 +1,17 @@
 //! Cursors contain a position and a tag scoped to this book, generation and query.
 //! A page retains at most one extra matching row to decide whether to offer a next page.
+mod card;
+
 use std::hash::BuildHasher;
-use std::ops::Range;
 
 use serde_json::{json, Value};
 
-use super::{Failure, Note, Operation, Outcome, Reply, Versions};
-use crate::notes::domain::agents::{
-    text_window, StatusFilter, DEFAULT_ROWS, MAX_ROWS as ROWS, SNIPPET,
-};
+use super::{card_of, Failure, Note, Operation, Outcome, Reply, Versions};
+use crate::notes::domain::agents::{StatusFilter, DEFAULT_ROWS, MAX_ROWS as ROWS, SNIPPET};
 use crate::notes::domain::book::NoteBook;
-use crate::notes::domain::status::list_order;
+use crate::notes::domain::status::board_order;
 use crate::notes::domain::text::{cut, text_parts};
-use crate::notes::domain::NoteStatus;
+use crate::notes::domain::{NoteStatus, Subtask, SubtaskStatus};
 
 struct Page<'a> {
     versions: &'a Versions,
@@ -60,73 +59,38 @@ pub(super) fn read(
             .hash_one((project_id, name, versions.generation, key)),
     };
     match read {
-        Operation::ListLists { cursor } => {
-            lists(book, page(0), cursor, project_id, name, cancelled)
-        }
         Operation::ListTodos {
-            list_id,
             status,
             query,
             limit,
             cursor,
         } => {
-            let filter = Filter::new(&list_id, status, query, limit)?;
+            let filter = Filter::new(status, query, limit)?;
             let page = page(versions.key.hash_one(("todos", &filter)));
             let offset = page.offset(cursor)?;
-            if book.list_index(&list_id).is_err() {
-                return Err(Failure::Missing(list_id));
-            }
-            todos(book, &page, offset, filter, cancelled)
+            let (mut body, next) = todos(book, versions, offset, filter, cancelled)?;
+            body["project"] = name.into();
+            body["projectId"] = project_id.into();
+            page.result(body, next)
         }
         Operation::GetTodo { todo_id, cursor } => {
             let page = page(versions.key.hash_one(("todo", &todo_id)));
             let offset = page.offset(cursor)?;
-            let note = book.note(&todo_id).ok_or(Failure::Missing(todo_id))?;
-            detail(&page, note, offset)
+            card::detail(&page, card_of(book, &todo_id)?, offset)
         }
         _ => unreachable!("not a page: {read:?}"),
     }
 }
 
-fn lists(
-    book: &NoteBook,
-    page: Page<'_>,
-    cursor: Option<String>,
-    project_id: &str,
-    name: &str,
-    cancelled: &dyn Fn() -> bool,
-) -> Outcome {
-    let start = page.offset(cursor)?;
-    let end = (start + ROWS).min(book.lists.len());
-    let mut rows = Vec::new();
-    for list in &book.lists[start..end] {
-        if cancelled() {
-            return Err(Failure::Cancelled);
-        }
-        let open = book
-            .notes
-            .iter()
-            .filter(|n| n.list == list.id && n.is_open())
-            .count();
-        rows.push(json!({"id":list.id, "name":list.name, "openCount":open}));
-    }
-    page.result(
-        json!({"project":name, "projectId":project_id, "lists":rows}),
-        (end < book.lists.len()).then_some(end),
-    )
-}
-
 #[derive(Hash)]
-struct Filter<'a> {
-    list: &'a str,
+struct Filter {
     status: StatusFilter,
     query: Option<String>,
     limit: usize,
 }
 
-impl<'a> Filter<'a> {
+impl Filter {
     fn new(
-        list: &'a str,
         status: StatusFilter,
         query: Option<String>,
         limit: Option<usize>,
@@ -136,25 +100,20 @@ impl<'a> Filter<'a> {
             return Err(Failure::invalid(format!("limit goes from 1 to {ROWS}")));
         }
         Ok(Self {
-            list,
             status,
             query,
             limit,
         })
     }
 
-    fn includes(&self, note: &Note) -> bool {
-        self.list == note.list && self.status.includes(note.status)
-    }
-
-    /// The cards of the page that starts at `offset`, in the list's order, and where the next
+    /// The cards of the page that starts at `offset`, in the board's order, and where the next
     /// page starts, if there is one.
-    fn page<'b>(
+    fn page<'a>(
         &self,
-        book: &'b NoteBook,
+        book: &'a NoteBook,
         offset: usize,
         cancelled: &dyn Fn() -> bool,
-    ) -> Result<(Vec<&'b Note>, Option<usize>), Failure> {
+    ) -> Result<(Vec<&'a Note>, Option<usize>), Failure> {
         // The cursor names the last row's index in the unchanged book, also the tie breaker.
         let after = offset.checked_sub(1).map(|i| (i, &book.notes[i]));
         let query = self
@@ -167,28 +126,26 @@ impl<'a> Filter<'a> {
             if cancelled() {
                 return Err(Failure::Cancelled);
             }
-            if !self.includes(note) {
+            if !self.status.includes(note.status()) {
                 continue;
             }
             if after
-                .is_some_and(|(j, previous)| !list_order(previous, note).then(j.cmp(&i)).is_lt())
+                .is_some_and(|(j, previous)| !board_order(previous, note).then(j.cmp(&i)).is_lt())
             {
                 continue;
             }
             // A later tie follows the extra row, so it cannot change this page or its cursor.
             if found
                 .get(self.limit)
-                .is_some_and(|(_, last)| !list_order(last, note).is_gt())
-                || query
-                    .as_ref()
-                    .is_some_and(|q| !note.text.to_lowercase().contains(q))
+                .is_some_and(|(_, last)| !board_order(last, note).is_gt())
+                || query.as_ref().is_some_and(|q| !mentions(note, q))
             {
                 continue;
             }
             if found.len() > self.limit {
                 found.pop();
             }
-            let position = found.partition_point(|(_, n)| !list_order(n, note).is_gt());
+            let position = found.partition_point(|(_, n)| !board_order(n, note).is_gt());
             found.insert(position, (i, note));
         }
         let next = (found.len() > self.limit).then(|| found[self.limit - 1].0 + 1);
@@ -197,30 +154,39 @@ impl<'a> Filter<'a> {
     }
 }
 
+/// Whether a card's text has `query`, a phrase in lowercase, or that of one of its sub-tasks.
+fn mentions(note: &Note, query: &str) -> bool {
+    let theirs = note.subtasks.iter().map(|s| &s.text);
+    let mut texts = [&note.text].into_iter().chain(theirs);
+    texts.any(|text| text.to_lowercase().contains(query))
+}
+
+/// The rows of a page of cards beside how many of the board's are open, and where the next page
+/// starts, if there is one.
 fn todos(
     book: &NoteBook,
-    page: &Page<'_>,
+    versions: &Versions,
     offset: usize,
-    filter: Filter<'_>,
+    filter: Filter,
     cancelled: &dyn Fn() -> bool,
-) -> Outcome {
+) -> Result<(Value, Option<usize>), Failure> {
     let (found, next) = filter.page(book, offset, cancelled)?;
-    let queue = to_do(book, filter.list);
+    let queue = to_do(book);
     let rows = found
         .into_iter()
         .map(|note| {
             let number = queue.iter().position(|n| n.id == note.id).map(|i| i + 1);
-            row(note, number, page.versions)
+            row(note, number, versions)
         })
         .collect::<Vec<_>>();
-    page.result(json!({"todos":rows}), next)
+    Ok((json!({"openCount":book.count().open, "todos":rows}), next))
 }
 
-/// The cards of a list in To do, in the order that numbers them on the board (`noteNumber` in
+/// The cards in To do, in the order that numbers them on the board (`noteNumber` in
 /// `src/modules/notes/domain/status.ts`).
-fn to_do<'a>(book: &'a NoteBook, list: &str) -> Vec<&'a Note> {
-    let mut notes = book.in_place(list, "");
-    notes.retain(|n| n.status == NoteStatus::Todo);
+fn to_do(book: &NoteBook) -> Vec<&Note> {
+    let mut notes = book.in_place(None);
+    notes.retain(|n| n.status() == NoteStatus::Todo);
     notes
 }
 
@@ -229,39 +195,15 @@ fn row(note: &Note, number: Option<usize>, versions: &Versions) -> Value {
     let (title, title_cut) = cut(&note.text[title], SNIPPET);
     let (description, description_cut) = cut(&note.text[description], SNIPPET);
     let mut row = json!({"id":note.id, "title":title, "description":description,
-        "truncated":title_cut || description_cut, "status":note.status,
+        "truncated":title_cut || description_cut, "status":note.status(),
         "revision":versions.revision(&note.id), "imageCount":note.images.len()});
     if let Some(number) = number {
         row["number"] = number.into();
     }
-    row
-}
-
-fn detail(page: &Page<'_>, note: &Note, offset: usize) -> Outcome {
-    // Text bytes and the following image rows share a cursor, even for an image-only card.
-    let start = offset.min(note.text.len());
-    let (length, image_limit) = text_window(&note.text[start..]);
-    let end = start + length;
-    let mut images = Vec::new();
-    let mut next = end;
-    if end == note.text.len() {
-        let skip = offset.saturating_sub(end);
-        next += skip;
-        for image in note.images.iter().skip(skip).take(image_limit) {
-            images.push(json!({"id":image.id,"mimeType":image.kind.mime(),"width":image.width,"height":image.height,"bytes":image.bytes}));
-            next += 1;
-        }
+    if !note.subtasks.is_empty() {
+        let done = |s: &&Subtask| s.status == SubtaskStatus::Done;
+        row["subtaskCount"] = note.subtasks.len().into();
+        row["subtasksDone"] = note.subtasks.iter().filter(done).count().into();
     }
-    let more = next < note.text.len() + note.images.len();
-    let (title, description) = text_parts(&note.text);
-    let here = |part: Range<usize>| {
-        let part = note.text.get(part.start.max(start)..part.end.min(end));
-        part.unwrap_or_default()
-    };
-    page.result(
-        json!({"id":note.id,"listId":note.list,"status":note.status,
-        "revision":page.versions.revision(&note.id),"title":here(title),
-        "description":here(description),"images":images}),
-        more.then_some(next),
-    )
+    row
 }

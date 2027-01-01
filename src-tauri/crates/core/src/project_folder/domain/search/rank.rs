@@ -51,7 +51,7 @@ pub struct Ranker {
 impl Ranker {
     pub fn new(query: &str, texts: Texts) -> Self {
         // prose scored as paths, whose word starts weigh a little less than in names: a word in a
-        // sentence ranks under the same word naming a file, which ranks under a list or panel
+        // sentence ranks under the same word naming a file, which ranks under a project
         let config = match texts {
             Texts::Names => Config::DEFAULT,
             Texts::Paths | Texts::Prose => Config::DEFAULT.match_paths(),
@@ -314,10 +314,10 @@ mod tests {
             let (ranked, _) = Ranker::new(query, texts).rank(&[text], 1);
             ranked[0].score
         };
-        let list = score("seed", Texts::Names, "Seed data");
+        let name = score("seed", Texts::Names, "Seed data");
         let file = score("seed", Texts::Paths, "db/seed.sql");
         let note = score("seed", Texts::Prose, "Add seed data for the e2e tests");
-        assert!(list > file && file > note, "{list} {file} {note}");
+        assert!(name > file && file > note, "{name} {file} {note}");
     }
 
     #[test]

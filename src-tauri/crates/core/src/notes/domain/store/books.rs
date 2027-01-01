@@ -4,9 +4,9 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use super::{KeptBook, NotesStore, FIRST_LIST_ID, FIRST_LIST_NAME, INBOX_FOLDER};
-use crate::notes::domain::book::{NoteBook, Touched};
-use crate::notes::domain::contracts::{Book, NoteList, StoredProject};
+use super::{KeptBook, NotesStore, INBOX_FOLDER};
+use crate::notes::domain::book::NoteBook;
+use crate::notes::domain::contracts::{Book, StoredProject};
 use crate::notes::domain::files::{
     folder_name, project_folders, read_folder, sweep, write_json, FolderFiles, PROJECT_FILE,
 };
@@ -48,15 +48,6 @@ impl NotesStore {
         }
     }
 
-    /// The list a book without lists gets, named in the language of the app.
-    fn first_list(&self) -> NoteList {
-        let name = lock(&self.first_list_name).unwrap_or(FIRST_LIST_NAME);
-        NoteList {
-            id: FIRST_LIST_ID.into(),
-            name: name.into(),
-        }
-    }
-
     /// Removes the image files no note of `book` has, the first time this run reads it.
     fn sweep_once(
         &self,
@@ -74,16 +65,11 @@ impl NotesStore {
     fn load(&self, storage: &dyn NotesStorage, book: &Book) -> anyhow::Result<KeptBook> {
         let started = Instant::now();
         let folder = self.folder_of(storage, book)?;
-        let FolderFiles {
-            lists,
-            notes,
-            open_list,
-            images,
-        } = match folder.as_deref() {
+        let FolderFiles { notes, images } = match folder.as_deref() {
             Some(folder) => read_folder(storage, folder)?,
             None => FolderFiles::default(),
         };
-        let (notes, pending) = NoteBook::mended(lists, notes, open_list, || self.first_list());
+        let (notes, pending) = NoteBook::mended(notes);
         if let Some(folder) = folder.as_deref() {
             self.sweep_once(storage, book, folder, &notes, &images);
         }
@@ -125,8 +111,7 @@ impl NotesStore {
         Err(error)
     }
 
-    /// The folder of a book, made with its `project.json` when nothing of it is written yet: the
-    /// first list, made in memory, is then written with the next change.
+    /// The folder of a book, made with its `project.json` when nothing of it is written yet.
     pub(super) fn folder(
         &self,
         storage: &dyn NotesStorage,
@@ -148,7 +133,6 @@ impl NotesStore {
                     .get_or_insert_with(HashMap::new)
                     .insert(id.clone(), folder.clone());
                 kept.folder = Some(folder.clone());
-                kept.pending.push(Touched::Lists);
                 Ok(folder)
             }
         }

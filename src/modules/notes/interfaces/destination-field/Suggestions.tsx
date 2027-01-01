@@ -1,10 +1,10 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
-import { IconFolderCode, IconInbox, IconList, IconPlus } from '@tabler/icons-react';
+import { IconFolderCode, IconInbox } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import { FolderPath } from '@/shared/projects/FolderPath';
 import { RemoteTag } from '@/shared/projects/RemoteTag';
-import type { MoveBook, MoveRow } from '../../domain/destination';
+import type { MoveBook } from '../../domain/destination';
 import { INBOX_BOOK } from '../../domain/notes.types';
 import type { Destination } from './use-destination';
 
@@ -16,7 +16,7 @@ export function Suggestions({
 }: {
     destination: Destination;
     inline: boolean;
-    onEnter: (row: MoveRow) => void;
+    onEnter: (book: MoveBook) => void;
 }) {
     const { rows, shared } = destination;
     return (
@@ -27,19 +27,19 @@ export function Suggestions({
                     : 'max-h-[var(--available-height)] overflow-auto overscroll-contain'
             }
         >
-            {rows.map((row, index) => (
+            {rows.map((book, index) => (
                 <Autocomplete.Item
-                    key={rowKey(row)}
-                    value={row}
+                    key={book.book}
+                    value={book}
                     index={index}
                     onClick={(event) => {
                         // the row acts as ↵ does, the field kept as it is
                         event.preventBaseUIHandler();
-                        onEnter(row);
+                        onEnter(book);
                     }}
                     className="pick-row group min-h-[34px] py-1"
                 >
-                    <Row row={row} shared={row.kind === 'book' && shared.has(row.book)} />
+                    <Row book={book} shared={shared.has(book)} />
                 </Autocomplete.Item>
             ))}
         </Autocomplete.List>
@@ -69,44 +69,16 @@ export function SuggestionsPopup({ children }: { children: ReactNode }) {
     );
 }
 
-/** A suggestion: a book (its folder under it when another has its name), a list, or a new one. */
-function Row({ row, shared }: { row: MoveRow; shared: boolean }) {
-    const { t } = useTranslation();
-    const iconClass = 'shrink-0 text-ui-text-muted group-data-highlighted:text-ui-accent-on-soft';
-    if (row.kind === 'newList') {
-        return (
-            <>
-                <IconPlus size={16} stroke={1.75} className={iconClass} />
-                <span className="min-w-0 truncate">
-                    {t('notes.moveNewList', { name: row.name })}
-                </span>
-            </>
-        );
-    }
-    if (row.kind === 'list') {
-        return (
-            <>
-                <IconList size={16} stroke={1.75} className={iconClass} />
-                <span className="min-w-0 truncate">{row.list.name}</span>
-            </>
-        );
-    }
-    return <BookRow book={row.book} shared={shared} iconClass={iconClass} />;
-}
-
-function BookRow({
-    book,
-    shared,
-    iconClass,
-}: {
-    book: MoveBook;
-    shared: boolean;
-    iconClass: string;
-}) {
+/** A suggestion: a book, its folder under it when another has its name. */
+function Row({ book, shared }: { book: MoveBook; shared: boolean }) {
     const Icon = book.book === INBOX_BOOK ? IconInbox : IconFolderCode;
     return (
         <>
-            <Icon size={16} stroke={1.75} className={iconClass} />
+            <Icon
+                size={16}
+                stroke={1.75}
+                className="shrink-0 text-ui-text-muted group-data-highlighted:text-ui-accent-on-soft"
+            />
             <span className="flex min-w-0 flex-col">
                 <span className="truncate">{book.name}</span>
                 {book.folder && shared ? <FolderPath path={book.folder.root} /> : null}
@@ -114,10 +86,4 @@ function BookRow({
             <RemoteTag folder={book.folder} className="ml-auto" />
         </>
     );
-}
-
-function rowKey(row: MoveRow): string {
-    if (row.kind === 'book') return `book:${row.book.book}`;
-    if (row.kind === 'list') return `list:${row.list.id}`;
-    return row.kind;
 }

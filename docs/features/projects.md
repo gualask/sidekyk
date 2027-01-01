@@ -41,7 +41,7 @@ shows them: `overview.md`.
   name's); the folders: `project-folders.md`. Everything of a project (its notes) is keyed by `id`,
   made once (16 random hex digits, `shared/id.rs`), whose form the frontend never reads. Stored in
   this same form in app data beside the settings, read whole (one that does not read:
-  `../backend.md`); changes run in one mutation scope, in order.
+  `../backend-app.md`); changes run in one mutation scope, in order.
 - A folder is one project's: `ProjectList::at` finds a project by place (`Location::same_place`:
   roots by component, case ignored on macOS and Windows, the distro too). Places are compared only
   in `projects/domain/place.rs`, also for an export inside a project (`holds`).
@@ -68,8 +68,8 @@ shows them: `overview.md`.
 ## Decisions
 
 - One container, the project: not global notes beside projects (two navigations, two
-  places for a note); lists are topics inside it, the Inbox the one place outside. The panel
-  comes from what a project has, never from a template the user picks.
+  places for a note); the Inbox is the one place outside. The panel comes from what a project has,
+  never from a template the user picks.
 - Id made once and kept, not made from the location: a project without folder
   has no location, one with several no single one. A folder is one project's, found by place.
 - Locate… onto another project's folder refused, not a merge: it changes a folder

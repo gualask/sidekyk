@@ -38,7 +38,7 @@ the top bar. Why two levels: `../product.md`. Keys, settings, toasts and what ev
   `zoom`, `toPanel`, `toNotes`); every level change goes through one function, in a view transition
   (`shared/ui/zoom-transition.ts`: `ZOOM_NAMES`, `side` and `content`, one element at a time each).
   Level 1 needs a project and a folder on screen; another project opens at the level seen. What is
-  asked (a file, a list, a note, the Inbox's field) is a request addressed by level (`app/asked.ts`,
+  asked (a file, a note, a sub-task, the Inbox's field) is a request addressed by level (`app/asked.ts`,
   `../architecture.md`, Frontend), so a switch leaves it behind.
 - The row selected and the project on screen (`app/project-entry.ts`): `select` shows a row at
   once and puts it on screen once it rests 150 ms (`SETTLE_MS`), its folder then told to the

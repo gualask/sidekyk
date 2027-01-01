@@ -1,37 +1,27 @@
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { IconX } from '@tabler/icons-react';
 import type { ComponentProps, RefObject } from 'react';
-import { type Translator, useTranslation } from '@/shared/i18n';
-import { keysLabel } from '@/shared/platform/keys';
+import { useTranslation } from '@/shared/i18n';
 import { hasModifier } from '@/shared/platform/shortcut';
 import { PickerField } from '@/shared/ui/PickerDialog';
-import {
-    choiceName,
-    completed,
-    goesToInbox,
-    type MoveRow,
-    type MoveState,
-    type MoveSubject,
-    moveOf,
-    typed,
-    withoutChip,
-} from '../../domain/destination';
-import { openListOf } from '../../domain/notes';
-import { INBOX_BOOK, type ProjectNotes } from '../../domain/notes.types';
+import { type MoveBook, type MoveState, typed } from '../../domain/destination';
+import { INBOX_BOOK } from '../../domain/notes.types';
 import { Suggestions, SuggestionsPopup } from './Suggestions';
 import type { Destination } from './use-destination';
+
+/** The field with its chip taken away. */
+const NOTHING_TYPED: MoveState = { kind: 'typing', query: '' };
 
 /** A key pressed in the field, as Base UI gives it. */
 type FieldKeyEvent = Parameters<NonNullable<ComponentProps<typeof PickerField>['onKeyDown']>>[0];
 
 /**
- * The field that chooses where something goes, as Move and a new note have it: the chips
- * (the book, then its list) before what is typed, suggestions ranked as the palette ranks names.
- * `Tab` makes the suggestion chosen a chip, and with none leaves the field; Backspace on the empty
- * field takes the last chip away, as × does; typing over a chip that ends the way (a list, the
- * Inbox) chooses again in its place; `↵` calls `onEnter` with the suggestion chosen, if any. The
- * suggestions show under the field, always (a dialog), or in a popup by it while `popup` says (a
- * compact bar).
+ * The field that chooses a book for something, as Move and a new note have it: the one chosen, as a
+ * chip, or what is typed, the suggestions ranked as the palette ranks names. For a note being
+ * written `Tab` makes the suggestion chosen a chip, and with none leaves the field; Backspace takes
+ * the chip away, as × does; typing over it chooses again in its place. `↵` calls `onEnter` with the
+ * suggestion chosen, if any. The suggestions show under the field, always (a dialog), or in a popup
+ * by it while `popup` says (a compact bar).
  */
 export function DestinationField({
     destination,
@@ -51,14 +41,16 @@ export function DestinationField({
     popup?: boolean | null;
     /** The field's margins, when not under a dialog's title. */
     place?: string;
-    onEnter: (row: MoveRow | null) => void;
+    onEnter: (book: MoveBook | null) => void;
     /** `Esc` in the field, if it takes it (else the dialog's). */
     onEscape?: () => void;
     onFocus?: () => void;
     onBlur?: () => void;
 }) {
-    const i18n = useTranslation();
-    const { subject, state, setState, rows, chipNotes } = destination;
+    const { t } = useTranslation();
+    const { subject, chosen, query, setState, rows } = destination;
+    // from the Inbox a note goes to a project alone
+    const projectsOnly = subject.kind === 'note' && subject.book === INBOX_BOOK;
     const list = (
         <Suggestions destination={destination} inline={popup === null} onEnter={onEnter} />
     );
@@ -70,21 +62,33 @@ export function DestinationField({
             inline={popup === null}
             items={rows}
             filter={null}
-            value={state.query}
-            onValueChange={(query) => setState((current) => typed(current, query))}
-            itemToStringValue={(row: MoveRow) => choiceName(row)}
+            value={query}
+            onValueChange={(next) => setState((current) => typed(current, next))}
+            itemToStringValue={(book: MoveBook) => book.name}
             autoHighlight
-            onItemHighlighted={(row) => destination.setHighlighted(row ?? null)}
+            onItemHighlighted={(book) => destination.setHighlighted(book ?? null)}
         >
             <PickerField
                 place={place}
                 pending={destination.pending}
-                before={<Chips state={state} onChange={setState} input={input} />}
+                before={
+                    chosen ? (
+                        <Chip
+                            name={chosen.name}
+                            onRemove={() => {
+                                setState(NOTHING_TYPED);
+                                input.current?.focus();
+                            }}
+                        />
+                    ) : null
+                }
                 ref={input}
                 aria-label={label}
                 // what to type, while its suggestions can show
                 placeholder={
-                    popup === false ? undefined : placeholder(subject, state, chipNotes, i18n)
+                    popup === false
+                        ? undefined
+                        : t(projectsOnly ? 'notes.moveToProject' : 'notes.moveToBook')
                 }
                 onFocus={onFocus}
                 onBlur={onBlur}
@@ -99,27 +103,24 @@ export function DestinationField({
 function fieldKey(
     event: FieldKeyEvent,
     destination: Destination,
-    onEnter: (row: MoveRow | null) => void,
+    onEnter: (book: MoveBook | null) => void,
     onEscape: (() => void) | undefined,
 ) {
-    const { subject, state, setState } = destination;
+    const { subject, chosen, setState, highlighted } = destination;
     if (hasModifier(event)) return;
     if (event.key === 'Tab' && !event.shiftKey) {
-        const next = completed(subject, state, destination.highlighted);
-        if (next === state) return;
+        if (subject.kind !== 'new' || !highlighted) return;
         event.preventDefault();
-        setState(next);
+        setState({ kind: 'chosen', book: highlighted });
     } else if (event.key === 'Backspace') {
-        const next = withoutChip(state);
-        if (next) {
-            event.preventDefault();
-            setState(next);
-        }
+        if (!chosen) return;
+        event.preventDefault();
+        setState(NOTHING_TYPED);
     } else if (event.key === 'Enter') {
         // one way for every ↵: with a row chosen or not
         event.preventDefault();
         event.preventBaseUIHandler();
-        onEnter(destination.highlighted);
+        onEnter(highlighted);
     } else if (event.key === 'Escape' && onEscape) {
         // the field's alone: a dialog around it (a new card's box) stays open
         event.preventDefault();
@@ -127,40 +128,6 @@ function fieldKey(
         event.stopPropagation();
         onEscape();
     }
-}
-
-/**
- * The chips before what is typed: the book, then its list, if chosen. A chip taken away by a
- * click: the field keeps the focus.
- */
-function Chips({
-    state,
-    onChange,
-    input,
-}: {
-    state: MoveState;
-    onChange: (state: MoveState) => void;
-    input: RefObject<HTMLInputElement | null>;
-}) {
-    if (!state.chip) return null;
-    const change = (next: MoveState) => {
-        onChange(next);
-        input.current?.focus();
-    };
-    return (
-        <>
-            <Chip
-                name={state.chip.name}
-                onRemove={() => change({ chip: null, list: null, query: '' })}
-            />
-            {state.list ? (
-                <Chip
-                    name={choiceName(state.list)}
-                    onRemove={() => change({ ...state, list: null })}
-                />
-            ) : null}
-        </>
-    );
 }
 
 /**
@@ -185,31 +152,4 @@ function Chip({ name, onRemove }: { name: string; onRemove: () => void }) {
             </button>
         </span>
     );
-}
-
-/**
- * What the field asks for: a book; a list of the chip's project, or `↵` for the one it opens on;
- * `↵` for the Inbox, where a note is moved there; nothing once a list is chosen.
- */
-function placeholder(
-    subject: MoveSubject,
-    state: MoveState,
-    chipNotes: ProjectNotes | undefined,
-    { t }: Translator,
-): string | undefined {
-    const { chip } = state;
-    if (state.list) return undefined;
-    const books = t(goesToInbox(subject) ? 'notes.moveToBook' : 'notes.moveToProject');
-    if (!chip) return books;
-    if (chip.book === INBOX_BOOK) {
-        // a note being written is there already: typing chooses another
-        return subject.kind === 'new'
-            ? books
-            : t('notes.moveToInbox', { enter: keysLabel('Enter') });
-    }
-    // ↵ alone goes into the list the project opens on, unless the note is already there
-    const alone = moveOf(subject, { chip, list: null, query: '' }, chipNotes);
-    return chipNotes && alone
-        ? t('notes.moveToListOr', { enter: keysLabel('Enter'), list: openListOf(chipNotes).name })
-        : t('notes.moveToList');
 }

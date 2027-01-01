@@ -1,4 +1,4 @@
-import { type RefObject, useRef } from 'react';
+import { type RefObject, useEffect, useEffectEvent, useRef } from 'react';
 
 export type Field = RefObject<HTMLTextAreaElement | null>;
 
@@ -14,13 +14,25 @@ export function useFields() {
         last,
         /** Gives the focus back to the one that had it last. */
         back: () => (last.current ?? title.current)?.focus(),
-        /** What takes the focus as the box opens: the text goes on from its end. */
-        start: () => {
-            const field = description.current?.value ? description.current : title.current;
-            field?.setSelectionRange(field.value.length, field.value.length);
-            return field;
-        },
     };
 }
 
 export type Fields = ReturnType<typeof useFields>;
+
+/**
+ * Gives the focus to what a box shows, as it comes: to what `first` gives, if anything, else to its
+ * fields, where the text goes on from its end.
+ */
+export function useStartFocus(
+    { title, description }: Fields,
+    first: () => HTMLElement | null = () => null,
+) {
+    const start = useEffectEvent(() => {
+        const other = first();
+        if (other) return other.focus();
+        const field = description.current?.value ? description.current : title.current;
+        field?.setSelectionRange(field.value.length, field.value.length);
+        field?.focus();
+    });
+    useEffect(() => start(), []);
+}

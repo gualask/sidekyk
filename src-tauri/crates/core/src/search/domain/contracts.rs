@@ -28,20 +28,6 @@ pub struct ProjectMatch {
     pub highlights: Vec<Highlight>,
 }
 
-/// A list of notes of the project searched, or of any project at all projects.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ListMatch {
-    /// Its book: its project's id.
-    pub book: String,
-    pub id: String,
-    pub name: String,
-    /// As `ProjectMatch::score`.
-    pub score: u32,
-    /// In the name.
-    pub highlights: Vec<Highlight>,
-}
-
 /// Part of a note around the text found in it, on one line, `…` where cut.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,29 +36,38 @@ pub struct Snippet {
     pub highlights: Vec<Highlight>,
 }
 
-/// A note of the project searched, or of any book at all projects, holding every word typed.
+/// A note of the project searched, or of any book at all projects, or a sub-task of one, holding
+/// every word typed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteMatch {
     /// Its book: its project's id, or `INBOX_BOOK`.
     pub book: String,
+    /// The note, or the one the sub-task found is in.
     pub id: String,
-    pub list: String,
-    pub list_name: String,
-    /// Its first line that is not blank.
+    /// The sub-task found; none for the note itself.
+    pub subtask: Option<FoundSubtask>,
+    /// The first line that is not blank of what was found.
     pub title: String,
     /// As `ProjectMatch::score`.
     pub score: u32,
     /// In the title; none when the words are not all in it.
     pub highlights: Vec<Highlight>,
-    /// Where the first word is in the note, when they are not all in the title.
+    /// Where the first word is in the text, when they are not all in the title.
     pub snippet: Option<Snippet>,
 }
 
-/// The matches, best first in each group. Typed: the projects, with the lists and notes of every
-/// book, when no project is searched; a project's own files, lists and notes when one is, no other
-/// project. With nothing typed: every project, inside one too (where to go), no files, lists or
-/// notes.
+/// Which sub-task of a note was found, and that note's title, which its row says.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundSubtask {
+    pub id: String,
+    pub note_title: String,
+}
+
+/// The matches, best first in each group. Typed: the projects, with the notes of every book, when
+/// no project is searched; a project's own files and notes when one is, no other project. With
+/// nothing typed: every project, inside one too (where to go), no files nor notes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResults {
@@ -80,7 +75,6 @@ pub struct SearchResults {
     pub files: Vec<FileMatch>,
     /// The files that matched past the ones sent.
     pub more_files: u32,
-    pub lists: Vec<ListMatch>,
     pub notes: Vec<NoteMatch>,
 }
 
@@ -140,26 +134,32 @@ mod tests {
                 },
             ],
             more_files: 2,
-            lists: vec![ListMatch {
-                book: "/r".into(),
-                id: "l1".into(),
-                name: "Release".into(),
-                score: 40,
-                highlights: vec![[0, 2]],
-            }],
-            notes: vec![NoteMatch {
-                book: "inbox".into(),
-                id: "n1".into(),
-                list: "l1".into(),
-                list_name: "Release".into(),
-                title: "Bump version".into(),
-                score: 50,
-                highlights: vec![],
-                snippet: Some(Snippet {
-                    text: "…the version…".into(),
-                    highlights: vec![[5, 12]],
-                }),
-            }],
+            notes: vec![
+                NoteMatch {
+                    book: "inbox".into(),
+                    id: "n1".into(),
+                    subtask: None,
+                    title: "Bump version".into(),
+                    score: 50,
+                    highlights: vec![],
+                    snippet: Some(Snippet {
+                        text: "…the version…".into(),
+                        highlights: vec![[5, 12]],
+                    }),
+                },
+                NoteMatch {
+                    book: "/r".into(),
+                    id: "n2".into(),
+                    subtask: Some(FoundSubtask {
+                        id: "s1".into(),
+                        note_title: "Release".into(),
+                    }),
+                    title: "Total".into(),
+                    score: 40,
+                    highlights: vec![[0, 3]],
+                    snippet: None,
+                },
+            ],
         };
         assert_eq!(
             serde_json::to_value(&results).unwrap(),
@@ -177,23 +177,26 @@ mod tests {
                     { "path": "README.md", "mark": null, "score": 0, "highlights": [] }
                 ],
                 "moreFiles": 2,
-                "lists": [{
-                    "book": "/r",
-                    "id": "l1",
-                    "name": "Release",
-                    "score": 40,
-                    "highlights": [[0, 2]]
-                }],
-                "notes": [{
-                    "book": "inbox",
-                    "id": "n1",
-                    "list": "l1",
-                    "listName": "Release",
-                    "title": "Bump version",
-                    "score": 50,
-                    "highlights": [],
-                    "snippet": { "text": "…the version…", "highlights": [[5, 12]] }
-                }]
+                "notes": [
+                    {
+                        "book": "inbox",
+                        "id": "n1",
+                        "subtask": null,
+                        "title": "Bump version",
+                        "score": 50,
+                        "highlights": [],
+                        "snippet": { "text": "…the version…", "highlights": [[5, 12]] }
+                    },
+                    {
+                        "book": "/r",
+                        "id": "n2",
+                        "subtask": { "id": "s1", "noteTitle": "Release" },
+                        "title": "Total",
+                        "score": 40,
+                        "highlights": [[0, 3]],
+                        "snippet": null
+                    }
+                ]
             })
         );
     }

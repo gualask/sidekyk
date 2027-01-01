@@ -1,4 +1,4 @@
-//! What local agents ask over MCP: the projects, and a project's notes as the cards of its boards.
+//! What local agents ask over MCP: the projects, and a project's notes as the cards of its board.
 use serde::{Deserialize, Serialize};
 
 use super::{ImageKind, NoteStatus, Place};
@@ -15,11 +15,7 @@ pub enum Operation {
     ListProjects {
         cursor: Option<String>,
     },
-    ListLists {
-        cursor: Option<String>,
-    },
     ListTodos {
-        list_id: String,
         #[serde(default)]
         status: StatusFilter,
         query: Option<String>,
@@ -50,12 +46,10 @@ impl Operation {
     }
 }
 
-/// Cards to add to one list, given by id or by name.
+/// Cards to add to a project's board.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewTodos {
-    pub list_id: Option<String>,
-    pub list_name: Option<String>,
     pub todos: Vec<NewTodo>,
     /// The bottom when not given.
     pub place: Option<Place>,
@@ -68,17 +62,30 @@ pub struct NewTodo {
     pub description: Option<String>,
     #[serde(default)]
     pub status: NoteStatus,
+    #[serde(default)]
+    pub subtasks: Vec<AddedSubtask>,
 }
 
-/// Changes to cards: what they share given once, the text of each its own.
+/// A sub-task to add, with its card or to one there. Its status comes as a card's, here and in a
+/// change, so that the answer can say which are not a sub-task's.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AddedSubtask {
+    pub title: String,
+    pub description: Option<String>,
+    #[serde(default)]
+    pub status: NoteStatus,
+}
+
+/// Changes to cards: what they share given once, text and sub-tasks each its own.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TodoChanges {
     pub todos: Vec<TodoChange>,
     pub status: Option<NoteStatus>,
-    pub list_id: Option<String>,
-    pub list_name: Option<String>,
     pub place: Option<Place>,
+    /// The card they become the last sub-tasks of.
+    pub into: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -87,6 +94,22 @@ pub struct TodoChange {
     pub id: String,
     pub revision: String,
     pub edit: Option<Edit>,
+    /// Below those there.
+    #[serde(default)]
+    pub add_subtasks: Vec<AddedSubtask>,
+    #[serde(default)]
+    pub subtasks: Vec<SubtaskChange>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SubtaskChange {
+    pub id: String,
+    pub edit: Option<Edit>,
+    pub status: Option<NoteStatus>,
+    /// Made a card of its own, right below the one it was in, with the status it has by then.
+    #[serde(default)]
+    pub take_out: bool,
 }
 
 /// `new` in the place of the one passage equal to `old`, or a paragraph more at the end.
@@ -97,7 +120,7 @@ pub struct Edit {
     pub new: String,
 }
 
-/// Which cards a list gives: those not done, all of them, or those of one status.
+/// Which cards a reading gives: those not done, all of them, or those of one status.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StatusFilter {
@@ -163,8 +186,11 @@ pub enum Failure {
     Disabled,
     #[error("Project unavailable or ambiguous. Call list_projects and pass a projectId.")]
     Unavailable,
-    /// The id of a list, a card or an image.
-    #[error("{0} is not in this project. It may be gone, or in another project: check projectId and list again.")]
+    /// The id of a card or of an image.
+    #[error(
+        "{0} is not in this project. It may be gone, or in another project: check projectId and \
+         list again."
+    )]
     Missing(String),
     /// The card's id, as in the next two.
     #[error("Card {0} changed after that revision, so nothing was changed. Read it again.")]
@@ -173,7 +199,11 @@ pub enum Failure {
         "The user is editing card {0}, so nothing was changed. Try again after the editor closes."
     )]
     Editing(String),
-    #[error("old must match exactly one passage in the title or the description of card {0}. Read it again and copy a longer passage.")]
+    /// The id of a card or of a sub-task.
+    #[error(
+        "old must match exactly one passage in the title or the description of {0}. Read its card \
+         again and copy a longer passage."
+    )]
     Passage(String),
     #[error(
         "The cursor expired: the notes or the arguments changed. Start again without a cursor."
@@ -192,7 +222,10 @@ pub enum Failure {
     NoAnswer,
     #[error("Sidekyk is not running. Ask the user to start it, then try again.")]
     Offline,
-    #[error("The reply was lost and the change may have been saved. List or read the cards again before retrying.")]
+    #[error(
+        "The reply was lost and the change may have been saved. List or read the cards again \
+         before retrying."
+    )]
     Uncertain,
     #[error("This client and Sidekyk run different versions. Ask the user to restart both.")]
     Version,
@@ -209,29 +242,11 @@ pub const DEFAULT_ROWS: usize = 5;
 pub const MAX_ROWS: usize = 20;
 /// A row's title and description are cut at this many characters.
 pub const SNIPPET: usize = 160;
+/// The most cards and sub-tasks a write answers with: as many as `MAX_TEXT` holds.
+pub const MAX_ANSWERED: usize = 300;
 pub const MAX_TEXT: usize = 32 * 1024;
 // Raw bytes before the bridge encodes them, reserving room for the image block.
 pub const MAX_IMAGE: usize = (4 * 1024 * 1024 - 1024) / 4 * 3;
-
-/// How many UTF-8 bytes and image descriptors fit one text reply. Allow for
-/// the envelope and both levels of escaping (JSON within a text block).
-pub(super) fn text_window(text: &str) -> (usize, usize) {
-    let mut end = 0;
-    let mut remaining = MAX_TEXT - 512;
-    for c in text.chars() {
-        let bytes = match c {
-            '"' | '\\' => 4,
-            c if c < ' ' => 7,
-            _ => c.len_utf8(),
-        };
-        if bytes > remaining {
-            break;
-        }
-        remaining -= bytes;
-        end += c.len_utf8();
-    }
-    (end, MAX_ROWS.min(remaining / 192))
-}
 
 #[derive(Debug)]
 pub enum Reply {

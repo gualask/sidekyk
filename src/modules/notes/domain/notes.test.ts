@@ -1,23 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@/shared/i18n';
 import {
+    contentOf,
     joinedText,
-    NO_PARTS,
-    noteParts,
+    NO_TEXT,
     noteTime,
     noteTitle,
+    ownPart,
     positionAfter,
     sourceImage,
+    splitText,
     textParts,
     thumbBox,
-    withImageBack,
+    withContent,
+    withItemAt,
     withNotes,
     withoutNote,
     withTitle,
     withUpdated,
 } from './notes';
-import type { Note, ProjectNotes } from './notes.types';
-import { testNote } from './testing';
+import type { Note, NoteStatus } from './notes.types';
+import { begun, testNote } from './testing';
 
 const en = createTranslator('en', 'en');
 
@@ -29,8 +32,8 @@ describe('notes', () => {
     it('says when a note was last changed, was started, or was done', () => {
         const now = new Date(2026, 11, 29, 12, 30).getTime();
         const written = (ago: number) => note('a', 0, { edited: now - ago });
-        const since = (status: Note['status'], at: Date | number) =>
-            note('a', 0, { status, since: Number(at), edited: now });
+        const since = (status: NoteStatus, at: Date | number) =>
+            note('a', 0, { statuses: begun(status, Number(at)), edited: now });
         const done = since('done', now - 120_000);
         const today = since('in_progress', new Date(2026, 11, 29, 9, 5));
         const before = since('in_progress', new Date(2026, 11, 28, 23, 59));
@@ -49,25 +52,20 @@ describe('notes', () => {
     });
 
     it('updates notes in place, never bringing back one deleted', () => {
-        const project: ProjectNotes = {
-            lists: [{ id: 'g', name: 'General' }],
-            notes: [note('a', 0), note('b', 1)],
-            openList: 'g',
-        };
-        const updated = withUpdated(project, [note('b', -1), note('gone', 5)]);
-        expect(updated.notes.map((n) => [n.id, n.position])).toEqual([
+        const updated = withUpdated([note('a', 0), note('b', 1)], [note('b', -1), note('gone', 5)]);
+        expect(updated.map((n) => [n.id, n.position])).toEqual([
             ['a', 0],
             ['b', -1],
         ]);
         const added = withNotes(withoutNote(updated, 'a'), [note('a', 3), note('n', 4)]);
-        expect(added.notes.map((n) => [n.id, n.position])).toEqual([
+        expect(added.map((n) => [n.id, n.position])).toEqual([
             ['b', -1],
             ['a', 3],
             ['n', 4],
         ]);
     });
 
-    it('puts an image back in its place, the note as it is by then', () => {
+    it('changes the text and the images of a note or of one of its sub-tasks, alike', () => {
         const image = (id: string) => ({
             id,
             kind: 'png' as const,
@@ -77,12 +75,22 @@ describe('notes', () => {
             marked: null,
         });
         const [a, b, c] = ['a', 'b', 'c'].map(image);
-        const was = note('n', 0, { images: [a, b, c] });
-        const now = note('n', 7, { images: [a, c], text: 'written since' });
-        const notes = { lists: [], notes: [now], openList: 'g' };
-        expect(withImageBack(notes, was, b)).toEqual({ ...now, images: [a, b, c] });
-        // deleted since: as it was
-        expect(withImageBack({ ...notes, notes: [] }, was, b)).toBe(was);
+        const subtask = { id: 's', text: 'part', status: 'todo' as const, images: [a, c] };
+        const whole = note('n', 0, { images: [a, c], subtasks: [subtask] });
+        const inside = { note: 'n', subtask: 's' };
+        for (const part of [ownPart('n'), inside]) {
+            const changed = withContent(whole, part, ({ text, images }) => ({
+                text: `${text}, since`,
+                images: withItemAt(images, b, 1),
+            }));
+            const [was, now] = [whole, changed].map((note) => contentOf([note], part));
+            expect(now).toEqual({ ...was, text: `${was?.text}, since`, images: [a, b, c] });
+        }
+        expect(withContent(whole, inside, () => ({ text: 'x' })).text).toBe('n');
+        expect(contentOf([whole], { note: 'n', subtask: 'gone' })).toBeNull();
+        expect(contentOf([], ownPart('n'))).toBeNull();
+        // fewer there by then: at the end
+        expect(withItemAt([a], c, 4)).toEqual([a, c]);
     });
 
     it('splits a text into its first line that is not blank and what follows', () => {
@@ -103,15 +111,14 @@ describe('notes', () => {
         expect(noteTitle('  \n')).toBe('');
     });
 
-    it('places a note on top or right after another, among all the notes of the list', () => {
-        const done = note('b', 1, { status: 'done' });
-        const notes = [note('c', 2), done, note('x', 1.5, { list: 'r' }), note('a', 0)];
-        expect(positionAfter(notes, 'c', 'g', null)).toBe(-1);
-        expect(positionAfter(notes, 'c', 'g', 'a')).toBe(0.5);
-        expect(positionAfter(notes, 'a', 'g', 'c')).toBe(3);
-        expect(positionAfter(notes, 'x', 'g', 'b')).toBe(1.5);
-        expect(positionAfter(notes, 'a', 'r', null)).toBe(0.5);
-        expect(positionAfter([], 'z', 'g', null)).toBe(0);
+    it('places a note on top or right after another, among all the notes, done or not', () => {
+        const done = note('b', 1, { statuses: begun('done') });
+        const notes = [note('c', 2), done, note('a', 0)];
+        expect(positionAfter(notes, 'c', null)).toBe(-1);
+        expect(positionAfter(notes, 'c', 'a')).toBe(0.5);
+        expect(positionAfter(notes, 'a', 'c')).toBe(3);
+        expect(positionAfter(notes, 'new', 'b')).toBe(1.5);
+        expect(positionAfter([], 'new', null)).toBe(0);
     });
 });
 
@@ -123,24 +130,24 @@ describe('the two fields of a note', () => {
             'Plan\n\n\n  - a\n\n  - b',
             '- one\n- two',
         ]) {
-            expect(joinedText(noteParts(text))).toBe(text);
+            expect(joinedText(splitText(text))).toBe(text);
         }
-        expect(noteParts('  \n')).toEqual(NO_PARTS);
+        expect(splitText('  \n')).toEqual(NO_TEXT);
     });
 
     it('are written apart by a blank line, the blanks around them left out', () => {
-        const parts = { ...NO_PARTS, title: ' Plan ', description: '\n  - a\n  - b\n\n' };
-        expect(joinedText(parts)).toBe('Plan\n\n  - a\n  - b');
-        expect(joinedText({ ...parts, title: ' ' })).toBe('  - a\n  - b');
-        expect(joinedText({ ...parts, description: ' \n ' })).toBe('Plan');
-        expect(joinedText(NO_PARTS)).toBe('');
+        const text = { ...NO_TEXT, title: ' Plan ', description: '\n  - a\n  - b\n\n' };
+        expect(joinedText(text)).toBe('Plan\n\n  - a\n  - b');
+        expect(joinedText({ ...text, title: ' ' })).toBe('  - a\n  - b');
+        expect(joinedText({ ...text, description: ' \n ' })).toBe('Plan');
+        expect(joinedText(NO_TEXT)).toBe('');
     });
 
     it('share the lines pasted in the title: the first there, the rest on top of the other', () => {
-        const parts = { ...NO_PARTS, title: 'Pl', description: 'already there' };
-        expect(withTitle(parts, 'Plan')).toEqual({ ...parts, title: 'Plan' });
-        expect(withTitle(parts, 'Plan\n\none\ntwo')).toEqual({
-            ...parts,
+        const text = { ...NO_TEXT, title: 'Pl', description: 'already there' };
+        expect(withTitle(text, 'Plan')).toEqual({ ...text, title: 'Plan' });
+        expect(withTitle(text, 'Plan\n\none\ntwo')).toEqual({
+            ...text,
             title: 'Plan',
             description: 'one\ntwo\nalready there',
         });

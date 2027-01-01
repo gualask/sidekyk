@@ -27,7 +27,7 @@ export function MarkEditor({
 }: {
     book: string;
     image: NoteImage;
-    /** The marks of the note's other images: a new letter comes after theirs. */
+    /** The marks of the images beside it (`marksBesides`): a new letter comes after theirs. */
     taken: readonly Mark[];
     onDone: (marks: Mark[] | null) => Promise<boolean>;
     onCancel: () => void;

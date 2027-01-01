@@ -1,12 +1,4 @@
-import {
-    doneNotes,
-    INBOX_BOOK,
-    type Note,
-    type NoteList,
-    noteTitle,
-    openNotes,
-    type ProjectNotes,
-} from '@/modules/notes';
+import { doneNotes, isOpen, type Note, noteTitle, openNotes, type Subtask } from '@/modules/notes';
 import { type ChangedFile, changeMarks } from '@/modules/project-folder';
 import type {
     ContentEnd,
@@ -68,7 +60,7 @@ const FILE_LIMIT = 500;
 const NOTE_LIMIT = 50;
 
 /** The notes searched, by book: the project's on screen, or every book's (the Inbox first). */
-type Books = readonly (readonly [string, ProjectNotes])[];
+type Books = readonly (readonly [string, readonly Note[]])[];
 
 /** As the backend's `search`. */
 export function fixtureSearch(
@@ -82,15 +74,11 @@ export function fixtureSearch(
         projects: [],
         files: [],
         moreFiles: 0,
-        lists: [],
         notes: [],
     };
     // typed inside a project, no project
     if (!request.projectId || !query) results.projects = foundProjects(query, projects);
-    if (query) {
-        results.lists = bestFirst(foundLists(query, books));
-        results.notes = bestFirst(foundNotes(query, books)).slice(0, NOTE_LIMIT);
-    }
+    if (query) results.notes = bestFirst(foundNotes(query, books)).slice(0, NOTE_LIMIT);
     if (!query || !files) return results;
     const found = fixtureFileMatches(query, files, FILE_LIMIT);
     results.files = found.files;
@@ -146,55 +134,50 @@ function foundProjects(query: string, projects: readonly ProjectInfo[]): SearchR
     });
 }
 
-/** The lists whose name matches; none of the Inbox, whose one list is never shown. */
-function foundLists(query: string, books: Books): SearchResults['lists'] {
-    return books
-        .filter(([book]) => book !== INBOX_BOOK)
-        .flatMap(([book, { lists }]) =>
-            lists.flatMap((list) => {
-                const highlights = match(list.name, query);
-                return highlights ? [{ book, ...list, score: score(highlights), highlights }] : [];
-            }),
-        );
+/** A text the words are looked for in: a note's, or that of one of its sub-tasks. */
+interface Searched {
+    book: string;
+    note: Note;
+    subtask: Subtask | null;
 }
 
 /**
- * The notes holding every word typed (two letters at least), by first line or with the part around
- * the first word, in the order the backend's `search_every_book` gives equal ones: open before
- * done, then book by book, then list by list.
+ * The notes and sub-tasks holding every word typed (two letters at least), by first line or with
+ * the part around the first word, in the order the backend's `search_every_book` gives equal ones:
+ * open before done, a note before a sub-task, then book by book.
  */
 function foundNotes(query: string, books: Books): SearchResults['notes'] {
     if (query.length < 2) return [];
-    const inOrder = (notesOf: typeof openNotes) =>
-        books.flatMap(([book, { lists, notes }]) =>
-            lists.flatMap((list) =>
-                notesOf(notes, list.id).flatMap((note) => foundNote(query, book, list, note)),
-            ),
-        );
-    return [...inOrder(openNotes), ...inOrder(doneNotes)];
+    const searched = books.flatMap(([book, notes]) =>
+        [...openNotes(notes), ...doneNotes(notes)].flatMap((note) =>
+            [null, ...note.subtasks].map((subtask): Searched => ({ book, note, subtask })),
+        ),
+    );
+    return searched.sort((a, b) => rank(a) - rank(b)).flatMap((text) => foundNote(query, text));
 }
 
-/** The note as found, or nothing when it lacks a word of the query. */
-function foundNote(
-    query: string,
-    book: string,
-    list: NoteList,
-    note: Note,
-): SearchResults['notes'] {
-    const inText = words(note.text, query);
+/** As the backend's `Searched::rank`. */
+function rank({ note, subtask }: Searched): number {
+    const done = !isOpen(note) || subtask?.status === 'done';
+    return (done ? 2 : 0) + (subtask ? 1 : 0);
+}
+
+/** The note or sub-task as found, or nothing when it lacks a word of the query. */
+function foundNote(query: string, { book, note, subtask }: Searched): SearchResults['notes'] {
+    const { text } = subtask ?? note;
+    const inText = words(text, query);
     if (!inText) return [];
-    const title = noteTitle(note.text);
+    const title = noteTitle(text);
     const inTitle = words(title, query);
     return [
         {
             book,
             id: note.id,
-            list: list.id,
-            listName: list.name,
+            subtask: subtask && { id: subtask.id, noteTitle: noteTitle(note.text) },
             title,
             score: score(inText),
             highlights: inTitle ?? [],
-            snippet: inTitle ? null : snippetAround(note.text, ...inText[0]),
+            snippet: inTitle ? null : snippetAround(text, ...inText[0]),
         },
     ];
 }

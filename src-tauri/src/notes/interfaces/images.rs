@@ -1,9 +1,12 @@
-//! The commands on a note's images: added from files or pasted, marked, taken out, given as PNG.
+//! The commands on a note's images and its sub-tasks': added from files or pasted, marked, taken
+//! out and back, given as PNG.
 //! Every command names a book: the Inbox, or a project of the list.
 
 use crate::notes::interfaces::access::{notes, ports, with_notes, with_store};
 use crate::shared::interfaces::raw::json_line;
-use sidekyk_core::notes::domain::{as_png, given_images, prepare, ImageTarget, Mark, Note};
+use sidekyk_core::notes::domain::{
+    as_png, given_images, prepare, ImageTarget, Mark, Note, NoteImage, NotePart,
+};
 use sidekyk_core::shared::error::AppError;
 
 #[tauri::command]
@@ -54,17 +57,17 @@ fn pasted(request: &tauri::ipc::Request<'_>) -> anyhow::Result<(String, ImageTar
     Ok((book, target, bytes.clone()))
 }
 
-/// What marks a note's image, before the PNG drawn with them: the body's first line.
+/// What marks an image, before the PNG drawn with them: the body's first line.
 #[derive(Debug, serde::Deserialize)]
 struct Marking {
     book: String,
-    id: String,
+    part: NotePart,
     image: String,
     marks: Vec<Mark>,
 }
 
 #[tauri::command]
-/// Marks a note's image anew, or gives the image under its marks back when there are none. The
+/// Marks an image anew, or gives the image under its marks back when there are none. The
 /// body is the marking as JSON, a line of its own (JSON escapes every line end in it), then the
 /// PNG drawn with the marks, raw: none without marks.
 pub(crate) async fn mark_note_image(
@@ -78,28 +81,46 @@ pub(crate) async fn mark_note_image(
     let png = png.to_vec();
     let Marking {
         book,
-        id,
+        part,
         image,
         marks,
     } = marking;
     with_notes("mark_note_image", app, book, move |store, files, book| {
         let drawn = (!png.is_empty()).then(|| prepare(png)).transpose()?;
-        store.mark_image(files, book, &id, &image, marks, drawn)
+        store.mark_image(files, book, &part, &image, marks, drawn)
     })
     .await
 }
 
 #[tauri::command]
-/// Takes an image out of a note; its files stay for an undo (`restore_note`).
+/// Takes an image out; its files stay for an undo (`restore_note_image`).
 pub(crate) async fn remove_note_image(
     app: tauri::AppHandle,
     book: String,
-    id: String,
+    part: NotePart,
     image: String,
 ) -> Result<Note, AppError> {
     with_notes("remove_note_image", app, book, move |store, files, book| {
-        store.remove_image(files, book, &id, &image)
+        store.remove_image(files, book, &part, &image)
     })
+    .await
+}
+
+#[tauri::command]
+/// Puts an image taken out back at `index` among those there by then (undo).
+pub(crate) async fn restore_note_image(
+    app: tauri::AppHandle,
+    book: String,
+    part: NotePart,
+    image: NoteImage,
+    index: usize,
+) -> Result<Note, AppError> {
+    with_notes(
+        "restore_note_image",
+        app,
+        book,
+        move |store, files, book| store.restore_image(files, book, &part, image, index),
+    )
     .await
 }
 

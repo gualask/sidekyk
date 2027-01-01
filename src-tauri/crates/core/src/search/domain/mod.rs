@@ -1,13 +1,13 @@
-//! The command palette's search: what was typed, ranked against the projects and the note lists and
-//! notes of every book at all projects, or the files, note lists and notes of the project on screen
-//! (`⌘K`). Names are ranked from what the caller hands over. The pickers (a note's destination, the
-//! folder dialog, branches) rank theirs the same way (`rank_names`). What the files hold is the
-//! folder's to search (`⌘F`, `project_folder::domain::search`).
+//! The command palette's search: what was typed, ranked against the projects and the notes of every
+//! book at all projects, or the files and notes of the project on screen (`⌘K`). Names are ranked
+//! from what the caller hands over. The pickers (a note's destination, the folder dialog, branches)
+//! rank theirs the same way (`rank_names`). What the files hold is the folder's to search (`⌘F`,
+//! `project_folder::domain::search`).
 
 mod contracts;
 mod notes;
 
-pub use contracts::{ListMatch, NoteMatch, SearchRequest, SearchResults};
+pub use contracts::{NoteMatch, SearchRequest, SearchResults};
 pub use notes::{search_every_book, search_notes};
 
 use contracts::ProjectMatch;
@@ -19,18 +19,18 @@ use crate::projects::domain::Project;
 /// At most this many files go back to a note's `@`: its menu shows a few.
 const SUGGESTED_FILE_LIMIT: usize = 20;
 
-/// Ranks the files, lists and notes of the project the request names against the query, or the
-/// projects and the lists and notes of every book when it names none. With nothing typed, every
-/// project in its order, inside one too, and no file, list or note: the palette opens on where to
-/// go. `files_of`, `notes_of` and `every_notes` are asked only once something is typed, as listing
-/// a project's files may run git and notes be read from disk; each ranks them where they are kept
-/// (`search_files`, `search_notes`, `search_every_book`).
+/// Ranks the files and notes of the project the request names against the query, or the projects
+/// and the notes of every book when it names none. With nothing typed, every project in its order,
+/// inside one too, and no file nor note: the palette opens on where to go. `files_of`, `notes_of`
+/// and `every_notes` are asked only once something is typed, as listing a project's files may run
+/// git and notes be read from disk; each ranks them where they are kept (`search_files`,
+/// `search_notes`, `search_every_book`).
 pub fn search(
     request: &SearchRequest,
     projects: &[Project],
     files_of: impl FnOnce(&str) -> Option<FileMatches>,
-    notes_of: impl FnOnce(&str) -> Option<(Vec<ListMatch>, Vec<NoteMatch>)>,
-    every_notes: impl FnOnce() -> (Vec<ListMatch>, Vec<NoteMatch>),
+    notes_of: impl FnOnce(&str) -> Option<Vec<NoteMatch>>,
+    every_notes: impl FnOnce() -> Vec<NoteMatch>,
 ) -> SearchResults {
     let mut names = Ranker::new(&request.query, Texts::Names);
     let typed = !names.is_empty();
@@ -44,17 +44,16 @@ pub fn search(
         files,
         more: more_files,
     } = project.and_then(files_of).unwrap_or_default();
-    let (lists, notes) = match project {
+    let notes = match project {
         Some(id) => notes_of(id).unwrap_or_default(),
         None if typed => every_notes(),
-        None => Default::default(),
+        None => Vec::new(),
     };
 
     SearchResults {
         projects,
         files,
         more_files,
-        lists,
         notes,
     }
 }
@@ -182,7 +181,7 @@ mod tests {
                 &[project("shop"), project("cache-hub")],
                 |_| None,
                 |_| None,
-                Default::default,
+                Vec::new,
             );
             results
                 .projects
@@ -210,8 +209,7 @@ mod tests {
         let found = |book: &str| NoteMatch {
             book: book.into(),
             id: "n".into(),
-            list: "l".into(),
-            list_name: "General".into(),
+            subtask: None,
             title: "plan".into(),
             score: 1,
             highlights: Vec::new(),
@@ -222,7 +220,7 @@ mod tests {
             &[project("shop")],
             |_| panic!("no project to list"),
             |_| panic!("one project's notes are asked inside it"),
-            || (Vec::new(), vec![found("inbox")]),
+            || vec![found("inbox")],
         );
         assert_eq!(results.notes, [found("inbox")]);
         assert!(results.files.is_empty());
@@ -255,14 +253,12 @@ mod tests {
             &[project("shop")],
             |_| panic!("no project to list"),
             |_| panic!("no project to read"),
-            Default::default,
+            Vec::new,
         );
         assert!(results.files.is_empty());
         // a project whose files cannot be read offers none
-        assert!(
-            search(&request("ts"), &[], |_| None, |_| None, Default::default)
-                .files
-                .is_empty()
-        );
+        assert!(search(&request("ts"), &[], |_| None, |_| None, Vec::new)
+            .files
+            .is_empty());
     }
 }

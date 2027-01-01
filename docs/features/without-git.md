@@ -1,7 +1,7 @@
 # Without git
 
-A folder without git in Files (`files.md`): its tree, walked and dimmed by its ignore files, and
-Recent, its files by their last change.
+A folder without git in Files (`files.md`): its tree (`files-tree.md`), walked and dimmed by its ignore
+files, and Recent, its files by their last change.
 
 ## Behaviour
 

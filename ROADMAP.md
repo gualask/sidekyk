@@ -8,6 +8,14 @@ rule (`AGENTS.md`); out of scope: `docs/product.md`.
 
 ## Notes
 
+Built: `docs/features/notes-board.md`, `docs/features/sub-tasks.md`; what is left of the spec, and what
+is decided of it: `.cflow/specs/2026-12-31-sub-tasks.md`, Deferred.
+
+- [ ] A map of every project, in a row under the Inbox: Review, In progress and To do at a glance, a
+      card's sub-tasks a count that opens; read only
+- [ ] A view over time, in a row under the map: the cards that moved in a week or a month, those done in
+      each month of a year, from the record of statuses (`docs/features/note-storage.md`). **After:** the
+      map
 - [ ] Optional Google Drive sync/backup (`.cflow/plans/notes-sync.md`)
 
 ## Projects with optional folders
@@ -95,7 +103,8 @@ Linux by `build.yml`, in the container fixture (`docs/container-fixture.md`).
   - Linux and Windows, the notes' board (`docs/features/notes-board.md`): a cut card open whole, by
     the pointer and by the keyboard, over its neighbours and never cut by its column; the wheel over
     it closes it and scrolls the column (with a touchpad Chromium takes a second gesture to scroll);
-    a card dragged to another column, past the window's edge too, and `Esc` meanwhile
+    a card dragged to another column, past the window's edge too, and `Esc` meanwhile; one held over
+    another to go into it, and a sub-task dragged by its row
   - Linux and Windows: tray icon and menu; a never-shown window's page loads and calls back;
     the window's visibility (`docs/testing.md`, Trying it on Windows and Linux; WebView2 may
     need its controller told); `prefers-color-scheme` follows the window theme

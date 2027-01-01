@@ -34,9 +34,10 @@ pub enum Outcome {
     Failed(anyhow::Error),
 }
 
-/// Where a capture goes, as the entry that started it says: the place last chosen for a capture
-/// (the global shortcut, the tray, the capture window's +: the page holds it), or a list or a
-/// note of a book (Notes' field, a note's "Add capture").
+/// Where a capture goes, as the entry that started it says: the book last chosen for a capture
+/// (the global shortcut, the tray, the capture window's +: the page holds it), or a new note of a
+/// book or a part of one there (the button of the Inbox's field or of a box, a card's "Add
+/// capture").
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum CaptureInto {
@@ -67,6 +68,7 @@ pub enum CaptureEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::notes::domain::NotePart;
 
     #[test]
     fn the_frontend_reads_how_a_capture_ended() {
@@ -95,12 +97,15 @@ mod tests {
             into(serde_json::json!({
                 "kind": "into",
                 "book": "inbox",
-                "target": { "kind": "note", "id": "0123456789abcdef" },
+                "target": {
+                    "kind": "part",
+                    "part": { "note": "0123456789abcdef", "subtask": null },
+                },
             })),
             CaptureInto::Into {
                 book: "inbox".into(),
-                target: ImageTarget::Note {
-                    id: "0123456789abcdef".into()
+                target: ImageTarget::Part {
+                    part: NotePart::own("0123456789abcdef")
                 },
             }
         );

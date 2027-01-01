@@ -2,7 +2,7 @@ import type { KeyboardEvent } from 'react';
 import { useTranslation } from '@/shared/i18n';
 import type { NoteLines } from '@/shared/notes/note-lines';
 import { hasModifier } from '@/shared/platform/shortcut';
-import { type NoteParts, withTitle } from '../../domain/notes';
+import { type SplitText, withTitle } from '../../domain/notes';
 import { NoteField } from '../NoteField';
 import { useReferenceField } from '../references/use-reference-field';
 import type { Field, Fields } from './use-fields';
@@ -16,18 +16,18 @@ import type { Field, Fields } from './use-fields';
 export function NoteFields({
     book,
     fields,
-    parts,
+    text,
     readOnly,
-    onParts,
+    onText,
     onEnter,
     onFiles,
 }: {
     /** The book the note is for, whose files the fields suggest. */
     book: string;
     fields: Fields;
-    parts: NoteParts;
+    text: SplitText;
     readOnly: boolean;
-    onParts: (parts: NoteParts) => void;
+    onText: (text: SplitText) => void;
     onEnter: () => void;
     /** Takes files pasted in either field. */
     onFiles: (files: readonly File[]) => void;
@@ -46,21 +46,22 @@ export function NoteFields({
                 {...shared}
                 field={fields.title}
                 label={t('notes.title')}
-                text={parts.title}
+                text={text.title}
                 lines="wrap"
                 place="shrink-0"
                 className="max-h-[90px] text-[15px]/[1.5] font-semibold text-ui-text"
-                onText={(title) => onParts(withTitle(parts, title))}
+                onText={(title) => onText(withTitle(text, title))}
                 onKey={titleKey}
             />
             <PartField
                 {...shared}
                 field={fields.description}
                 label={t('notes.description')}
-                text={parts.description}
-                place="mt-1.5 flex min-h-[42px] flex-auto flex-col"
+                text={text.description}
+                // it gives up its room before the sub-tasks do (`BoxSubtasks`)
+                place="mt-1.5 flex min-h-[42px] flex-auto shrink-9999 flex-col"
                 className="min-h-0 flex-auto text-[13.5px]/[1.55] text-ui-text-dim"
-                onText={(description) => onParts({ ...parts, description })}
+                onText={(description) => onText({ ...text, description })}
             />
         </>
     );

@@ -1,11 +1,9 @@
 //! A book's files: one folder per book, one file per note.
 //!
 //! ```text
-//! <folder>/project.json   { id }                      the project's id
-//! <folder>/lists.json     { lists: [{ id, name }] }   the user's order
-//! <folder>/state.json     { openList }                this machine only
-//! <folder>/<id>.json      a `Note`
-//! <folder>/<image>.<ext>   an image of a note, as given (png, jpg, gif, webp)
+//! <folder>/project.json        { id }   the project's id
+//! <folder>/<id>.json           a `Note`
+//! <folder>/<image>.<ext>       an image of a note, as given (png, jpg, gif, webp)
 //! <folder>/<image>.thumb.png   its thumbnail
 //! ```
 //!
@@ -21,21 +19,19 @@ use std::collections::{HashMap, HashSet};
 use anyhow::Context;
 use serde::de::DeserializeOwned;
 
-use super::book::MAX_NOTE_BYTES;
-use super::contracts::{Note, NoteImage, NoteList, StoredLists, StoredProject, StoredState};
+use super::book::MAX_NOTE_JSON_BYTES;
+use super::contracts::{Note, StoredProject};
 use super::images::image_of_file;
 use super::ports::NotesStorage;
 use crate::shared::error::{UserFacingError, UserFacingErrorCode};
 use crate::shared::id::{is_id, new_id};
 
-pub(super) use writes::{write_json, write_touched};
+pub(super) use writes::{note_files, write_json};
 
 pub(super) const PROJECT_FILE: &str = "project.json";
-pub(super) const LISTS_FILE: &str = "lists.json";
-pub(super) const STATE_FILE: &str = "state.json";
-/// A note's file: its text, JSON-escaped (6 bytes for a control character at worst), and a few
-/// fields.
-pub(super) const NOTE_FILE_LIMIT: u64 = MAX_NOTE_BYTES as u64 * 6 + 4096;
+/// A note's file: the longest text and a few fields. A longer one would refuse its whole book at
+/// the next read, so none is written (`note_files`), whatever its sub-tasks and its record add.
+const NOTE_FILE_LIMIT: u64 = MAX_NOTE_JSON_BYTES as u64 + 4096;
 pub(super) const OTHER_FILE_LIMIT: u64 = 1024 * 1024;
 /// The longest part of a folder's name taken from its project's.
 pub(super) const FOLDER_NAME_LIMIT: usize = 40;
@@ -73,7 +69,8 @@ pub(super) fn folder_name(project: &str) -> String {
 pub(super) fn sweep(storage: &dyn NotesStorage, folder: &str, notes: &[Note], files: &[String]) {
     let kept: HashSet<&str> = notes
         .iter()
-        .flat_map(|n| n.images.iter().flat_map(NoteImage::ids))
+        .flat_map(Note::every_image)
+        .flat_map(|image| image.ids())
         .collect();
     let unused = files
         .iter()
@@ -147,66 +144,24 @@ fn read_stored<T: DeserializeOwned>(
     Ok(Some(stored))
 }
 
-/// The lists of `lists.json`: each with an id, none twice, else the book is refused.
-fn checked_lists(folder: &str, lists: Vec<NoteList>) -> anyhow::Result<Vec<NoteList>> {
-    let mut seen = HashSet::new();
-    if let Some(list) = lists
-        .iter()
-        .find(|l| !is_id(&l.id) || !seen.insert(l.id.as_str()))
-    {
-        return Err(refusal(anyhow::anyhow!(
-            "{folder}/{LISTS_FILE}: the list {:?} again or with no id",
-            list.id
-        )));
-    }
-    Ok(lists)
-}
-
-/// What a book's folder holds, as read: its lists, its notes, the list open on this machine and
-/// the files of its images.
+/// What a book's folder holds, as read: its notes and the files of its images.
 #[derive(Default)]
 pub(super) struct FolderFiles {
-    pub(super) lists: Vec<NoteList>,
     pub(super) notes: Vec<Note>,
-    pub(super) open_list: Option<String>,
     pub(super) images: Vec<String>,
 }
 
-/// The files of a book's folder. One that does not read refuses the book (`read_stored`), but the
-/// list open: this machine's alone, written again as another list opens, one that does not read
-/// opens the first list.
+/// The files of a book's folder. A note's that does not read refuses the book (`read_stored`).
 pub(super) fn read_folder(storage: &dyn NotesStorage, folder: &str) -> anyhow::Result<FolderFiles> {
     let mut read = FolderFiles::default();
     for file in storage.files(folder)? {
-        if file == LISTS_FILE {
-            read.lists = read_lists(storage, folder)?;
-        } else if file == STATE_FILE {
-            read.open_list = read_open_list(storage, folder);
-        } else if let Some(id) = note_of_file(&file) {
+        if let Some(id) = note_of_file(&file) {
             read.notes.extend(read_note(storage, folder, &file, id)?);
         } else if image_of_file(&file).is_some() {
             read.images.push(file);
         }
     }
     Ok(read)
-}
-
-fn read_lists(storage: &dyn NotesStorage, folder: &str) -> anyhow::Result<Vec<NoteList>> {
-    let stored = read_stored::<StoredLists>(storage, folder, LISTS_FILE, OTHER_FILE_LIMIT)?;
-    Ok(stored
-        .map(|stored| checked_lists(folder, stored.lists))
-        .transpose()?
-        .unwrap_or_default())
-}
-
-/// The list open on this machine; `None`, logged, when its file does not read.
-fn read_open_list(storage: &dyn NotesStorage, folder: &str) -> Option<String> {
-    read_stored::<StoredState>(storage, folder, STATE_FILE, OTHER_FILE_LIMIT)
-        .unwrap_or_else(|error| {
-            tracing::warn!(folder, error = %format!("{error:#}"), "the list open not read");
-            None
-        })
-        .map(|stored| stored.open_list)
 }
 
 /// The note in `file`, whose name is the note's id.

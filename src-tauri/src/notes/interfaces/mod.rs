@@ -1,14 +1,14 @@
-//! The notes' commands, their images' in `images.rs`, their lists' in `lists.rs`, their images for
-//! the webview in `image_scheme.rs`. Every command names a book: the Inbox, or a project of the
-//! list.
+//! The notes' commands, their images' in `images.rs`, their sub-tasks' in `subtasks.rs`, their
+//! images for the webview in `image_scheme.rs`. Every command names a book: the Inbox, or a project
+//! of the list.
 
 pub(crate) mod access;
 pub(crate) mod image_scheme;
 pub(crate) mod images;
-pub(crate) mod lists;
 pub(crate) mod local;
 pub(crate) mod projects;
 pub(crate) mod stdio;
+pub(crate) mod subtasks;
 
 use std::path::PathBuf;
 
@@ -19,16 +19,13 @@ use crate::notes::interfaces::access::{notes, ports, with_notes, with_store};
 use crate::shared::interfaces::blocking::blocking;
 use crate::shared::texts::{self, ExportTexts};
 use sidekyk_core::notes::domain::{
-    ExportWords, ListTarget, MovedNote, Note, NoteStatus, NotesCount, NotesStore, ProjectNotes,
+    ExportWords, MovedNote, NewSubtask, Note, NotePart, NoteStatus, NotesCount, NotesStore,
 };
 use sidekyk_core::shared::error::AppError;
 
 #[tauri::command]
-/// Every note of a book, its lists and the one open.
-pub(crate) async fn get_notes(
-    app: tauri::AppHandle,
-    book: String,
-) -> Result<ProjectNotes, AppError> {
+/// Every note of a book.
+pub(crate) async fn get_notes(app: tauri::AppHandle, book: String) -> Result<Vec<Note>, AppError> {
     with_notes("get_notes", app, book, |store, files, book| {
         store.notes(files, book)
     })
@@ -36,15 +33,16 @@ pub(crate) async fn get_notes(
 }
 
 #[tauri::command]
-/// Writes a new note on top of a list.
+/// Writes a new note on top of a book, with its status and its sub-tasks.
 pub(crate) async fn add_note(
     app: tauri::AppHandle,
     book: String,
-    list: String,
     text: String,
+    status: NoteStatus,
+    subtasks: Vec<NewSubtask>,
 ) -> Result<Note, AppError> {
     with_notes("add_note", app, book, move |store, files, book| {
-        store.add_note(files, book, &list, text)
+        store.add_note(files, book, text, status, subtasks)
     })
     .await
 }
@@ -53,23 +51,24 @@ pub(crate) async fn add_note(
 pub(crate) async fn set_note_text(
     app: tauri::AppHandle,
     book: String,
-    id: String,
+    part: NotePart,
     text: String,
 ) -> Result<Note, AppError> {
     // Keep an already submitted save protected through page replacement.
-    let _pending = app.state::<NotesStore>().inner().pending_save(&book, &id);
+    let store = app.state::<NotesStore>();
+    let _pending = store.inner().pending_save(&book, &part.note);
     with_notes(
         "set_note_text",
         app.clone(),
         book,
-        move |store, files, book| store.set_note_text(files, book, &id, text),
+        move |store, files, book| store.set_text(files, book, &part, text),
     )
     .await
 }
 
 #[tauri::command]
 /// What a note's copy puts on the clipboard: its text, then where each image is, a line each, as
-/// the project's agents name it (in a WSL distro, its own path).
+/// the project's agents name it (in a WSL distro, its own path), then its sub-tasks the same way.
 pub(crate) async fn copy_note(
     app: tauri::AppHandle,
     book: String,
@@ -79,44 +78,57 @@ pub(crate) async fn copy_note(
 }
 
 #[tauri::command]
-/// Gives a note a status begun now, or at `since`, the start it had, when an undo gives it back.
+/// Gives a note a status, begun now.
 pub(crate) async fn set_note_status(
     app: tauri::AppHandle,
     book: String,
     id: String,
     status: NoteStatus,
-    since: Option<u64>,
 ) -> Result<Note, AppError> {
     with_notes("set_note_status", app, book, move |store, files, book| {
-        store.set_note_status(files, book, &id, status, since)
+        store.set_note_status(files, book, &id, status)
     })
     .await
 }
 
 #[tauri::command]
-/// Puts a note in a list right after its note `after`, or on top; the notes whose place changed.
+/// Takes a note back to the status before the one that began at `since`, unless another came
+/// after it (undo).
+pub(crate) async fn undo_note_status(
+    app: tauri::AppHandle,
+    book: String,
+    id: String,
+    since: u64,
+) -> Result<Note, AppError> {
+    with_notes("undo_note_status", app, book, move |store, files, book| {
+        store.undo_note_status(files, book, &id, since)
+    })
+    .await
+}
+
+#[tauri::command]
+/// Puts a note right after the note `after`, or on top; the notes whose place changed.
 pub(crate) async fn place_note(
     app: tauri::AppHandle,
     book: String,
     id: String,
-    list: String,
     after: Option<String>,
 ) -> Result<Vec<Note>, AppError> {
     with_notes("place_note", app, book, move |store, files, book| {
-        store.place_note(files, book, &id, &list, after.as_deref())
+        store.place_note(files, book, &id, after.as_deref())
     })
     .await
 }
 
 #[tauri::command]
-/// Puts a note back as it was (undo).
+/// Puts a note that was deleted, or made a sub-task, back where it was (undo); the notes changed.
 pub(crate) async fn restore_note(
     app: tauri::AppHandle,
     book: String,
-    note: Note,
-) -> Result<Note, AppError> {
+    was: Note,
+) -> Result<Vec<Note>, AppError> {
     with_notes("restore_note", app, book, move |store, files, book| {
-        store.restore_note(files, book, note)
+        store.restore_note(files, book, was)
     })
     .await
 }
@@ -134,17 +146,16 @@ pub(crate) async fn delete_note(
 }
 
 #[tauri::command]
-/// Moves a note to another book, or another list of its own, keeping its id.
+/// Moves a note to another book, on top of it, keeping its id.
 pub(crate) async fn move_note(
     app: tauri::AppHandle,
     from: String,
     id: String,
     to: String,
-    list: ListTarget,
 ) -> Result<MovedNote, AppError> {
     with_store("move_note", app, move |app, store, files| {
         let (from, to) = (notes(app).book(&from)?, notes(app).book(&to)?);
-        store.move_note(files, &from, &id, &to, list)
+        store.move_note(files, &from, &id, &to)
     })
     .await
 }
@@ -217,6 +228,7 @@ fn export_words(texts: &ExportTexts) -> ExportWords {
     ExportWords {
         notes: texts.notes,
         no_notes: texts.no_notes,
+        todo: texts.todo,
         in_progress: texts.in_progress,
         review: texts.review,
         done: texts.done,

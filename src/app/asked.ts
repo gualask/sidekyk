@@ -3,7 +3,7 @@ import type { PanelTarget } from '@/shared/panels/panel';
 /**
  * What the app asked to be shown, until it is taken (`docs/architecture.md`, Frontend): a change
  * to what shows, delivered once, never kept as what shows. Addressed by level: at all projects
- * the notes of a book (a list, a note, the field), at a project's panel that panel, of the project
+ * the notes of a book (a note, the field), at a project's panel that panel, of the project
  * and of one folder of it (null: whichever shows).
  */
 export type Asked = NotesAsked | PanelAsked;

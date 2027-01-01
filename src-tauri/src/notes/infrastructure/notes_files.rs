@@ -182,7 +182,7 @@ mod tests {
     #[test]
     #[ignore = "benchmark"]
     fn notes_timings() {
-        use sidekyk_core::notes::domain::{Book, NotesStore};
+        use sidekyk_core::notes::domain::{Book, NotePart, NoteStatus, NotesStore};
         use std::time::{Duration, Instant};
 
         fn median(runs: usize, mut run: impl FnMut()) -> Duration {
@@ -205,7 +205,6 @@ mod tests {
             id: root.into(),
             name: "shop".into(),
         };
-        let list = store.notes(&files, &book).unwrap().open_list;
         let mut ids = Vec::new();
         for n in 0..1000 {
             // most a line or two, one in ten an agent's long answer
@@ -214,7 +213,8 @@ mod tests {
             } else {
                 "word ".repeat(40)
             };
-            ids.push(store.add_note(&files, &book, &list, text).unwrap().id);
+            let note = store.add_note(&files, &book, text, NoteStatus::Todo, Vec::new());
+            ids.push(note.unwrap().id);
         }
         println!(
             "read 1,000 notes: {:?}",
@@ -229,7 +229,12 @@ mod tests {
                 // a text unchanged writes nothing: each edit changes it
                 edits += 1;
                 store
-                    .set_note_text(&files, &book, &ids[500], format!("edited {edits}"))
+                    .set_text(
+                        &files,
+                        &book,
+                        &NotePart::own(&ids[500]),
+                        format!("edited {edits}"),
+                    )
                     .unwrap();
             })
         );
@@ -246,17 +251,16 @@ mod tests {
                     |_| None,
                     |_| {
                         store
-                            .with_notes(&files, &book, |lists, notes| {
+                            .with_notes(&files, &book, |notes| {
                                 sidekyk_core::search::domain::search_notes(
                                     &request.query,
                                     root,
-                                    lists,
                                     notes,
                                 )
                             })
                             .ok()
                     },
-                    Default::default,
+                    Vec::new,
                 );
             })
         );
@@ -264,7 +268,7 @@ mod tests {
             "move a note: {:?}",
             median(50, || {
                 store
-                    .place_note(&files, &book, &ids[0], &list, Some(&ids[500]))
+                    .place_note(&files, &book, &ids[0], Some(&ids[500]))
                     .unwrap();
             })
         );

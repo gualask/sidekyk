@@ -251,7 +251,7 @@ export function fixtureProjectsPort(
             if (merged.folders.some((m) => target.folders.some((t) => overlaps(t.root, m.root)))) {
                 throw failure('folder_overlaps');
             }
-            notes.merge(from, into, merged.name);
+            notes.merge(from, into);
             const wasActive = list().active === from;
             removeProject(from);
             return update({

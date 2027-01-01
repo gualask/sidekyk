@@ -1,54 +1,53 @@
 //! A book's notes in memory, and every change to them. Pure: each change says which files it
-//! touched, and `NotesStore` writes them. The changes to notes are in `notes`, to lists in
-//! `lists`.
+//! touched, and `NotesStore` writes them. The changes to notes are in `notes`, those to their text
+//! and images in `content`, those to their sub-tasks in `subtasks`.
 
-mod lists;
+mod content;
 mod notes;
+mod subtasks;
 
-use super::contracts::{Note, NoteImage, NoteList, NotesCount, ProjectNotes};
+use std::collections::HashSet;
+
+pub(super) use subtasks::CannotNest;
+pub use subtasks::MAX_SUBTASKS;
+
+use super::contracts::{Note, NoteImage, NotesCount, Subtask};
 use super::status::by_place;
 use crate::shared::error::{user_facing, UserFacingErrorCode};
 use crate::shared::id::is_id;
 
-/// The longest note, in bytes of UTF-8: a long answer of an agent fits many times over.
+/// The longest text of a note or of a sub-task, in bytes of UTF-8: a long answer of an agent fits
+/// many times over.
 pub const MAX_NOTE_BYTES: usize = 1024 * 1024;
 
-/// A file a change touched.
+/// The longest text as JSON: a control character, one byte, is escaped as six.
+pub const MAX_NOTE_JSON_BYTES: usize = MAX_NOTE_BYTES * 6;
+
+/// A note a change touched, by its id: its file is written as it now is, or removed when it is
+/// gone.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Touched {
-    /// A note to write as it now is, or to remove when it is gone.
     Note(String),
     /// A position changes the order of a page but leaves the card revision valid.
     Position(String),
-    Lists,
-    State,
 }
 
 impl Touched {
-    /// What tells its file from the others: a note's place is in the note's own.
-    pub(super) fn file(&self) -> Self {
+    pub(super) fn id(&self) -> &str {
         match self {
-            Self::Position(id) => Self::Note(id.clone()),
-            other => other.clone(),
+            Self::Note(id) | Self::Position(id) => id,
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct NoteBook {
-    /// In the user's order, never empty.
-    pub(super) lists: Vec<NoteList>,
     /// In no particular order.
     pub(super) notes: Vec<Note>,
-    pub(super) open_list: String,
 }
 
 pub(super) fn missing() -> anyhow::Error {
     user_facing(UserFacingErrorCode::NoteMissing)
-}
-
-fn list_missing() -> anyhow::Error {
-    user_facing(UserFacingErrorCode::NoteListMissing)
 }
 
 pub(super) fn checked_text(text: &str) -> anyhow::Result<()> {
@@ -64,60 +63,65 @@ pub(super) fn checked_id(id: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A note handed back by the frontend or another book, before it is stored: its images' ids
-/// name files too.
+/// A note handed back by the frontend or another book, before it is stored: a sub-task's id may
+/// name a file too, once it is a note, and so do the ids of the images.
 pub(super) fn checked_note(note: &Note) -> anyhow::Result<()> {
     checked_id(&note.id)?;
     checked_text(&note.text)?;
     anyhow::ensure!(note.position.is_finite(), "a position must be a number");
-    let mut seen = std::collections::HashSet::new();
-    for id in note.images.iter().flat_map(NoteImage::ids) {
-        checked_id(id)?;
-        anyhow::ensure!(seen.insert(id), "an image twice in a note");
+    note.images.iter().try_for_each(checked_image)?;
+    note.subtasks.iter().try_for_each(checked_subtask)?;
+    let subtasks = note.subtasks.iter().map(|s| s.id.as_str());
+    let images = note.every_image().flat_map(|image| image.ids());
+    let mut seen = HashSet::from([note.id.as_str()]);
+    for id in subtasks.chain(images) {
+        anyhow::ensure!(seen.insert(id), "an id twice in a note: {id}");
     }
     Ok(())
 }
 
-/// The position on top of a list whose first note is at `first`, if it has one.
+/// A sub-task handed back, as `checked_note`.
+fn checked_subtask(subtask: &Subtask) -> anyhow::Result<()> {
+    checked_id(&subtask.id)?;
+    checked_text(&subtask.text)?;
+    subtask.images.iter().try_for_each(checked_image)
+}
+
+/// An image handed back: every id it has names its files.
+fn checked_image(image: &NoteImage) -> anyhow::Result<()> {
+    image.ids().try_for_each(checked_id)
+}
+
+/// The position on top of a book whose first note is at `first`, if it has one.
 fn above(first: Option<f64>) -> f64 {
     first.map_or(0.0, |position| position - 1.0)
 }
 
-/// The position at the bottom of a list whose last note is at `last`, if it has one.
+/// The position at the bottom of a book whose last note is at `last`, if it has one.
 fn below(last: Option<f64>) -> f64 {
     last.map_or(0.0, |position| position + 1.0)
 }
 
 impl NoteBook {
-    /// A book's notes as read whole, made consistent: at least one list (a new one,
-    /// `first_list`, when none is stored), every note in a list that exists (else in the first),
-    /// an open list that exists. What it had to mend is touched, so the next write stores it.
-    pub(super) fn mended(
-        mut lists: Vec<NoteList>,
-        mut notes: Vec<Note>,
-        open_list: Option<String>,
-        first_list: impl FnOnce() -> NoteList,
-    ) -> (Self, Vec<Touched>) {
+    /// A book's notes as read whole, made consistent: an id is in it once. A note stays over a
+    /// sub-task of the same id, of two sub-tasks the first in the user's order does: a change that
+    /// wrote the note receiving one and not the note giving it left it in both. What it had to
+    /// mend is touched, so the next write stores it.
+    pub(super) fn mended(mut notes: Vec<Note>) -> (Self, Vec<Touched>) {
         let mut touched = Vec::new();
-        if lists.is_empty() {
-            lists.push(first_list());
-            touched.push(Touched::Lists);
+        if notes.iter().all(|n| n.subtasks.is_empty()) {
+            return (Self { notes }, touched);
         }
+        notes.sort_by(by_place);
+        let mut seen: HashSet<String> = notes.iter().map(|n| n.id.clone()).collect();
         for note in &mut notes {
-            if !lists.iter().any(|l| l.id == note.list) {
-                note.list = lists[0].id.clone();
+            let before = note.subtasks.len();
+            note.subtasks.retain(|s| seen.insert(s.id.clone()));
+            if note.subtasks.len() < before {
                 touched.push(Touched::Note(note.id.clone()));
             }
         }
-        let open_list = open_list
-            .filter(|id| lists.iter().any(|l| &l.id == id))
-            .unwrap_or_else(|| lists[0].id.clone());
-        let book = Self {
-            lists,
-            notes,
-            open_list,
-        };
-        (book, touched)
+        (Self { notes }, touched)
     }
 
     /// How many of its notes are open, how many done.
@@ -129,16 +133,25 @@ impl NoteBook {
         }
     }
 
-    pub(super) fn snapshot(&self) -> ProjectNotes {
-        ProjectNotes {
-            lists: self.lists.clone(),
-            notes: self.notes.clone(),
-            open_list: self.open_list.clone(),
-        }
-    }
-
     pub(super) fn note(&self, id: &str) -> Option<&Note> {
         self.notes.iter().find(|n| n.id == id)
+    }
+
+    /// Whether `id` names a note here, or a sub-task of one.
+    pub(super) fn has_id(&self, id: &str) -> bool {
+        self.notes
+            .iter()
+            .any(|n| n.id == id || n.held_at(id).is_some())
+    }
+
+    /// The notes `touched` names, each once, as they are now; one gone is left out.
+    pub(super) fn named_by(&self, touched: &[Touched]) -> Vec<Note> {
+        let mut seen = HashSet::new();
+        touched
+            .iter()
+            .filter(|t| seen.insert(t.id()))
+            .filter_map(|t| self.note(t.id()).cloned())
+            .collect()
     }
 
     /// The note of `id`, or `note_missing`.
@@ -176,60 +189,39 @@ impl NoteBook {
             .ok_or_else(missing)
     }
 
-    pub(super) fn list_index(&self, id: &str) -> anyhow::Result<usize> {
-        self.lists
-            .iter()
-            .position(|l| l.id == id)
-            .ok_or_else(list_missing)
-    }
-
-    /// The notes of a list but `except`, from the top, done or not: each keeps its place for
-    /// when it is open again.
-    pub(super) fn in_place(&self, list: &str, except: &str) -> Vec<&Note> {
+    /// The notes but `except`, from the top, done or not: each keeps its place for when it is open
+    /// again.
+    pub(super) fn in_place(&self, except: Option<&str>) -> Vec<&Note> {
         let mut notes: Vec<&Note> = self
             .notes
             .iter()
-            .filter(|n| n.list == list && n.id != except)
+            .filter(|n| Some(n.id.as_str()) != except)
             .collect();
         notes.sort_by(|a, b| by_place(a, b));
         notes
     }
 
-    /// The position on top of a list, `except` left out.
-    pub(super) fn top_position(&self, list: &str, except: &str) -> f64 {
-        above(self.in_place(list, except).first().map(|n| n.position))
+    /// The position on top of the notes but `except`.
+    pub(super) fn top_position(&self, except: Option<&str>) -> f64 {
+        above(self.in_place(except).first().map(|n| n.position))
     }
 }
 
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::notes::domain::{test_note, ImageKind, MarkedImage, NoteStatus, SourceImage};
-
-    pub(crate) const GENERAL: &str = "1000000000000000";
-    pub(crate) const RELEASE: &str = "2000000000000000";
+    use crate::notes::domain::status::Statuses;
+    use crate::notes::domain::{
+        test_note, test_subtask, ImageKind, MarkedImage, NoteStatus, SourceImage, Subtask,
+    };
 
     pub(crate) fn id(n: u32) -> String {
         format!("{n:016x}")
     }
 
-    pub(crate) fn book() -> NoteBook {
-        let lists = vec![
-            NoteList {
-                id: GENERAL.into(),
-                name: "General".into(),
-            },
-            NoteList {
-                id: RELEASE.into(),
-                name: "Release".into(),
-            },
-        ];
-        NoteBook::mended(lists, Vec::new(), None, || unreachable!()).0
-    }
-
-    /// The texts of a list's open notes, from the top.
-    pub(crate) fn order(book: &NoteBook, list: &str) -> Vec<String> {
-        book.in_place(list, "")
+    /// The texts of a book's open notes, from the top.
+    pub(crate) fn order(book: &NoteBook) -> Vec<String> {
+        book.in_place(None)
             .into_iter()
             .filter(|n| n.is_open())
             .map(|n| n.text.clone())
@@ -237,10 +229,11 @@ pub(super) mod tests {
     }
 
     pub(crate) fn with_notes(texts: &[&str]) -> NoteBook {
-        let mut book = book();
+        let mut book = NoteBook::default();
         // added bottom first, so they read top to bottom as given
         for (n, text) in texts.iter().rev().enumerate() {
-            book.add(id(n as u32 + 1), GENERAL, (*text).into(), 1)
+            let id = id(n as u32 + 1);
+            book.add(id, (*text).into(), NoteStatus::Todo, Vec::new(), 1)
                 .unwrap();
         }
         book
@@ -255,11 +248,14 @@ pub(super) mod tests {
             .clone()
     }
 
+    pub(crate) fn subtask(n: u32, text: &str) -> Subtask {
+        test_subtask(&id(n), text)
+    }
+
     #[test]
     fn a_count_tells_open_and_done_notes_apart() {
-        assert_eq!(book().count(), NotesCount::default());
-        let mut book = with_notes(&["a", "b"]);
-        book.add(id(9), RELEASE, "c".into(), 9).unwrap();
+        assert_eq!(NoteBook::default().count(), NotesCount::default());
+        let mut book = with_notes(&["a", "b", "c"]);
         book.set_status(&id_of(&book, "a"), NoteStatus::Done, 10)
             .unwrap();
         book.set_status(&id_of(&book, "b"), NoteStatus::ToConfirm, 10)
@@ -278,15 +274,15 @@ pub(super) mod tests {
         assert_eq!(book.replace(moved.clone()), Touched::Position(a.id.clone()));
         let changed = [
             Note {
-                status: NoteStatus::InProgress,
+                statuses: Statuses::begun(NoteStatus::InProgress, 1),
                 ..moved.clone()
             },
             Note {
-                since: 7,
+                statuses: Statuses::begun(NoteStatus::Todo, 7),
                 ..moved.clone()
             },
             Note {
-                list: RELEASE.into(),
+                subtasks: vec![subtask(8, "part")],
                 ..moved.clone()
             },
         ];
@@ -297,17 +293,29 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_project_without_lists_gets_one_and_strays_join_it() {
-        let stray = test_note(&id(1), "9999999999999999", "orphan");
-        let first = || NoteList {
-            id: GENERAL.into(),
-            name: "General".into(),
+    fn an_id_read_twice_stays_where_it_was_first_a_note_over_a_sub_task() {
+        let card = |n: u32, position: f64, subtasks: Vec<Subtask>| Note {
+            position,
+            subtasks,
+            ..test_note(&id(n), "")
         };
-        let (book, touched) = NoteBook::mended(Vec::new(), vec![stray], None, first);
-        assert_eq!(book.lists[0].name, "General");
-        assert_eq!(book.notes[0].list, GENERAL);
-        assert_eq!(book.open_list, GENERAL);
-        assert_eq!(touched, vec![Touched::Lists, Touched::Note(id(1))]);
+        let parts = |book: &NoteBook, n: u32| -> Vec<String> {
+            let note = book.find(&id(n)).unwrap();
+            note.subtasks.iter().map(|s| s.text.clone()).collect()
+        };
+        let (book, touched) = NoteBook::mended(vec![
+            card(1, 2.0, vec![subtask(4, "given"), subtask(5, "kept")]),
+            card(2, 1.0, vec![subtask(3, "a card too"), subtask(4, "taken")]),
+            card(3, 3.0, Vec::new()),
+        ]);
+        assert_eq!(parts(&book, 1), ["kept"]);
+        assert_eq!(parts(&book, 2), ["taken"]);
+        assert!(book.note(&id(3)).is_some());
+        assert_eq!(touched, [Touched::Note(id(2)), Touched::Note(id(1))]);
+
+        let once = vec![card(1, 0.0, vec![subtask(2, "part")]), card(3, 1.0, vec![])];
+        let (book, touched) = NoteBook::mended(once.clone());
+        assert_eq!((book.notes, touched), (once, Vec::new()));
     }
 
     #[test]
@@ -331,21 +339,12 @@ pub(super) mod tests {
             };
             checked_note(&Note {
                 images: vec![image],
-                ..test_note(&id(1), GENERAL, "")
+                ..test_note(&id(1), "")
             })
         };
         assert!(marked(&id(2), &id(3)).is_ok());
         assert!(marked("../2", &id(3)).is_err());
         assert!(marked(&id(2), "../3").is_err());
         assert!(marked(&id(2), &id(2)).is_err());
-    }
-
-    #[test]
-    fn a_list_open_that_is_gone_opens_the_first() {
-        let lists = book().lists;
-        let (book, touched) =
-            NoteBook::mended(lists, Vec::new(), Some("gone".into()), || unreachable!());
-        assert_eq!(book.open_list, GENERAL);
-        assert!(touched.is_empty());
     }
 }

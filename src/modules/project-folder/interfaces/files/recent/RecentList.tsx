@@ -2,7 +2,7 @@ import { CHANGE_MARK_TONE, CHANGE_MARK_WORD, type ChangeMark } from '@/shared/gi
 import { type Translator, useTranslation } from '@/shared/i18n';
 import { splitPath } from '@/shared/projects/file-path';
 import { RECENT_DAYS, RECENT_GROUP_LABEL, type RecentRow } from '../../../domain/tree/recent-files';
-import { LIST_HEADING, LIST_MONO, LIST_MORE } from '../../lists/list-styles';
+import { LIST_HEADING, LIST_MONO, LIST_MORE, ROWS_ATTRIBUTE } from '../../lists/list-styles';
 import { useVirtualRows } from '../../lists/use-virtual-rows';
 import { VirtualItems } from '../../lists/VirtualItems';
 import { TREE_ROW_HEIGHT } from '../tree/tree-layout';
@@ -68,7 +68,7 @@ export function RecentList({
     return (
         <nav
             ref={scrollRef}
-            data-rows
+            {...{ [ROWS_ATTRIBUTE]: '' }}
             aria-label={label}
             className={`h-full overflow-y-auto overflow-x-hidden ${LIST_MONO}`}
         >

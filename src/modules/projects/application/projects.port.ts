@@ -43,8 +43,8 @@ export interface ProjectsPort {
     /** Stops following one of a project's folders; the folder is left as it is. */
     removeProjectFolder(projectId: string, folderId: string): Promise<ProjectList>;
     /**
-     * Merges the project `from` into `into`: its folders follow `into`'s, its lists of notes move
-     * into it, and `from` goes.
+     * Merges the project `from` into `into`: its folders follow `into`'s, its notes go below its
+     * own, and `from` goes.
      */
     mergeProjects(into: string, from: string): Promise<ProjectList>;
     /**
